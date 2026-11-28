@@ -620,8 +620,8 @@ export default function CalendarTab({
         onClick={() =>
           onOpenCreate({
             type: 'Event',
-            start_date: getDateFullString(selectedDate),
-          } as LifeItem)
+            start_date: selectedDateStr,
+          })
         }
         className="absolute bottom-5 right-5 z-30 flex h-13 w-13 items-center justify-center rounded-full bg-primary-500 text-white shadow-lg transition-transform hover:scale-105 hover:bg-primary-600 md:bottom-6 md:right-6 md:h-14 md:w-14"
       >
