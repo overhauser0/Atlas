@@ -617,11 +617,9 @@ function HomeContent() {
 
         <GleisSidebar
           currentView={currentView}
-          isAgentOpen={isAgentOpen}
           isMobileMenuOpen={isMobileMenuOpen}
           onCloseMobileMenu={() => setIsMobileMenuOpen(false)}
           onViewChange={handleViewChange}
-          onToggleAgent={() => setIsAgentOpen((p) => !p)}
           onOpenCommandPalette={() => {
             setIsCommandPaletteOpen(true);
             setIsMobileMenuOpen(false);
