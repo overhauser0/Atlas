@@ -16,6 +16,7 @@ import CommandPalette from '@/components/modals/CommandPalette';
 import ActionPanel from '@/components/panels/ActionPanel';
 import AiAgentPanel from '@/components/panels/AiAgentPanel';
 import type { useFocusSession } from '@/hooks/useFocusSession';
+import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
 import type {
   AppNotification,
   AppSettings,
@@ -149,7 +150,15 @@ export interface GleisModalsProps {
   onRefreshTasks: () => void;
   onSyncStart: () => void;
   onSyncEnd: () => void;
+  hasExtension?: boolean;
+  otherDevices?: AtlasDevice[];
   onSendToPC?: (url: string) => void;
+  onSendToDevice?: (
+    deviceId: string,
+    deviceName: string,
+    pieceId: string,
+    source: 'NOTION' | 'LOCAL',
+  ) => void;
   onOpenProjectModal: (task: Partial<Task>) => void;
   onOpenFocusModal: (task: Partial<Task>) => void;
   openTaskModal: (task?: Partial<Task>) => void;
@@ -193,7 +202,10 @@ export default function GleisModals({
   onRefreshTasks,
   onSyncStart,
   onSyncEnd,
+  hasExtension = false,
+  otherDevices = [],
   onSendToPC,
+  onSendToDevice,
   onOpenProjectModal,
   onOpenFocusModal,
   openTaskModal,
@@ -251,7 +263,10 @@ export default function GleisModals({
         onSuccess={onRefreshTasks}
         onSyncStart={onSyncStart}
         onSyncEnd={onSyncEnd}
+        hasExtension={hasExtension}
+        otherDevices={otherDevices}
         onSendToPC={onSendToPC}
+        onSendToDevice={onSendToDevice}
         onOpenProjectModal={onOpenProjectModal}
         onOpenFocusModal={onOpenFocusModal}
         openTaskModal={(task) => openTaskModal(task)}

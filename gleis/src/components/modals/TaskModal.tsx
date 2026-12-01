@@ -19,7 +19,6 @@ import {
   LinkIcon,
   Minimize2,
   MessageSquare,
-  MonitorUp,
   MoreHorizontal,
   Save,
   SquareArrowUp,
@@ -43,11 +42,14 @@ import {
 } from '@atlas/shared/date';
 import { atlasFetch } from '@atlas/shared/api';
 import { fetchPieceBlocks, type NotionBlock } from '@atlas/shared/notion';
+import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
+import { buildPieceShareActions } from '@atlas/shared/share';
 import { triggerHaptics } from '@/lib/haptics';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import ApplyTaskPresetModal from '@/components/modals/ApplyTaskPresetModal';
 import NotionBodyViewer from './task-modal/NotionBodyViewer';
 import ParentTaskPickerModal from './task-modal/ParentTaskPickerModal';
+import ShareMenuButton from './task-modal/ShareMenuButton';
 import TaskModalHeader from './task-modal/TaskModalHeader';
 import TaskScheduleSection from './task-modal/TaskScheduleSection';
 
@@ -85,7 +87,15 @@ interface TaskModalProps {
   onSuccess: () => void;
   onSyncStart: () => void;
   onSyncEnd: () => void;
+  hasExtension?: boolean;
+  otherDevices?: AtlasDevice[];
   onSendToPC?: (url: string) => void;
+  onSendToDevice?: (
+    deviceId: string,
+    deviceName: string,
+    pieceId: string,
+    source: 'NOTION' | 'LOCAL',
+  ) => void;
   onOpenProjectModal: (task: Partial<Task>) => void;
   onOpenFocusModal: (task: Partial<Task>) => void;
   openTaskModal: (task: Task) => void;
@@ -103,7 +113,10 @@ export default function TaskModal({
   onSuccess,
   onSyncStart,
   onSyncEnd,
+  hasExtension = false,
+  otherDevices = [],
   onSendToPC,
+  onSendToDevice,
   onOpenProjectModal,
   onOpenFocusModal,
   openTaskModal,
@@ -150,6 +163,7 @@ export default function TaskModal({
   const [isDetailMode, setIsDetailMode] = useState(false);
   const [isUrlInputOpen, setIsUrlInputOpen] = useState(false);
 
+  const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
   const [isTaskPresetModalOpen, setIsTaskPresetModalOpen] = useState(false);
@@ -157,6 +171,7 @@ export default function TaskModal({
   const [isParentSelectorOpen, setIsParentSelectorOpen] = useState(false);
   const [parentSearchQuery, setParentSearchQuery] = useState('');
 
+  const shareMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const statusMenuRef = useRef<HTMLDivElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -200,6 +215,7 @@ export default function TaskModal({
       if ((task?.title || '') === '') focusTitleInput();
     }
     setIsDetailMode(false);
+    setIsShareMenuOpen(false);
     setIsMoreMenuOpen(false);
     setIsStatusMenuOpen(false);
     if (!isOpen) setIsTaskPresetModalOpen(false);
@@ -216,6 +232,13 @@ export default function TaskModal({
       editForm.id &&
       editForm.source === 'NOTION',
   );
+
+  const shareActions = buildPieceShareActions({
+    pieceId: internalMode === 'edit' ? task?.id || editForm.id : null,
+    source: editForm.source,
+    hasExtension: Boolean(hasExtension && onSendToPC),
+    otherDevices,
+  });
 
   const loadNotionBlocks = useCallback(
     async (pieceId: string, signal?: AbortSignal) => {
@@ -258,6 +281,12 @@ export default function TaskModal({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      if (
+        shareMenuRef.current &&
+        !shareMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsShareMenuOpen(false);
+      }
       if (
         moreMenuRef.current &&
         !moreMenuRef.current.contains(event.target as Node)
@@ -437,7 +466,8 @@ export default function TaskModal({
           setIsTaskPresetModalOpen(false);
           return;
         }
-        if (isMoreMenuOpen || isStatusMenuOpen) {
+        if (isShareMenuOpen || isMoreMenuOpen || isStatusMenuOpen) {
+          setIsShareMenuOpen(false);
           setIsMoreMenuOpen(false);
           setIsStatusMenuOpen(false);
           return;
@@ -496,6 +526,7 @@ export default function TaskModal({
     task,
     editForm,
     onClose,
+    isShareMenuOpen,
     isMoreMenuOpen,
     isStatusMenuOpen,
     isTaskPresetModalOpen,
@@ -660,6 +691,7 @@ export default function TaskModal({
               <button
                 type="button"
                 onClick={() => {
+                  setIsShareMenuOpen(false);
                   setIsMoreMenuOpen(false);
                   setIsStatusMenuOpen(false);
                   setIsDetailMode(false);
@@ -671,33 +703,21 @@ export default function TaskModal({
                 <Minimize2 className="h-4 w-4" />
               </button>
 
-              {isExistingNotionPiece && (
-                <a
-                  href={getNotionLinkById(editForm.id, 'notion')}
-                  target="_self"
-                  rel="noopener noreferrer"
-                  className="noir-icon-btn"
-                  title="Notionで開く (Ctrl+O)"
-                  aria-label="Notionで開く"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              )}
-
-              {onSendToPC && isExistingNotionPiece && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSendToPC(getNotionLinkById(editForm.id, 'https'));
-                    onClose();
-                  }}
-                  className="noir-icon-btn hidden sm:flex"
-                  title="PC（ブラウザ）で開く (Ctrl+E)"
-                  aria-label="PC（ブラウザ）で開く"
-                >
-                  <MonitorUp className="h-4 w-4" />
-                </button>
-              )}
+              <ShareMenuButton
+                actions={shareActions}
+                isOpen={isShareMenuOpen}
+                menuRef={shareMenuRef}
+                onToggle={() => {
+                  setIsMoreMenuOpen(false);
+                  setIsStatusMenuOpen(false);
+                  setIsShareMenuOpen((prev) => !prev);
+                }}
+                onCloseMenu={() => setIsShareMenuOpen(false)}
+                onSendToPC={onSendToPC}
+                onSendToDevice={onSendToDevice}
+                onAfterSendToPC={onClose}
+                iconClassName="h-4 w-4"
+              />
 
               {internalMode === 'edit' && task && (
                 <button
@@ -715,7 +735,10 @@ export default function TaskModal({
                 <div className="relative" ref={moreMenuRef}>
                   <button
                     type="button"
-                    onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+                    onClick={() => {
+                      setIsShareMenuOpen(false);
+                      setIsMoreMenuOpen((prev) => !prev);
+                    }}
                     className={`noir-icon-btn ${isMoreMenuOpen ? 'bg-white/10 text-white' : ''}`}
                     title="その他"
                     aria-label="その他"
@@ -835,7 +858,7 @@ export default function TaskModal({
           </header>
 
           {/* Body: 2-pane responsive grid */}
-          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
+          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto noir-scrollbar md:overflow-hidden">
             <div className="grid w-full flex-1 grid-cols-1 gap-4 pb-10 md:h-full md:grid-cols-12 md:gap-5 md:overflow-hidden md:pb-0">
               {/* Left Pane: Basic Info (Title / Area / Status / Type) & Schedule */}
               <div className="md:col-span-5 lg:col-span-4 space-y-4 md:overflow-y-auto noir-scrollbar md:pr-1">
@@ -1045,16 +1068,30 @@ export default function TaskModal({
           internalMode={internalMode}
           source={editForm.source}
           task={task}
+          shareActions={shareActions}
+          isShareMenuOpen={isShareMenuOpen}
+          shareMenuRef={shareMenuRef}
+          onToggleShareMenu={() => {
+            setIsMoreMenuOpen(false);
+            setIsStatusMenuOpen(false);
+            setIsShareMenuOpen((prev) => !prev);
+          }}
+          onCloseShareMenu={() => setIsShareMenuOpen(false)}
           isMoreMenuOpen={isMoreMenuOpen}
           moreMenuRef={moreMenuRef}
-          onToggleMoreMenu={() => setIsMoreMenuOpen((prev) => !prev)}
+          onToggleMoreMenu={() => {
+            setIsShareMenuOpen(false);
+            setIsMoreMenuOpen((prev) => !prev);
+          }}
           onCloseMoreMenu={() => setIsMoreMenuOpen(false)}
           onClose={onClose}
           onEnterDetailMode={() => {
+            setIsShareMenuOpen(false);
             setIsStatusMenuOpen(false);
             setIsDetailMode(true);
           }}
           onSendToPC={onSendToPC}
+          onSendToDevice={onSendToDevice}
           onOpenFocusModal={onOpenFocusModal}
           onOpenParentSelector={() => setIsParentSelectorOpen(true)}
           onOpenPresetModal={() => setIsTaskPresetModalOpen(true)}
@@ -1155,7 +1192,7 @@ export default function TaskModal({
                 setEditForm({ ...editForm, note: e.target.value })
               }
               rows={2}
-              className="w-full bg-black/50 border border-white/10 rounded-xl p-3 pl-9 text-white text-sm focus:border-neon focus:outline-none resize-none"
+              className="w-full bg-black/50 border border-white/10 rounded-xl p-3 pl-9 text-white text-sm focus:border-neon focus:outline-none resize-none noir-scrollbar"
               placeholder="Note... (optional)"
             />
           </div>

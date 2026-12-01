@@ -15,6 +15,8 @@ interface ClientInfo {
 
 const WS_AUTH_TIMEOUT_MS = 5000;
 const HTTP_URL_REGEX = /^https?:\/\//i;
+const VALID_PIECE_SOURCES = new Set(['NOTION', 'LOCAL']);
+const MAX_ID_LENGTH = 255;
 
 // 接続中の全クライアントを保持するセット
 const connectedClients = new Set<ClientInfo>();
@@ -163,6 +165,65 @@ export const initWebSocket = (server: Server) => {
               '[WS] No active PC extensions found to receive the URL.',
             );
           }
+          return;
+        }
+
+        // 他のWebSocket端末でPieceモーダルを開く
+        if (data.type === 'OPEN_PIECE_MODAL') {
+          const targetDeviceId =
+            typeof data.targetDeviceId === 'string'
+              ? data.targetDeviceId.trim()
+              : '';
+          const pieceId =
+            typeof data.pieceId === 'string' ? data.pieceId.trim() : '';
+          const source =
+            typeof data.source === 'string' &&
+            VALID_PIECE_SOURCES.has(data.source)
+              ? data.source
+              : undefined;
+
+          if (
+            !targetDeviceId ||
+            targetDeviceId.length > MAX_ID_LENGTH ||
+            !pieceId ||
+            pieceId.length > MAX_ID_LENGTH
+          ) {
+            console.warn('[WS] Rejected invalid OPEN_PIECE_MODAL payload');
+            return;
+          }
+
+          console.log(
+            `[WS] Relaying OPEN_PIECE_MODAL (${pieceId}) to device: ${targetDeviceId}`,
+          );
+
+          let sent = false;
+          connectedClients.forEach((client) => {
+            if (
+              client !== clientInfo &&
+              client.authenticated &&
+              client.deviceId === targetDeviceId &&
+              client.ws.readyState === WebSocket.OPEN
+            ) {
+              client.ws.send(
+                JSON.stringify({
+                  type: 'OPEN_PIECE_MODAL',
+                  pieceId,
+                  ...(source ? { source } : {}),
+                  fromDeviceId: clientInfo.deviceId,
+                  fromDeviceName: clientInfo.deviceName || 'Unknown',
+                  fromClientType: clientInfo.clientType,
+                }),
+              );
+              sent = true;
+            }
+          });
+
+          if (!sent) {
+            console.warn(
+              `[WS] Target device not found for OPEN_PIECE_MODAL: ${targetDeviceId}`,
+            );
+          }
+          return;
         }
       } catch (e) {
         console.error('[WS] Message parse error:', e);

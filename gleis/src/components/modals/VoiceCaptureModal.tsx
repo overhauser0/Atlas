@@ -56,7 +56,7 @@ export default function VoiceCaptureModal({
       </p>
 
       {/* リアルタイムで文字が表示されるエリア */}
-      <div className="text-zinc-100 text-xl font-bold text-center min-h-25 max-h-48 overflow-y-auto w-full leading-relaxed no-scrollbar">
+      <div className="text-zinc-100 text-xl font-bold text-center min-h-25 max-h-48 overflow-y-auto w-full leading-relaxed noir-scrollbar">
         {transcript || (
           <span className="text-zinc-600">話しかけてください...</span>
         )}

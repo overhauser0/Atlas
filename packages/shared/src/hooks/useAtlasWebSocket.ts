@@ -1,13 +1,22 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { getAutoDeviceName } from '../device';
 import { ATLAS_UNAUTHORIZED_EVENT } from '../api';
+import { getOtherAppDevices } from '../share';
 
 export interface AtlasDevice {
   deviceId: string;
   deviceName: string;
   clientType: string;
+}
+
+export interface OpenPieceModalPayload {
+  pieceId: string;
+  source?: 'NOTION' | 'LOCAL';
+  fromDeviceId?: string;
+  fromDeviceName?: string;
+  fromClientType?: string;
 }
 
 export type AtlasWsStatus = 'connecting' | 'connected' | 'disconnected';
@@ -24,6 +33,7 @@ export interface UseAtlasWebSocketOptions {
   enabled?: boolean;
   initialStatus?: AtlasWsStatus;
   onMessage?: (data: AtlasWsMessage) => void;
+  onOpenPieceModal?: (payload: OpenPieceModalPayload) => void;
 }
 
 export function useAtlasWebSocket({
@@ -32,6 +42,7 @@ export function useAtlasWebSocket({
   enabled = true,
   initialStatus = 'connecting',
   onMessage,
+  onOpenPieceModal,
 }: UseAtlasWebSocketOptions) {
   const [wsStatus, setWsStatus] = useState<AtlasWsStatus>(
     enabled ? initialStatus : 'disconnected',
@@ -47,10 +58,15 @@ export function useAtlasWebSocket({
   const connectFnRef = useRef<(() => void) | null>(null);
 
   const onMessageRef = useRef(onMessage);
+  const onOpenPieceModalRef = useRef(onOpenPieceModal);
 
   useEffect(() => {
     onMessageRef.current = onMessage;
   }, [onMessage]);
+
+  useEffect(() => {
+    onOpenPieceModalRef.current = onOpenPieceModal;
+  }, [onOpenPieceModal]);
 
   useEffect(() => {
     if (!enabled) {
@@ -178,6 +194,30 @@ export function useAtlasWebSocket({
             }, 30000);
           } else if (data.type === 'DEVICE_LIST') {
             setConnectedDevices(data.devices || []);
+          } else if (
+            data.type === 'OPEN_PIECE_MODAL' &&
+            typeof data.pieceId === 'string' &&
+            data.pieceId.trim()
+          ) {
+            onOpenPieceModalRef.current?.({
+              pieceId: data.pieceId,
+              source:
+                data.source === 'NOTION' || data.source === 'LOCAL'
+                  ? data.source
+                  : undefined,
+              fromDeviceId:
+                typeof data.fromDeviceId === 'string'
+                  ? data.fromDeviceId
+                  : undefined,
+              fromDeviceName:
+                typeof data.fromDeviceName === 'string'
+                  ? data.fromDeviceName
+                  : undefined,
+              fromClientType:
+                typeof data.fromClientType === 'string'
+                  ? data.fromClientType
+                  : undefined,
+            });
           } else {
             onMessageRef.current?.(data);
           }
@@ -238,11 +278,51 @@ export function useAtlasWebSocket({
     connectFnRef.current?.();
   }, []);
 
+  const hasExtension = useMemo(
+    () => connectedDevices.some((d) => d.clientType === 'extension'),
+    [connectedDevices],
+  );
+
+  const otherAppDevices = useMemo(
+    () => getOtherAppDevices(connectedDevices, clientType, ownDeviceId),
+    [connectedDevices, clientType, ownDeviceId],
+  );
+
+  const sendOpenUrlOnPc = useCallback((url: string): boolean => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'OPEN_URL_ON_PC', url }));
+      return true;
+    }
+    return false;
+  }, []);
+
+  const sendOpenPieceModal = useCallback(
+    (targetDeviceId: string, pieceId: string, source?: string): boolean => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            type: 'OPEN_PIECE_MODAL',
+            targetDeviceId,
+            pieceId,
+            ...(source === 'NOTION' || source === 'LOCAL' ? { source } : {}),
+          }),
+        );
+        return true;
+      }
+      return false;
+    },
+    [],
+  );
+
   return {
     wsRef,
     wsStatus,
     connectedDevices,
     ownDeviceId,
+    hasExtension,
+    otherAppDevices,
+    sendOpenUrlOnPc,
+    sendOpenPieceModal,
     reconnect,
   };
 }

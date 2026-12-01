@@ -178,7 +178,7 @@ export default function ActionPanel({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 pt-2 space-y-6 no-scrollbar">
+        <div className="flex-1 overflow-y-auto p-6 pt-2 space-y-6 noir-scrollbar">
           {/* システムステータス（Wake Lock & Remote Sync）省略せずに残しています */}
           <div className="grid grid-cols-2 gap-3">
             <div

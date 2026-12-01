@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ITEM_TAB_PRESETS,
   ItemTabPreset,
@@ -43,6 +43,8 @@ import DailyPhotoModal from '@/components/modal/DailyPhotoModal';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { ATLAS_UNAUTHORIZED_EVENT, atlasFetch } from '@atlas/shared/api';
 import { formatTimeFromIso, getDateFullString } from '@atlas/shared/date';
+import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocket';
+import { judgeDefaultIcon, markCategory } from '@/utils/piece';
 
 const DEFAULT_ITEM_TAB_VIEWS: Record<ItemTabPreset, ItemView> = {
   Task: 'List',
@@ -139,7 +141,119 @@ function AppMain() {
     fetchSparks,
   } = useSparkSync(isAuthenticated);
 
-  useAtlasWebSocket(handleRefreshPieces, handleRefreshDiaries, isAuthenticated);
+  const itemsRef = useRef<LifeItem[]>([]);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  const handleRemoteOpenPieceModal = useCallback(
+    (payload: OpenPieceModalPayload) => {
+      void (async () => {
+        let targetItem: LifeItem | null =
+          itemsRef.current.find((entry) => entry.id === payload.pieceId) ??
+          null;
+
+        if (!targetItem) {
+          try {
+            const res = await atlasFetch(
+              `/pieces/${encodeURIComponent(payload.pieceId)}`,
+              { method: 'GET' },
+            );
+            if (res.ok) {
+              const json = (await res.json()) as {
+                piece?: Partial<LifeItem> & { id: string; title: string };
+              };
+              const piece = json.piece;
+              if (piece) {
+                const baseItem: LifeItem = {
+                  id: piece.id,
+                  title: piece.title,
+                  status: piece.status || 'INBOX',
+                  start_date: piece.start_date ?? null,
+                  start_time: piece.start_time ?? null,
+                  end_date: piece.end_date ?? null,
+                  end_time: piece.end_time ?? null,
+                  area: piece.area || 'Life',
+                  type: piece.type ?? null,
+                  topics: piece.topics || [],
+                  flags: piece.flags || [],
+                  fkw: piece.fkw || [],
+                  note: piece.note || '',
+                  url: piece.url || '',
+                  prefs: piece.prefs || [],
+                  imageUrl: piece.imageUrl || '',
+                  iconType: '',
+                  source: piece.source || payload.source || 'NOTION',
+                };
+                targetItem = {
+                  ...baseItem,
+                  iconType: judgeDefaultIcon(baseItem),
+                  category: markCategory(baseItem),
+                };
+              }
+            }
+          } catch (e) {
+            console.warn('Failed to fetch remote piece for modal:', e);
+          }
+        }
+
+        if (!targetItem) {
+          addToast('モーダルを開く対象のアイテムが見つかりませんでした', 'alert');
+          return;
+        }
+
+        setDetailModalConfig({
+          isOpen: true,
+          item: targetItem,
+          initialValues: null,
+          pendingSparkId: null,
+        });
+        addToast(
+          `📱 ${payload.fromDeviceName || '別の端末'} からアイテムを開きました`,
+        );
+      })();
+    },
+    [addToast],
+  );
+
+  const {
+    hasExtension,
+    otherAppDevices,
+    sendOpenUrlOnPc,
+    sendOpenPieceModal,
+  } = useAtlasWebSocket(
+    handleRefreshPieces,
+    handleRefreshDiaries,
+    isAuthenticated,
+    handleRemoteOpenPieceModal,
+  );
+
+  const handleSendToPC = useCallback(
+    (url: string) => {
+      if (sendOpenUrlOnPc(url)) {
+        addToast('💻 PCにURLを送信しました！');
+      } else {
+        addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
+      }
+    },
+    [sendOpenUrlOnPc, addToast],
+  );
+
+  const handleSendToDevice = useCallback(
+    (
+      deviceId: string,
+      deviceName: string,
+      pieceId: string,
+      source: 'NOTION' | 'LOCAL',
+    ) => {
+      if (sendOpenPieceModal(deviceId, pieceId, source)) {
+        addToast(`📱 ${deviceName} にモーダルを送信しました`);
+      } else {
+        addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
+      }
+    },
+    [sendOpenPieceModal, addToast],
+  );
 
   const { googleEvents, fetchGoogleEvents } = useGoogleCalendar(
     isAuthenticated,
@@ -585,6 +699,10 @@ function AppMain() {
         onSaved={handleDetailModalSaved}
         onPersonClick={(personId) => handleOpenPerson(personId)}
         onTagClick={(tag) => openSearchModal(`#${tag}`)}
+        hasExtension={hasExtension}
+        otherDevices={otherAppDevices}
+        onSendToPC={hasExtension ? handleSendToPC : undefined}
+        onSendToDevice={handleSendToDevice}
         onClose={() =>
           setDetailModalConfig({
             isOpen: false,

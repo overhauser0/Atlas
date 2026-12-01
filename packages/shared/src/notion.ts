@@ -1,5 +1,10 @@
 import { atlasFetch } from './api';
 
+export const getNotionLinkById = (
+  id: string,
+  scheme: 'https' | 'notion' = 'https',
+): string => `${scheme}://notion.so/${id.replace(/-/g, '')}`;
+
 export interface NotionRichTextAnnotations {
   bold?: boolean;
   italic?: boolean;

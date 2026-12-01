@@ -66,9 +66,4 @@ export const getStatusColor = (status: string): string => {
   return 'bg-gray-500';
 };
 
-type NotionScheme = 'notion' | 'https';
-
-export const getNotionLinkById = (
-  id: string,
-  scheme: NotionScheme = 'https',
-): string => `${scheme}://notion.so/${id.replace(/-/g, '')}`;
+export { getNotionLinkById } from '@atlas/shared/notion';

@@ -176,7 +176,7 @@ export default function FocusModal({
           </div>
         </header>
 
-        <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto py-4 sm:gap-7">
+        <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto noir-scrollbar py-4 sm:gap-7">
           <div className="flex flex-col items-center gap-4">
             <div className="text-7xl sm:text-8xl font-mono font-bold tracking-tight tabular-nums text-white drop-shadow-[0_0_30px_rgba(245,158,11,0.2)]">
               {formatFocusTime(seconds)}

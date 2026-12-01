@@ -169,4 +169,90 @@ describe('websocket authentication and messaging', () => {
     });
     expect(replayCloseCode).toBe(4003);
   });
+
+  it('relays OPEN_PIECE_MODAL only to the specified targetDeviceId and rejects invalid payloads', async () => {
+    const connectRegistered = async (
+      deviceId: string,
+      deviceName: string,
+      clientType: string,
+      expectedCount: number,
+    ) => {
+      const client = new WebSocket(wsUrl, {
+        headers: { 'x-api-key': 'test-ws-secret' },
+      });
+      const received: Array<Record<string, unknown>> = [];
+      await new Promise<void>((resolve) => {
+        client.on('message', (raw) => {
+          const msg = JSON.parse(raw.toString()) as Record<string, unknown>;
+          received.push(msg);
+          if (msg.type === 'AUTH_OK') {
+            client.send(
+              JSON.stringify({
+                type: 'REGISTER_DEVICE',
+                clientType,
+                deviceId,
+                deviceName,
+              }),
+            );
+          }
+          if (
+            msg.type === 'DEVICE_LIST' &&
+            Array.isArray(msg.devices) &&
+            msg.devices.length === expectedCount
+          ) {
+            resolve();
+          }
+        });
+      });
+      return { client, received };
+    };
+
+    const phone = await connectRegistered('dev-phone', 'iPhone', 'gleis', 1);
+    const pc = await connectRegistered('dev-pc', 'Windows PC', 'gleis', 2);
+    const tablet = await connectRegistered('dev-ipad', 'iPad', 'gleis', 3);
+
+    // Invalid payloads should be ignored
+    phone.client.send(
+      JSON.stringify({ type: 'OPEN_PIECE_MODAL', targetDeviceId: '', pieceId: 'p1' }),
+    );
+    phone.client.send(
+      JSON.stringify({ type: 'OPEN_PIECE_MODAL', targetDeviceId: 'dev-pc', pieceId: '' }),
+    );
+
+    // Valid payload should only be delivered to dev-pc
+    phone.client.send(
+      JSON.stringify({
+        type: 'OPEN_PIECE_MODAL',
+        targetDeviceId: 'dev-pc',
+        pieceId: 'piece-123',
+        source: 'NOTION',
+      }),
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const pcOpenMessages = pc.received.filter(
+      (m) => m.type === 'OPEN_PIECE_MODAL',
+    );
+    expect(pcOpenMessages).toEqual([
+      {
+        type: 'OPEN_PIECE_MODAL',
+        pieceId: 'piece-123',
+        source: 'NOTION',
+        fromDeviceId: 'dev-phone',
+        fromDeviceName: 'iPhone',
+        fromClientType: 'gleis',
+      },
+    ]);
+    expect(
+      tablet.received.filter((m) => m.type === 'OPEN_PIECE_MODAL'),
+    ).toHaveLength(0);
+    expect(
+      phone.received.filter((m) => m.type === 'OPEN_PIECE_MODAL'),
+    ).toHaveLength(0);
+
+    phone.client.close();
+    pc.client.close();
+    tablet.client.close();
+  });
 });

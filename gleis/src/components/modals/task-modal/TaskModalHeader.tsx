@@ -4,24 +4,28 @@ import type { RefObject } from 'react';
 import {
   ClipboardList,
   Copy,
-  ExternalLink,
   Flame,
   FolderKanban,
   HardDrive,
   Maximize2,
-  MonitorUp,
   MoreHorizontal,
   SquareArrowUp,
   Trash2,
   X,
 } from 'lucide-react';
 import type { Task } from '@/types';
-import { getNotionLinkById } from '@/utils/task';
+import type { PieceShareAction } from '@atlas/shared/share';
+import ShareMenuButton from './ShareMenuButton';
 
 interface TaskModalHeaderProps {
   internalMode: 'create' | 'edit';
   source: string;
   task: Partial<Task> | null;
+  shareActions: PieceShareAction[];
+  isShareMenuOpen: boolean;
+  shareMenuRef: RefObject<HTMLDivElement>;
+  onToggleShareMenu: () => void;
+  onCloseShareMenu: () => void;
   isMoreMenuOpen: boolean;
   moreMenuRef: RefObject<HTMLDivElement>;
   onToggleMoreMenu: () => void;
@@ -29,6 +33,12 @@ interface TaskModalHeaderProps {
   onClose: () => void;
   onEnterDetailMode: () => void;
   onSendToPC?: (url: string) => void;
+  onSendToDevice?: (
+    deviceId: string,
+    deviceName: string,
+    pieceId: string,
+    source: 'NOTION' | 'LOCAL',
+  ) => void;
   onOpenFocusModal: (task: Partial<Task>) => void;
   onOpenParentSelector: () => void;
   onOpenPresetModal: () => void;
@@ -41,6 +51,11 @@ export default function TaskModalHeader({
   internalMode,
   source,
   task,
+  shareActions,
+  isShareMenuOpen,
+  shareMenuRef,
+  onToggleShareMenu,
+  onCloseShareMenu,
   isMoreMenuOpen,
   moreMenuRef,
   onToggleMoreMenu,
@@ -48,6 +63,7 @@ export default function TaskModalHeader({
   onClose,
   onEnterDetailMode,
   onSendToPC,
+  onSendToDevice,
   onOpenFocusModal,
   onOpenParentSelector,
   onOpenPresetModal,
@@ -68,33 +84,17 @@ export default function TaskModalHeader({
         )}
       </div>
 
-      {source === 'NOTION' && task?.id && (
-        <a
-          href={getNotionLinkById(task.id, 'notion')}
-          target="_self"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          className="noir-icon-btn"
-          title="Notionで開く (Ctrl+O)"
-        >
-          <ExternalLink className="w-5 h-5" />
-        </a>
-      )}
-
-      {onSendToPC && source === 'NOTION' && task?.id && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            if (task.id) onSendToPC(getNotionLinkById(task.id, 'https'));
-            onClose();
-          }}
-          className="noir-icon-btn"
-          title="PC（ブラウザ）で開く (Ctrl+E)"
-        >
-          <MonitorUp className="w-5 h-5" />
-        </button>
-      )}
+      <ShareMenuButton
+        actions={shareActions}
+        isOpen={isShareMenuOpen}
+        menuRef={shareMenuRef}
+        onToggle={onToggleShareMenu}
+        onCloseMenu={onCloseShareMenu}
+        onSendToPC={onSendToPC}
+        onSendToDevice={onSendToDevice}
+        onAfterSendToPC={onClose}
+        iconClassName="w-5 h-5"
+      />
 
       {internalMode === 'edit' && task && (
         <button

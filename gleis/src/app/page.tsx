@@ -40,9 +40,10 @@ import { useNoteSync } from '@/hooks/useNoteSync';
 import { useNotificationSync } from '@/hooks/useNotificationSync';
 import { usePaperless } from '@/hooks/usePaperless';
 import { useAtlasWebSocket } from '@/hooks/useAtlasWebSocket';
+import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocket';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import { parseGleisLink } from '@/utils/scheme';
-import { ATLAS_UNAUTHORIZED_EVENT } from '@atlas/shared/api';
+import { ATLAS_UNAUTHORIZED_EVENT, atlasFetch } from '@atlas/shared/api';
 import { getDateFullString } from '@atlas/shared/date';
 
 function HomeContent() {
@@ -176,16 +177,67 @@ function HomeContent() {
     uploadDocuments,
   } = usePaperless();
 
-  const { wsRef, wsStatus, connectedDevices, ownDeviceId, reconnect: reconnectWs } =
-    useAtlasWebSocket(fetchTasks, fetchNotifications, isAuthenticated);
+  const allTasksRef = useRef<Task[]>([]);
+  useEffect(() => {
+    allTasksRef.current = allTasks;
+  }, [allTasks]);
+
+  const handleRemoteOpenPieceModal = useCallback(
+    (payload: OpenPieceModalPayload) => {
+      void (async () => {
+        let targetTask: Task | null =
+          allTasksRef.current.find((t) => t.id === payload.pieceId) ?? null;
+
+        if (!targetTask) {
+          try {
+            const res = await atlasFetch(
+              `/pieces/${encodeURIComponent(payload.pieceId)}`,
+              { method: 'GET' },
+            );
+            if (res.ok) {
+              const json = (await res.json()) as { piece?: Task };
+              targetTask = json.piece ?? null;
+            }
+          } catch (e) {
+            console.warn('Failed to fetch remote piece for modal:', e);
+          }
+        }
+
+        if (!targetTask) {
+          addToast('モーダルを開く対象のタスクが見つかりませんでした', 'alert');
+          return;
+        }
+
+        setProjectModalConfig({ isOpen: false, parentTask: null });
+        setTaskModalConfig({ isOpen: true, mode: 'edit', task: targetTask });
+        addToast(
+          `📱 ${payload.fromDeviceName || '別の端末'} からタスクを開きました`,
+        );
+      })();
+    },
+    [addToast],
+  );
+
+  const {
+    wsStatus,
+    connectedDevices,
+    ownDeviceId,
+    hasExtension,
+    otherAppDevices,
+    sendOpenUrlOnPc,
+    sendOpenPieceModal,
+    reconnect: reconnectWs,
+  } = useAtlasWebSocket(
+    fetchTasks,
+    fetchNotifications,
+    isAuthenticated,
+    handleRemoteOpenPieceModal,
+  );
 
   // ============================================================================
   // 3. Derived State (派生データ)
   // ============================================================================
 
-  const hasExtension = connectedDevices.some(
-    (d) => d.clientType === 'extension',
-  );
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   const liveActivities = useMemo<LiveActivityItem[]>(() => {
@@ -389,14 +441,29 @@ function HomeContent() {
 
   const handleSendToPC = useCallback(
     (url: string) => {
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ type: 'OPEN_URL_ON_PC', url }));
+      if (sendOpenUrlOnPc(url)) {
         addToast('💻 PCにURLを送信しました！');
       } else {
-        addToast('⚠️ サーバー（Atlas）との通信が切断されています。');
+        addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
       }
     },
-    [wsRef, addToast],
+    [sendOpenUrlOnPc, addToast],
+  );
+
+  const handleSendToDevice = useCallback(
+    (
+      deviceId: string,
+      deviceName: string,
+      pieceId: string,
+      source: 'NOTION' | 'LOCAL',
+    ) => {
+      if (sendOpenPieceModal(deviceId, pieceId, source)) {
+        addToast(`📱 ${deviceName} にモーダルを送信しました`);
+      } else {
+        addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
+      }
+    },
+    [sendOpenPieceModal, addToast],
   );
   // 日付チェック付きの保存関数
   const handleSaveTaskWithCheck = async (
@@ -777,7 +844,10 @@ function HomeContent() {
               onRefreshTasks={() => void fetchTasks(true)}
               onSyncStart={incrementRequest}
               onSyncEnd={decrementRequest}
+              hasExtension={hasExtension}
+              otherDevices={otherAppDevices}
               onSendToPC={hasExtension ? handleSendToPC : undefined}
+              onSendToDevice={handleSendToDevice}
               onOpenProjectModal={openProjectModal}
               onOpenFocusModal={openFocusModal}
               openTaskModal={openTaskModal}

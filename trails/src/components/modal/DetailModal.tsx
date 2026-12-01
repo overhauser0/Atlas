@@ -25,9 +25,12 @@ import {
 import { LifeItem, Person } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { fetchPieceBlocks, type NotionBlock } from '@atlas/shared/notion';
+import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
+import { buildPieceShareActions } from '@atlas/shared/share';
 import { formatPersonName } from '@/utils/person';
-import { getStatusColor, getNotionLinkById } from '@/utils/piece';
+import { getStatusColor } from '@/utils/piece';
 import PageHeader from '@/components/ui/PageHeader';
+import ShareMenuButton from '@/components/ui/ShareMenuButton';
 import { useToast } from '@/components/ui/Toast';
 import DetailDateTimeSection from './detail-modal/DetailDateTimeSection';
 import DetailTagsSection from './detail-modal/DetailTagsSection';
@@ -49,6 +52,15 @@ interface Props {
   onSaved?: () => void | Promise<void>;
   onPersonClick?: (personId: string) => void;
   onTagClick?: (tag: string) => void;
+  hasExtension?: boolean;
+  otherDevices?: AtlasDevice[];
+  onSendToPC?: (url: string) => void;
+  onSendToDevice?: (
+    deviceId: string,
+    deviceName: string,
+    pieceId: string,
+    source: 'NOTION' | 'LOCAL',
+  ) => void;
 }
 
 export default function DetailModal({
@@ -59,6 +71,10 @@ export default function DetailModal({
   onSaved,
   onPersonClick,
   onTagClick,
+  hasExtension = false,
+  otherDevices = [],
+  onSendToPC,
+  onSendToDevice,
 }: Props) {
   const { addToast } = useToast();
 
@@ -95,7 +111,9 @@ export default function DetailModal({
   const [peopleError, setPeopleError] = useState('');
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
   const statusMenuRef = useRef<HTMLDivElement>(null);
+  const shareMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+  const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
   // Notion Body Blocks state
@@ -119,7 +137,7 @@ export default function DetailModal({
         start_time: values?.start_time ?? null,
         end_date: values?.end_date?.slice(0, 10) ?? null,
         end_time: values?.end_time ?? null,
-        area: 'Life',
+        area: values?.area || 'Life',
         type: values?.type || 'Event',
         topics: values?.topics || [],
         flags: values?.flags || [],
@@ -136,6 +154,7 @@ export default function DetailModal({
       setIsPeoplePickerOpen(false);
       setPersonSearchQuery('');
       setIsStatusMenuOpen(false);
+      setIsShareMenuOpen(false);
       setIsMoreMenuOpen(false);
       setNotionBlocks(null);
       setBlocksError('');
@@ -191,6 +210,13 @@ export default function DetailModal({
   const isExistingNotionPiece = Boolean(
     item?.id && formData.id && formData.source === 'NOTION',
   );
+
+  const shareActions = buildPieceShareActions({
+    pieceId: item?.id ? formData.id || item.id : null,
+    source: formData.source,
+    hasExtension: Boolean(hasExtension && onSendToPC),
+    otherDevices,
+  });
 
   const loadNotionBlocks = useCallback(
     async (pieceId: string, signal?: AbortSignal) => {
@@ -257,6 +283,12 @@ export default function DetailModal({
         !statusMenuRef.current.contains(event.target as Node)
       ) {
         setIsStatusMenuOpen(false);
+      }
+      if (
+        shareMenuRef.current &&
+        !shareMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsShareMenuOpen(false);
       }
       if (
         moreMenuRef.current &&
@@ -480,7 +512,13 @@ export default function DetailModal({
       if (e.key === 'Escape') {
         e.preventDefault();
         // ドロップダウン、ステータスメニュー優先
-        if (isMoreMenuOpen || isStatusMenuOpen || isPeoplePickerOpen) {
+        if (
+          isShareMenuOpen ||
+          isMoreMenuOpen ||
+          isStatusMenuOpen ||
+          isPeoplePickerOpen
+        ) {
+          setIsShareMenuOpen(false);
           setIsMoreMenuOpen(false);
           setIsStatusMenuOpen(false);
           setIsPeoplePickerOpen(false);
@@ -503,6 +541,7 @@ export default function DetailModal({
     isOpen,
     onClose,
     handleSave,
+    isShareMenuOpen,
     isMoreMenuOpen,
     isStatusMenuOpen,
     isPeoplePickerOpen,
@@ -518,7 +557,10 @@ export default function DetailModal({
           aria-label="More actions"
           aria-haspopup="menu"
           aria-expanded={isMoreMenuOpen}
-          onClick={() => setIsMoreMenuOpen((open) => !open)}
+          onClick={() => {
+            setIsShareMenuOpen(false);
+            setIsMoreMenuOpen((open) => !open);
+          }}
           className={buttonClassName}
         >
           <MoreHorizontal className="w-5 h-5" />
@@ -837,7 +879,11 @@ export default function DetailModal({
               <>
                 <button
                   type="button"
-                  onClick={() => setIsFullscreen(false)}
+                  onClick={() => {
+                    setIsShareMenuOpen(false);
+                    setIsMoreMenuOpen(false);
+                    setIsFullscreen(false);
+                  }}
                   aria-label="コンパクト表示に戻す"
                   title="コンパクト表示に戻す"
                   className="trails-nav-icon-btn"
@@ -845,22 +891,22 @@ export default function DetailModal({
                   <Minimize2 className="h-4 w-4" />
                 </button>
 
-                {isExistingNotionPiece && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      window.open(
-                        getNotionLinkById(formData.id, 'notion'),
-                        '_self',
-                      )
-                    }
-                    aria-label="Open in Notion"
-                    title="Open in Notion"
-                    className="trails-nav-icon-btn hover:text-primary-600"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </button>
-                )}
+                <ShareMenuButton
+                  actions={shareActions}
+                  isOpen={isShareMenuOpen}
+                  menuRef={shareMenuRef}
+                  buttonClassName="trails-nav-icon-btn hover:text-primary-600"
+                  onToggle={() => {
+                    setIsMoreMenuOpen(false);
+                    setIsStatusMenuOpen(false);
+                    setIsShareMenuOpen((open) => !open);
+                  }}
+                  onCloseMenu={() => setIsShareMenuOpen(false)}
+                  onSendToPC={onSendToPC}
+                  onSendToDevice={onSendToDevice}
+                  onAfterSendToPC={onClose}
+                  iconClassName="h-4 w-4"
+                />
 
                 {renderMoreMenu('trails-nav-icon-btn')}
 
@@ -1086,26 +1132,33 @@ export default function DetailModal({
             />
             <button
               type="button"
-              onClick={() => setIsFullscreen(true)}
+              onClick={() => {
+                setIsShareMenuOpen(false);
+                setIsMoreMenuOpen(false);
+                setIsFullscreen(true);
+              }}
               aria-label="フルスクリーンに拡大"
               title="フルスクリーンで編集"
               className="z-10 w-10 h-10 bg-white/80 backdrop-blur-md border border-gray-200 rounded-full flex items-center justify-center text-gray-500 hover:text-primary-600 hover:bg-white shadow-sm transition-all shrink-0"
             >
               <Maximize2 className="w-4 h-4" />
             </button>
-            {isExistingNotionPiece && (
-              <button
-                type="button"
-                onClick={() =>
-                  window.open(getNotionLinkById(formData.id, 'notion'), '_self')
-                }
-                className="z-10 w-10 h-10 bg-white/80 backdrop-blur-md border border-gray-200 rounded-full flex items-center justify-center text-gray-500 hover:text-primary-600 hover:bg-white shadow-sm transition-all shrink-0"
-                title="Open in Notion"
-                aria-label="Open in Notion"
-              >
-                <ExternalLink className="w-4 h-4" />
-              </button>
-            )}
+            <ShareMenuButton
+              actions={shareActions}
+              isOpen={isShareMenuOpen}
+              menuRef={shareMenuRef}
+              buttonClassName="z-10 w-10 h-10 bg-white/80 backdrop-blur-md border border-gray-200 rounded-full flex items-center justify-center text-gray-500 hover:text-primary-600 hover:bg-white shadow-sm transition-all shrink-0"
+              onToggle={() => {
+                setIsMoreMenuOpen(false);
+                setIsStatusMenuOpen(false);
+                setIsShareMenuOpen((open) => !open);
+              }}
+              onCloseMenu={() => setIsShareMenuOpen(false)}
+              onSendToPC={onSendToPC}
+              onSendToDevice={onSendToDevice}
+              onAfterSendToPC={onClose}
+              iconClassName="w-4 h-4"
+            />
             {renderMoreMenu(
               'z-10 w-10 h-10 bg-white/80 backdrop-blur-md border border-gray-200 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-white shadow-sm transition-all',
             )}

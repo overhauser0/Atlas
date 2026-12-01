@@ -4,12 +4,14 @@ import { useCallback } from 'react';
 import {
   useAtlasWebSocket as useSharedAtlasWebSocket,
   type AtlasWsMessage,
+  type OpenPieceModalPayload,
 } from '@atlas/shared/hooks/useAtlasWebSocket';
 
 export function useAtlasWebSocket(
   onRefreshPieces: () => void,
   onRefreshDiaries: () => void,
   enabled = true,
+  onOpenPieceModal?: (payload: OpenPieceModalPayload) => void,
 ) {
   const handleMessage = useCallback(
     (data: AtlasWsMessage) => {
@@ -27,17 +29,30 @@ export function useAtlasWebSocket(
     [onRefreshPieces, onRefreshDiaries],
   );
 
-  const { wsStatus, connectedDevices, ownDeviceId } = useSharedAtlasWebSocket({
+  const {
+    wsStatus,
+    connectedDevices,
+    ownDeviceId,
+    hasExtension,
+    otherAppDevices,
+    sendOpenUrlOnPc,
+    sendOpenPieceModal,
+  } = useSharedAtlasWebSocket({
     clientType: 'trails',
     deviceIdStorageKey: 'trails_device_id',
     enabled,
     initialStatus: 'disconnected',
     onMessage: handleMessage,
+    onOpenPieceModal,
   });
 
   return {
     wsStatus,
     connectedDevices,
     ownDeviceId,
+    hasExtension,
+    otherAppDevices,
+    sendOpenUrlOnPc,
+    sendOpenPieceModal,
   };
 }

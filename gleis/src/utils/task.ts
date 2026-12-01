@@ -101,9 +101,4 @@ export const getPieceDateRangeUpdate = (
   return { start_date: newStartDate, end_date: newEndDate };
 };
 
-type NotionScheme = 'notion' | 'https';
-
-export const getNotionLinkById = (
-  id: string,
-  scheme: NotionScheme = 'https',
-): string => `${scheme}://notion.so/${id.replace(/-/g, '')}`;
+export { getNotionLinkById } from '@atlas/shared/notion';

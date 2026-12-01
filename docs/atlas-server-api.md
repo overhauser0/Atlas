@@ -216,7 +216,7 @@ Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/vi
 全ての WebSocket 接続で `ATLAS_API_KEY` による認証が必須です。
 
 - **ヘッダー認証（非ブラウザクライアント向け）**: Upgrade リクエストに `X-API-KEY: <ATLAS_API_KEY>` を付与して接続すると即時認証され、`{ "type": "AUTH_OK" }` が返ります。
-- **メッセージ認証（ブラウザ／拡張機能向け）**: 接続後 5 秒以内に `{ "type": "AUTH", "apiKey": "<ATLAS_API_KEY>" }` を送信します。認証成功時に `{ "type": "AUTH_OK" }` が返った後、`REGISTER_DEVICE` や `GET_DEVICES`、`OPEN_URL_ON_PC`（`http://` / `https://` のみ許可）が利用できます。
+- **メッセージ認証（ブラウザ／拡張機能向け）**: 接続後 5 秒以内に `{ "type": "AUTH", "apiKey": "<ATLAS_API_KEY>" }` または `{ "type": "AUTH", "token": "<ws-ticket>" }` を送信します。認証成功時に `{ "type": "AUTH_OK" }` が返った後、`REGISTER_DEVICE` や `GET_DEVICES`、`OPEN_URL_ON_PC`（`http://` / `https://` のみ許可）、`OPEN_PIECE_MODAL`（`targetDeviceId` と `pieceId` を指定して他の認証済み端末でモーダルを開く）が利用できます。
 - 認証失敗時はクローズコード `4003`、タイムアウト時は `4001`、サーバー側キー未設定時は `1008` で切断されます。
 
 ---
