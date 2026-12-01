@@ -73,13 +73,15 @@ function NotionBlockNode({
   depth: number;
   onFetchChildren: (blockId: string) => Promise<NotionBlock[]>;
 }) {
-  const [isExpanded, setIsExpanded] = useState(
-    Array.isArray(block.children_blocks),
-  );
+  const hasPreloadedChildren = Array.isArray(block.children_blocks);
+  const [isExpanded, setIsExpanded] = useState(hasPreloadedChildren);
+  const [hasLoadedChildren, setHasLoadedChildren] =
+    useState(hasPreloadedChildren);
   const [childBlocks, setChildBlocks] = useState<NotionBlock[]>(
     block.children_blocks ?? [],
   );
   const [isLoadingChildren, setIsLoadingChildren] = useState(false);
+  const [childError, setChildError] = useState('');
 
   const type = block.type;
   const hasChildren = Boolean(block.has_children);
@@ -89,17 +91,20 @@ function NotionBlockNode({
       setIsExpanded(false);
       return;
     }
-    if (childBlocks.length > 0) {
+    if (hasLoadedChildren) {
       setIsExpanded(true);
       return;
     }
     setIsLoadingChildren(true);
+    setChildError('');
     try {
       const fetched = await onFetchChildren(block.id);
       setChildBlocks(fetched || []);
+      setHasLoadedChildren(true);
       setIsExpanded(true);
     } catch (e) {
       console.error(`Failed to fetch child blocks for ${block.id}:`, e);
+      setChildError('子ブロックの取得に失敗しました');
     } finally {
       setIsLoadingChildren(false);
     }
@@ -223,6 +228,11 @@ function NotionBlockNode({
   return (
     <div className="flex flex-col">
       {rendered}
+      {childError && (
+        <p role="alert" className="ml-4 mt-1 text-xs text-red-600">
+          {childError}
+        </p>
+      )}
       {isExpanded && childBlocks.length > 0 && (
         <div className="mt-1 mb-1 ml-2 space-y-1 border-l-2 border-gray-100 pl-3.5">
           {childBlocks.map((childBlock) => (

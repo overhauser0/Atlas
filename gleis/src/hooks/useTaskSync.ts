@@ -5,7 +5,6 @@ import type { TaskSavePayload } from '@/components/modals/TaskModal';
 import { isPastDate } from '@atlas/shared/date';
 import { getPieceDateRangeUpdate, sortByStartDate } from '@/utils/task';
 import { atlasFetch } from '@atlas/shared/api';
-import { fetchPieceBlocks, type NotionBlock } from '@atlas/shared/notion';
 
 export const useTaskSync = (
   isAuthenticated: boolean,
@@ -159,22 +158,6 @@ export const useTaskSync = (
     if (!response.ok) throw new Error('Failed to update parent date');
   };
 
-  const fetchBlocks = useCallback(
-    async (id: string, depth = 1): Promise<NotionBlock[]> => {
-      if (!id) return [];
-      onSyncStart();
-      try {
-        return await fetchPieceBlocks(id, { depth });
-      } catch (e) {
-        console.warn(e);
-        throw e;
-      } finally {
-        onSyncEnd();
-      }
-    },
-    [],
-  );
-
   return {
     tasks,
     setTasks,
@@ -189,6 +172,5 @@ export const useTaskSync = (
     handleRescheduleOverdue,
     saveTask,
     updateTaskDate,
-    fetchBlocks,
   };
 };

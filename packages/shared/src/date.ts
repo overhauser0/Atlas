@@ -191,3 +191,71 @@ export const getDateShortString = (
   separator: DateSeparator = 'slash',
 ): string =>
   formatDateJst(date, { month: '2-digit', day: '2-digit' }, separator);
+
+/** `<input type="time">` 向けに `HH:mm` へ正規化する。 */
+export const normalizeTimeForInput = (time?: string | null): string => {
+  if (!time) return '';
+  const match = time.match(/^(\d{2}:\d{2})/);
+  return match ? match[1] : '';
+};
+
+/** API 送信用に `HH:mm:ss` へ正規化する（空なら null）。 */
+export const normalizeTimeForApi = (time?: string | null): string | null => {
+  if (!time) return null;
+  const trimmed = time.trim();
+  if (/^\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
+  if (/^\d{2}:\d{2}:\d{2}/.test(trimmed)) return trimmed.slice(0, 8);
+  return null;
+};
+
+export interface PieceScheduleInput {
+  start_date?: string | null;
+  start_time?: string | null;
+  end_date?: string | null;
+  end_time?: string | null;
+}
+
+/** 開始・終了日時の整合性を検証する。 */
+export const getScheduleRangeValidation = (schedule: PieceScheduleInput) => {
+  const startDateKey = schedule.start_date?.slice(0, 10) || null;
+  const endDateKey = schedule.end_date?.slice(0, 10) || null;
+  const startTimeInput = normalizeTimeForInput(schedule.start_time);
+  const endTimeInput = normalizeTimeForInput(schedule.end_time);
+
+  const isDateRangeInvalid = Boolean(
+    startDateKey && endDateKey && endDateKey < startDateKey,
+  );
+  const isTimeRangeInvalid = Boolean(
+    startDateKey &&
+      (!endDateKey || endDateKey === startDateKey) &&
+      startTimeInput &&
+      endTimeInput &&
+      endTimeInput < startTimeInput,
+  );
+
+  return {
+    isDateRangeInvalid,
+    isTimeRangeInvalid,
+    isInvalid: isDateRangeInvalid || isTimeRangeInvalid,
+  };
+};
+
+/** API 送信用に Piece の開始・終了日時を正規化する。 */
+export const normalizeScheduleForApi = (schedule: PieceScheduleInput) => {
+  const start_date = schedule.start_date?.slice(0, 10) || null;
+  const start_time = start_date
+    ? normalizeTimeForApi(schedule.start_time)
+    : null;
+  const end_time = start_date ? normalizeTimeForApi(schedule.end_time) : null;
+  const end_date = start_date
+    ? schedule.end_date?.slice(0, 10) || (end_time ? start_date : null)
+    : null;
+
+  return {
+    start_date,
+    start_time,
+    end_date,
+    end_time,
+  };
+};
+

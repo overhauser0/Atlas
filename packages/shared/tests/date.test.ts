@@ -6,10 +6,14 @@ import {
   getDateFullString,
   getDateShortString,
   getMonthIndexFromDate,
+  getScheduleRangeValidation,
   getThisWeekMondayDateKey,
   getYearFromDate,
   isOverdue,
   isPastDate,
+  normalizeScheduleForApi,
+  normalizeTimeForApi,
+  normalizeTimeForInput,
   shiftDateKey,
   toDateKey,
   toLocalDate,
@@ -79,4 +83,86 @@ describe('@atlas/shared/date', () => {
     expect(getDateFullString(instant, 'none')).toBe('20260504');
     expect(getDateShortString(instant, 'hyphen')).toBe('05-04');
   });
+
+  it('normalizes time strings for input and API', () => {
+    expect(normalizeTimeForInput('14:30:00')).toBe('14:30');
+    expect(normalizeTimeForInput('09:05')).toBe('09:05');
+    expect(normalizeTimeForInput(null)).toBe('');
+    expect(normalizeTimeForInput('invalid')).toBe('');
+
+    expect(normalizeTimeForApi('14:30')).toBe('14:30:00');
+    expect(normalizeTimeForApi('14:30:45')).toBe('14:30:45');
+    expect(normalizeTimeForApi('')).toBeNull();
+    expect(normalizeTimeForApi(null)).toBeNull();
+  });
+
+  it('validates schedule date and time ranges', () => {
+    expect(
+      getScheduleRangeValidation({
+        start_date: '2026-12-02',
+        end_date: '2026-12-01',
+      }),
+    ).toEqual({
+      isDateRangeInvalid: true,
+      isTimeRangeInvalid: false,
+      isInvalid: true,
+    });
+
+    expect(
+      getScheduleRangeValidation({
+        start_date: '2026-12-02',
+        start_time: '14:00',
+        end_date: '2026-12-02',
+        end_time: '13:30',
+      }),
+    ).toEqual({
+      isDateRangeInvalid: false,
+      isTimeRangeInvalid: true,
+      isInvalid: true,
+    });
+
+    expect(
+      getScheduleRangeValidation({
+        start_date: '2026-12-02',
+        start_time: '14:00',
+        end_date: '2026-12-03',
+        end_time: '09:00',
+      }),
+    ).toEqual({
+      isDateRangeInvalid: false,
+      isTimeRangeInvalid: false,
+      isInvalid: false,
+    });
+  });
+
+  it('normalizes schedule fields for API submission', () => {
+    expect(
+      normalizeScheduleForApi({
+        start_date: null,
+        start_time: '10:00',
+        end_date: '2026-12-02',
+        end_time: '11:00',
+      }),
+    ).toEqual({
+      start_date: null,
+      start_time: null,
+      end_date: null,
+      end_time: null,
+    });
+
+    expect(
+      normalizeScheduleForApi({
+        start_date: '2026-12-01T00:00:00Z',
+        start_time: '09:30',
+        end_date: null,
+        end_time: '11:00',
+      }),
+    ).toEqual({
+      start_date: '2026-12-01',
+      start_time: '09:30:00',
+      end_date: '2026-12-01',
+      end_time: '11:00:00',
+    });
+  });
 });
+

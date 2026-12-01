@@ -126,7 +126,6 @@ function HomeContent() {
     handleRescheduleOverdue,
     saveTask,
     updateTaskDate,
-    fetchBlocks,
   } = useTaskSync(
     isAuthenticated,
     incrementRequest,
@@ -774,7 +773,6 @@ function HomeContent() {
               onSyncStart={incrementRequest}
               onSyncEnd={decrementRequest}
               onSendToPC={hasExtension ? handleSendToPC : undefined}
-              onShowContent={fetchBlocks}
               onOpenProjectModal={openProjectModal}
               onOpenFocusModal={openFocusModal}
               openTaskModal={openTaskModal}

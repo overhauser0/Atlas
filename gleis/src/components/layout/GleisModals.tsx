@@ -16,7 +16,6 @@ import CommandPalette from '@/components/modals/CommandPalette';
 import ActionPanel from '@/components/panels/ActionPanel';
 import AiAgentPanel from '@/components/panels/AiAgentPanel';
 import type { useFocusSession } from '@/hooks/useFocusSession';
-import type { useTaskSync } from '@/hooks/useTaskSync';
 import type {
   AppNotification,
   AppSettings,
@@ -151,7 +150,6 @@ export interface GleisModalsProps {
   onSyncStart: () => void;
   onSyncEnd: () => void;
   onSendToPC?: (url: string) => void;
-  onShowContent: ReturnType<typeof useTaskSync>['fetchBlocks'];
   onOpenProjectModal: (task: Partial<Task>) => void;
   onOpenFocusModal: (task: Partial<Task>) => void;
   openTaskModal: (task?: Partial<Task>) => void;
@@ -196,7 +194,6 @@ export default function GleisModals({
   onSyncStart,
   onSyncEnd,
   onSendToPC,
-  onShowContent,
   onOpenProjectModal,
   onOpenFocusModal,
   openTaskModal,
@@ -255,7 +252,6 @@ export default function GleisModals({
         onSyncStart={onSyncStart}
         onSyncEnd={onSyncEnd}
         onSendToPC={onSendToPC}
-        onShowContent={onShowContent}
         onOpenProjectModal={onOpenProjectModal}
         onOpenFocusModal={onOpenFocusModal}
         openTaskModal={(task) => openTaskModal(task)}
