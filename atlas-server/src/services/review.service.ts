@@ -1,131 +1,107 @@
 // atlas-server/src/services/review.service.ts
 
-import * as notionRepo from '../repositories/notion.repository';
+import {
+  getIsoWeekRange,
+  getMonthStartDate,
+  getWeeksInMonth,
+  MonthlyReviewResponse,
+  MonthlyReviewRow,
+  ReviewsBundleResponse,
+  UpdateMonthlyReviewInput,
+  UpdateWeeklyReviewInput,
+  WeeklyReviewResponse,
+  WeeklyReviewRow,
+} from '../models/review.model';
+import * as reviewRepo from '../repositories/review.repository';
+import { broadcast } from '../utils/websocket';
 
-/** 対象月の週（月曜日起点）を計算する。 */
-const getWeeksInMonth = (year: number, month: number) => {
-  const weeks = [];
-  const firstDay = new Date(year, month - 1, 1);
-  const firstThursday = new Date(firstDay);
-  firstThursday.setDate(firstDay.getDate() + ((4 - firstDay.getDay() + 7) % 7));
-
-  const currentMonday = new Date(firstThursday);
-  currentMonday.setDate(firstThursday.getDate() - 3);
-
-  while (firstThursday.getMonth() === month - 1) {
-    const target = new Date(firstThursday.valueOf());
-    const dayNr = (firstThursday.getDay() + 6) % 7;
-    target.setDate(target.getDate() - dayNr + 3);
-    const firstThursdayOfYear = new Date(target.getFullYear(), 0, 4);
-    const diff = target.getTime() - firstThursdayOfYear.getTime();
-    const cw =
-      1 +
-      Math.round(
-        (diff / 86400000 - 3 + ((firstThursdayOfYear.getDay() + 6) % 7)) / 7,
-      );
-
-    weeks.push({
-      name: `${year}-CW${cw.toString().padStart(2, '0')}`,
-      startDate: currentMonday.toISOString().split('T')[0],
-    });
-
-    currentMonday.setDate(currentMonday.getDate() + 7);
-    firstThursday.setDate(firstThursday.getDate() + 7);
-  }
-  return weeks;
+const formatUpdatedAt = (value?: Date | string | null): string | null => {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : String(value);
 };
 
-interface NotionPlainTextItem {
-  plain_text?: string;
-}
+const toMonthlyResponse = (
+  yearMonth: string,
+  row?: MonthlyReviewRow | null,
+): MonthlyReviewResponse => ({
+  id: row?.id ?? null,
+  yearMonth,
+  startDate: row?.start_date ?? getMonthStartDate(yearMonth),
+  business: row?.business ?? '',
+  life: row?.life ?? '',
+  summary: row?.summary ?? '',
+  updatedAt: formatUpdatedAt(row?.updated_at),
+});
 
-interface NotionRichTextProp {
-  rich_text?: NotionPlainTextItem[];
-}
+const toWeeklyResponse = (
+  weekKey: string,
+  startDate: string,
+  endDate: string,
+  row?: WeeklyReviewRow | null,
+): WeeklyReviewResponse => ({
+  id: row?.id ?? null,
+  weekKey,
+  startDate: row?.start_date ?? startDate,
+  endDate,
+  summary: row?.summary ?? '',
+  updatedAt: formatUpdatedAt(row?.updated_at),
+});
 
-interface NotionTitleProp {
-  title?: NotionPlainTextItem[];
-}
+/** 指定月の月次レビューと紐づく週次レビューを取得する（未作成レコードは空のデフォルトを返却）。 */
+export const getReviewsByMonth = async (
+  yearMonth: string,
+): Promise<ReviewsBundleResponse> => {
+  const targetWeeks = getWeeksInMonth(yearMonth);
+  const weekKeys = targetWeeks.map((week) => week.weekKey);
 
-interface NotionDateProp {
-  date?: { start?: string | null } | null;
-}
+  const [monthlyRow, weeklyRows] = await Promise.all([
+    reviewRepo.getMonthlyReviewByYearMonth(yearMonth),
+    reviewRepo.getWeeklyReviewsByWeekKeys(weekKeys),
+  ]);
 
-interface NotionReviewPageLike {
-  id: string;
-  properties?: {
-    Name?: NotionTitleProp;
-    StartDate?: NotionDateProp;
-    Business?: NotionRichTextProp;
-    Life?: NotionRichTextProp;
-    Summary?: NotionRichTextProp;
-  };
-}
-
-const asReviewPage = (page: unknown): NotionReviewPageLike =>
-  page as NotionReviewPageLike;
-
-/** Notionプロパティからテキストを抽出する。 */
-const getText = (property?: NotionRichTextProp) =>
-  property?.rich_text?.[0]?.plain_text || '';
-
-/** 月次レビューと紐づく週次レビューを取得し、なければ作成する。 */
-export const getOrCreateMonthlyReview = async (yearMonth: string) => {
-  const year = parseInt(yearMonth.substring(0, 4));
-  const month = parseInt(yearMonth.substring(4, 6));
-  const firstDayOfMonth = `${year}-${month.toString().padStart(2, '0')}-01`;
-
-  let monthlyPage = await notionRepo.getMonthlyPage(yearMonth);
-  if (!monthlyPage) {
-    monthlyPage = await notionRepo.insertMonthlyPage(
-      yearMonth,
-      firstDayOfMonth,
-    );
-  }
-
-  const targetWeeks = getWeeksInMonth(year, month);
-  const weeklyPromises = targetWeeks.map(async (week) => {
-    let weeklyPage = await notionRepo.getWeeklyPage(week.name);
-    if (!weeklyPage) {
-      weeklyPage = await notionRepo.insertWeeklyPage(week.name, week.startDate);
-    }
-    return weeklyPage;
-  });
-
-  const weeklyPages = await Promise.all(weeklyPromises);
-  const typedMonthly = asReviewPage(monthlyPage);
+  const weeklyRowMap = new Map<string, WeeklyReviewRow>(
+    weeklyRows.map((row) => [row.week_key, row]),
+  );
 
   return {
-    monthly: {
-      id: typedMonthly.id,
-      name: yearMonth,
-      startDate: firstDayOfMonth,
-      business: getText(typedMonthly.properties?.Business),
-      life: getText(typedMonthly.properties?.Life),
-      summary: getText(typedMonthly.properties?.Summary),
-    },
-    weekly: weeklyPages.map((rawPage) => {
-      const page = asReviewPage(rawPage);
-      return {
-        id: page.id,
-        name: page.properties?.Name?.title?.[0]?.plain_text,
-        startDate: page.properties?.StartDate?.date?.start,
-        summary: getText(page.properties?.Summary),
-      };
-    }),
+    monthly: toMonthlyResponse(yearMonth, monthlyRow),
+    weekly: targetWeeks.map((week) =>
+      toWeeklyResponse(
+        week.weekKey,
+        week.startDate,
+        week.endDate,
+        weeklyRowMap.get(week.weekKey),
+      ),
+    ),
   };
 };
 
-/** レビューのテキストを更新する。 */
-export const updateReviewText = async (
-  pageId: string,
-  propertyName: string,
-  text: string,
-) => {
-  const safeText = text || '';
-  return await notionRepo.updatePageTextProperty(
-    pageId,
-    propertyName,
-    safeText,
+/** 月次レビューを自然キー（YYYY-MM）で部分更新または新規作成する。 */
+export const upsertMonthlyReview = async (
+  yearMonth: string,
+  updates: UpdateMonthlyReviewInput,
+): Promise<MonthlyReviewResponse> => {
+  const startDate = getMonthStartDate(yearMonth);
+  const row = await reviewRepo.upsertMonthlyReview(
+    yearMonth,
+    startDate,
+    updates,
   );
+  broadcast(JSON.stringify({ type: 'REFRESH_REVIEWS' }));
+  return toMonthlyResponse(yearMonth, row);
+};
+
+/** 週次レビューを自然キー（YYYY-Wxx）で更新または新規作成する。 */
+export const upsertWeeklyReview = async (
+  weekKey: string,
+  updates: UpdateWeeklyReviewInput,
+): Promise<WeeklyReviewResponse> => {
+  const { startDate, endDate } = getIsoWeekRange(weekKey);
+  const row = await reviewRepo.upsertWeeklyReview(
+    weekKey,
+    startDate,
+    updates.summary,
+  );
+  broadcast(JSON.stringify({ type: 'REFRESH_REVIEWS' }));
+  return toWeeklyResponse(weekKey, startDate, endDate, row);
 };

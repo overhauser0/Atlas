@@ -105,6 +105,34 @@ CREATE TABLE IF NOT EXISTS diaries (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 月次振り返りテーブル
+CREATE TABLE IF NOT EXISTS monthly_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  year_month VARCHAR(7) NOT NULL UNIQUE,
+  start_date DATE NOT NULL,
+  business TEXT NOT NULL DEFAULT '',
+  life TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_monthly_reviews_year_month CHECK (
+    year_month ~ '^\d{4}-(0[1-9]|1[0-2])$'
+  )
+);
+
+-- 週次振り返りテーブル
+CREATE TABLE IF NOT EXISTS weekly_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  week_key VARCHAR(8) NOT NULL UNIQUE,
+  start_date DATE NOT NULL UNIQUE,
+  summary TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_weekly_reviews_week_key CHECK (
+    week_key ~ '^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$'
+  )
+);
+
 CREATE TABLE IF NOT EXISTS sparks (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   content TEXT NOT NULL,
@@ -274,6 +302,8 @@ CREATE INDEX IF NOT EXISTS idx_local_pieces_start_date ON local_pieces(start_dat
 CREATE INDEX IF NOT EXISTS idx_local_pieces_parent_id ON local_pieces(parent_id);
 
 CREATE INDEX IF NOT EXISTS idx_diaries_date ON diaries (date DESC);
+CREATE INDEX IF NOT EXISTS idx_monthly_reviews_start_date ON monthly_reviews (start_date DESC);
+CREATE INDEX IF NOT EXISTS idx_weekly_reviews_start_date ON weekly_reviews (start_date DESC);
 
 CREATE INDEX IF NOT EXISTS idx_sparks_unconsumed_target_date 
   ON sparks (target_date, recorded_at ASC) 

@@ -195,9 +195,10 @@ api.delete(
   personController.deletePersonPiece,
 );
 
-// Monthly,Weekly
+// Monthly, Weekly Reviews
 api.get('/reviews', reviewController.getReviews);
-api.patch('/reviews/:pageId', reviewController.updateReview);
+api.patch('/reviews/monthly/:yearMonth', reviewController.upsertMonthlyReview);
+api.patch('/reviews/weekly/:weekKey', reviewController.upsertWeeklyReview);
 
 // Diary
 api.get('/diaries', diaryController.getDiaries);

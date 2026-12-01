@@ -19,6 +19,8 @@ export function useAtlasWebSocket(
         onRefreshNotifications();
       } else if (data.type === 'REFRESH_NOTES') {
         window.dispatchEvent(new Event('refresh_notes'));
+      } else if (data.type === 'REFRESH_REVIEWS') {
+        window.dispatchEvent(new Event('refresh_reviews'));
       }
     },
     [onRefreshPieces, onRefreshNotifications],

@@ -11,8 +11,6 @@ import {
 
 const notionClient = new Client({ auth: process.env.NOTION_API_KEY });
 const NOTION_PIECE_DS_ID = process.env.NOTION_PIECE_DS_ID!;
-const NOTION_MONTHLY_DS_ID = process.env.NOTION_MONTHLY_DS_ID!;
-const NOTION_WEEKLY_DS_ID = process.env.NOTION_WEEKLY_DS_ID!;
 
 const NOTION_RICH_TEXT_CHUNK_LIMIT = 2000;
 const NOTION_BLOCK_FETCH_CONCURRENCY = 3;
@@ -348,63 +346,4 @@ export const appendPageParagraphBlocks = async (
     children,
   });
   return response.results;
-};
-
-// Review operations
-
-/** 指定した月の Monthly ページを取得する。 */
-export const getMonthlyPage = async (yearMonth: string) => {
-  const res = await notionClient.dataSources.query({
-    data_source_id: NOTION_MONTHLY_DS_ID,
-    filter: { property: 'Name', title: { equals: yearMonth } },
-  });
-  return res.results.length > 0 ? res.results[0] : null;
-};
-
-/** Monthly ページを作成する。 */
-export const insertMonthlyPage = async (
-  yearMonth: string,
-  startDate: string,
-) => {
-  return await notionClient.pages.create({
-    parent: { data_source_id: NOTION_MONTHLY_DS_ID },
-    properties: {
-      Name: { title: [{ text: { content: yearMonth } }] },
-      StartDate: { date: { start: startDate } },
-    },
-  });
-};
-
-/** 指定した週の Weekly ページを取得する。 */
-export const getWeeklyPage = async (weekName: string) => {
-  const res = await notionClient.dataSources.query({
-    data_source_id: NOTION_WEEKLY_DS_ID,
-    filter: { property: 'Name', title: { equals: weekName } },
-  });
-  return res.results.length > 0 ? res.results[0] : null;
-};
-
-/** Weekly ページを作成する。 */
-export const insertWeeklyPage = async (weekName: string, startDate: string) => {
-  return await notionClient.pages.create({
-    parent: { data_source_id: NOTION_WEEKLY_DS_ID },
-    properties: {
-      Name: { title: [{ text: { content: weekName } }] },
-      StartDate: { date: { start: startDate } },
-    },
-  });
-};
-
-/** Notionページのテキストプロパティを更新する。 */
-export const updatePageTextProperty = async (
-  pageId: string,
-  propertyName: string,
-  text: string,
-) => {
-  return await notionClient.pages.update({
-    page_id: pageId,
-    properties: {
-      [propertyName]: { rich_text: [{ text: { content: text } }] },
-    },
-  });
 };

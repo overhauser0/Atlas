@@ -18,6 +18,10 @@ import {
 } from '../models/task-preset.model';
 import { PeopleTable, PersonPiecesTable } from '../models/person.model';
 import { SparksTable } from '../models/spark.model';
+import {
+  MonthlyReviewsTable,
+  WeeklyReviewsTable,
+} from '../models/review.model';
 
 // ==========================================
 // Database インターフェース (Kysely全体スキーマ)
@@ -27,6 +31,8 @@ export interface Database {
   notion_pieces_cache: NotionPiecesCacheTable;
   ai_agents: AiAgentsTable;
   diaries: DiaryTable;
+  monthly_reviews: MonthlyReviewsTable;
+  weekly_reviews: WeeklyReviewsTable;
   notifications: NotificationsTable;
   google_events: DbGoogleEvent;
   local_notes: LocalNotesTable;

@@ -701,7 +701,12 @@ function HomeContent() {
                 openTaskModal={(task) => openTaskModal(task)}
               />
             )}
-            {currentView === 'review' && <ReviewView />}
+            {currentView === 'review' && (
+              <ReviewView
+                onSyncStart={incrementRequest}
+                onSyncEnd={decrementRequest}
+              />
+            )}
             {currentView === 'note' && (
               <NoteView
                 notes={notes}

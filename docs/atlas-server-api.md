@@ -93,12 +93,15 @@ ID 不正は `400`、対象がなければ `404` です。人物の作成・更�
 
 ## Reviews
 
+`month` / `yearMonth` は `YYYY-MM` 形式（例: `2026-05`）、`weekKey` は ISO 8601 週表記 `YYYY-Wxx` 形式（例: `2026-W18`）です。`GET` では未作成レコードを自動生成せず空文字デフォルトで返却し、`PATCH` 時に自然キーで UPSERT します。更新時は WebSocket に `REFRESH_REVIEWS` が通知されます。
+
 | Method | Endpoint | 引数 | 成功レスポンス |
 |---|---|---|---|
-| `GET` | `/api/v1/reviews` | Query: `month`（`YYYYMM`） | Monthly / Weekly review の取得・必要に応じた作成結果（オブジェクト） |
-| `PATCH` | `/api/v1/reviews/:pageId` | Path: `pageId`; JSON: `{ "propertyName": string, "text"?: string }` | `{ "message": "Review updated successfully" }` |
+| `GET` | `/api/v1/reviews` | Query: `month`（`YYYY-MM`） | `{ "monthly": MonthlyReview, "weekly": WeeklyReview[] }` |
+| `PATCH` | `/api/v1/reviews/monthly/:yearMonth` | Path: `yearMonth`（`YYYY-MM`）; JSON: `{ "business"?: string, "life"?: string, "summary"?: string }`（1項目以上必須） | `{ "monthly": MonthlyReview }` |
+| `PATCH` | `/api/v1/reviews/weekly/:weekKey` | Path: `weekKey`（`YYYY-Wxx`）; JSON: `{ "summary": string }` | `{ "weekly": WeeklyReview }` |
 
-`month` の形式が不正な場合は `400` です。
+`month` / `yearMonth` / `weekKey` やリクエストボディの形式が不正な場合は `400` です。
 
 ## Diaries（日記）
 
@@ -206,7 +209,7 @@ Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/vi
 
 ## WebSocket 通知
 
-サーバーは同一ポートで WebSocket も受け付け、データ変更に応じて JSON 形式の通知を配信します。代表的な `type` は `REFRESH_PIECES`、`REFRESH_PEOPLE`、`REFRESH_DIARIES`、`REFRESH_NOTES`、`REFRESH_NOTIFICATIONS`、`REFRESH_DOCUMENTS`、`REFRESH_CALENDAR`、`REFRESH_SPARKS` です。
+サーバーは同一ポートで WebSocket も受け付け、データ変更に応じて JSON 形式の通知を配信します。代表的な `type` は `REFRESH_PIECES`、`REFRESH_PEOPLE`、`REFRESH_DIARIES`、`REFRESH_REVIEWS`、`REFRESH_NOTES`、`REFRESH_NOTIFICATIONS`、`REFRESH_DOCUMENTS`、`REFRESH_CALENDAR`、`REFRESH_SPARKS` です。
 
 ### WebSocket 認証
 
