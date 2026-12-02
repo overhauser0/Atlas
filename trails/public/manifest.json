@@ -1,15 +1,33 @@
 {
+  "id": "/",
   "name": "Trails",
   "short_name": "Trails",
   "icons": [
     {
       "src": "/icon.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f3f4f6",
-  "theme_color": "#d97706"
+  "theme_color": "#d97706",
+  "shortcuts": [
+    {
+      "name": "Sparkを追加",
+      "short_name": "Spark",
+      "description": "Spark入力画面を直接開く",
+      "url": "/spark",
+      "icons": [
+        {
+          "src": "/spark-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }

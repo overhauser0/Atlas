@@ -15,6 +15,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Trails',
   description: 'LifeOS - Personal Log and Bucket List',
+  manifest: '/manifest.json',
   icons: {
     icon: '/icon.png',
     apple: '/icon.png',

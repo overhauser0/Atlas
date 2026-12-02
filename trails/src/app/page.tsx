@@ -61,6 +61,27 @@ const DEFAULT_ITEM_TAB_VIEWS: Record<ItemTabPreset, ItemView> = {
 const isItemView = (value: unknown): value is ItemView =>
   value === 'List' || value === 'Cal' || value === 'Stats';
 
+const VALID_VIEWS: readonly Views[] = [
+  'Home',
+  'Review',
+  'Calendar',
+  'Week',
+  'Sparks',
+  'Diary',
+  'Photo',
+  'People',
+  'Settings',
+  ...ITEM_TAB_PRESETS,
+];
+
+const resolveViewParam = (value: string | null): Views | null => {
+  if (!value) return null;
+  const normalized = value.trim().toLowerCase();
+  return (
+    VALID_VIEWS.find((view) => view.toLowerCase() === normalized) ?? null
+  );
+};
+
 function AppMain() {
   const { addToast } = useToast();
 
@@ -315,6 +336,22 @@ function AppMain() {
         itemTabViews,
       }));
     }
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const requestedTab = resolveViewParam(url.searchParams.get('tab'));
+    if (!requestedTab) return;
+
+    setCurrentTab(requestedTab);
+    if (requestedTab === 'Calendar' || requestedTab === 'Week') {
+      setIsCalendarGroupOpen(true);
+    } else if (ITEM_TAB_PRESETS.includes(requestedTab as ItemTabPreset)) {
+      setIsPieceGroupOpen(true);
+    }
+
+    url.searchParams.delete('tab');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
   useEffect(() => {
