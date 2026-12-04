@@ -1,17 +1,21 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarPlus,
   Check,
   Clock,
+  CloudOff,
   FileText,
   Loader2,
+  Mic,
   Notebook,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  Square,
+  Trash2,
   X,
   Zap,
 } from 'lucide-react';
@@ -22,11 +26,17 @@ import {
   formatTimeFromIso,
   getDateFullString,
 } from '@atlas/shared/date';
+import {
+  mergeVoiceTranscript,
+  useVoiceRecognition,
+} from '@atlas/shared/hooks/useVoiceRecognition';
 import { appendPieceBlocks } from '@atlas/shared/notion';
 import PageHeader from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { formatSparkTimestampForBody } from '@/components/modal/detail-modal/sparkUtils';
+import { useSparkOfflineQueue } from '@/hooks/useSparkOfflineQueue';
 import { getNowDateAndTime, toLocalIsoWithOffset } from '@/utils/spark';
+import type { QueuedSpark, SyncedSparkResult } from '@/utils/sparkQueue';
 
 interface SparksTabProps {
   sparks: SparkItem[];
@@ -198,7 +208,74 @@ export default function SparksTab({
     }
   };
 
+  const newContentRef = useRef(newContent);
+  const voiceBaseContentRef = useRef('');
+
+  useEffect(() => {
+    newContentRef.current = newContent;
+  }, [newContent]);
+
+  const handleQueueSynced = useCallback(
+    (synced: SyncedSparkResult[]) => {
+      if (synced.length === 0) return;
+      void onRefresh();
+      addToast(
+        synced.length === 1
+          ? 'キャッシュしていたSparkを送信しました'
+          : `キャッシュしていたSpark ${synced.length}件を送信しました`,
+      );
+    },
+    [addToast, onRefresh],
+  );
+
+  const {
+    queuedSparks,
+    isOnline,
+    isFlushing,
+    submitSpark,
+    flushQueue,
+    removeQueued,
+  } = useSparkOfflineQueue({
+    enabled: true,
+    onSynced: handleQueueSynced,
+  });
+
+  const {
+    isSupported: isVoiceSupported,
+    isListening,
+    startListening,
+    stopListening,
+  } = useVoiceRecognition({
+    onTranscriptChange: ({ transcript }) => {
+      setNewContent(
+        mergeVoiceTranscript(voiceBaseContentRef.current, transcript),
+      );
+    },
+    onError: (message) => {
+      addToast(message, 'alert');
+    },
+  });
+
+  const handleToggleVoice = useCallback(() => {
+    if (isListening) {
+      stopListening();
+      return;
+    }
+    voiceBaseContentRef.current = newContentRef.current;
+    startListening();
+  }, [isListening, startListening, stopListening]);
+
+  const handleCloseComposer = useCallback(() => {
+    if (isListening) {
+      stopListening();
+    }
+    setIsComposerOpen(false);
+  }, [isListening, stopListening]);
+
   const handleOpenComposer = () => {
+    if (isListening) {
+      stopListening();
+    }
     const { date, time } = getNowDateAndTime();
     setNewDate(date);
     setNewTime(time);
@@ -207,40 +284,67 @@ export default function SparksTab({
   };
 
   const handleCreateSpark = async () => {
+    if (isListening) {
+      stopListening();
+    }
     const trimmed = newContent.trim();
     if (!trimmed || !newDate || isCreatingSpark) return;
 
     setIsCreatingSpark(true);
     try {
-      const res = await atlasFetch('/sparks', {
-        method: 'POST',
-        body: JSON.stringify({
-          content: trimmed,
-          recorded_at: toLocalIsoWithOffset(newDate, newTime),
-          target_date: newDate,
-        }),
+      const result = await submitSpark({
+        content: trimmed,
+        recorded_at: toLocalIsoWithOffset(newDate, newTime),
+        target_date: newDate,
       });
-      if (!res.ok) {
-        const errorBody = await res.json().catch(() => null);
-        throw new Error(
-          errorBody?.message || `Sparkの追加に失敗しました (${res.status})`,
-        );
+
+      if (result.status === 'sent') {
+        setNewContent('');
+        setIsComposerOpen(false);
+        await onRefresh();
+        addToast('Sparkを追加しました');
+        return;
       }
-      setNewContent('');
-      setIsComposerOpen(false);
-      await onRefresh();
-      addToast('Sparkを追加しました');
-    } catch (createError) {
-      console.error('Failed to create spark:', createError);
-      addToast(
-        createError instanceof Error
-          ? createError.message
-          : 'Sparkの追加に失敗しました',
-        'alert',
-      );
+
+      if (result.status === 'queued') {
+        setNewContent('');
+        setIsComposerOpen(false);
+        addToast(
+          result.reason === 'offline'
+            ? 'オフラインのためローカルに保存しました（復帰時に自動送信）'
+            : '電波が不安定なためローカルに保存しました（復帰時に自動送信）',
+        );
+        return;
+      }
+
+      if (result.status === 'unauthorized') {
+        setNewContent('');
+        setIsComposerOpen(false);
+        addToast('ローカルに保存しました。再ログイン後に自動送信されます');
+        return;
+      }
+
+      addToast(result.message, 'alert');
     } finally {
       setIsCreatingSpark(false);
     }
+  };
+
+  const handleManualFlush = async () => {
+    if (isFlushing) return;
+    if (!isOnline) {
+      addToast('オフラインのため再送信できません', 'alert');
+      return;
+    }
+    const result = await flushQueue();
+    if (result.synced.length === 0 && result.lastError && !result.unauthorized) {
+      addToast(`再送信に失敗しました: ${result.lastError}`, 'alert');
+    }
+  };
+
+  const handleRemoveQueued = (entry: QueuedSpark) => {
+    removeQueued(entry.localId);
+    addToast('ローカルキャッシュから削除しました');
   };
 
   const handleStartEdit = (spark: SparkItem) => {
@@ -480,7 +584,7 @@ export default function SparksTab({
               type="button"
               onClick={() =>
                 isComposerOpen
-                  ? setIsComposerOpen(false)
+                  ? handleCloseComposer()
                   : handleOpenComposer()
               }
               className="trails-btn-primary py-2 text-xs"
@@ -499,7 +603,7 @@ export default function SparksTab({
             <span className="trails-section-label">New Spark</span>
             <button
               type="button"
-              onClick={() => setIsComposerOpen(false)}
+              onClick={handleCloseComposer}
               aria-label="閉じる"
               className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
             >
@@ -526,37 +630,165 @@ export default function SparksTab({
             autoFocus
             rows={3}
             value={newContent}
-            onChange={(e) => setNewContent(e.target.value)}
+            onChange={(e) => {
+              if (isListening) {
+                stopListening();
+              }
+              setNewContent(e.target.value);
+            }}
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                 e.preventDefault();
                 void handleCreateSpark();
               }
             }}
-            placeholder="思いつきやメモを入力... (Cmd/Ctrl + Enter で追加)"
-            className="trails-input resize-y"
+            placeholder={
+              isListening
+                ? '聞き取り中... 話しかけてください'
+                : '思いつきやメモを入力... (Cmd/Ctrl + Enter で追加)'
+            }
+            className={`trails-input resize-y ${
+              isListening
+                ? 'border-red-300 bg-red-50/30 focus:border-red-400'
+                : ''
+            }`}
           />
-          <div className="flex justify-end gap-2">
+          {isListening && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+                音声認識中… 話しかけてください
+              </span>
+              <button
+                type="button"
+                onClick={stopListening}
+                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-red-600 shadow-2xs transition-colors hover:bg-red-100"
+              >
+                停止
+              </button>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => setIsComposerOpen(false)}
-              className="trails-btn-ghost py-2 text-xs"
+              onClick={handleToggleVoice}
+              disabled={isCreatingSpark}
+              aria-label={isListening ? '音声入力を停止' : '音声入力を開始'}
+              aria-pressed={isListening}
+              title={
+                isListening
+                  ? '音声入力を停止'
+                  : isVoiceSupported
+                    ? '音声入力'
+                    : 'このブラウザは音声認識に対応していません'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all disabled:opacity-50 ${
+                isListening
+                  ? 'bg-red-500 text-white ring-2 ring-red-100 hover:bg-red-600'
+                  : isVoiceSupported
+                    ? 'border border-gray-200 bg-white text-gray-700 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700'
+                    : 'border border-gray-200 bg-gray-50 text-gray-400'
+              }`}
             >
-              キャンセル
-            </button>
-            <button
-              type="button"
-              disabled={!newContent.trim() || !newDate || isCreatingSpark}
-              onClick={() => void handleCreateSpark()}
-              className="trails-btn-primary py-2 text-xs"
-            >
-              {isCreatingSpark ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {isListening ? (
+                <>
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  停止
+                </>
               ) : (
-                <Plus className="h-3.5 w-3.5" />
+                <>
+                  <Mic className="h-3.5 w-3.5" />
+                  音声入力
+                </>
               )}
-              Sparkを追加
             </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCloseComposer}
+                className="trails-btn-ghost py-2 text-xs"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                disabled={!newContent.trim() || !newDate || isCreatingSpark}
+                onClick={() => void handleCreateSpark()}
+                className="trails-btn-primary py-2 text-xs"
+              >
+                {isCreatingSpark ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : !isOnline ? (
+                  <CloudOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                {!isOnline ? 'ローカルに保存' : 'Sparkを追加'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 未送信のローカルキャッシュ */}
+      {queuedSparks.length > 0 && (
+        <section className="mb-4 shrink-0 overflow-hidden rounded-3xl border border-amber-200/80 bg-amber-50/50 shadow-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-amber-100 px-4 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+              <CloudOff className="h-3.5 w-3.5 text-amber-600" />
+              未送信キャッシュ ({queuedSparks.length})
+            </span>
+            <button
+              type="button"
+              disabled={!isOnline || isFlushing}
+              onClick={() => void handleManualFlush()}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${isFlushing ? 'animate-spin' : ''}`}
+              />
+              {isFlushing ? '再送信中...' : '今すぐ再送信'}
+            </button>
+          </div>
+          <div className="divide-y divide-amber-100">
+            {[...queuedSparks].reverse().map((entry) => {
+              const timeLabel = formatTimeFromIso(entry.recorded_at);
+              return (
+                <div
+                  key={entry.localId}
+                  className="flex items-start gap-2.5 px-4 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-amber-700/80">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-100/80 px-1.5 py-0.5 font-mono font-semibold text-amber-800">
+                        <Clock className="h-3 w-3 text-amber-600" />
+                        {timeLabel || '--:--'}
+                      </span>
+                      <span>{entry.target_date}</span>
+                    </div>
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800">
+                      {entry.content}
+                    </p>
+                    {entry.lastError && (
+                      <p className="mt-0.5 text-[11px] text-amber-700/80">
+                        {entry.lastError}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isFlushing}
+                    onClick={() => handleRemoveQueued(entry)}
+                    aria-label="キャッシュから削除"
+                    title="キャッシュから削除"
+                    className="mt-0.5 shrink-0 rounded-lg p-1.5 text-amber-600/70 transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

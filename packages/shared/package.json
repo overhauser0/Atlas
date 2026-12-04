@@ -13,6 +13,7 @@
     "./share": "./src/share.ts",
     "./hooks/useConfirm": "./src/hooks/useConfirm.ts",
     "./hooks/useAtlasWebSocket": "./src/hooks/useAtlasWebSocket.ts",
+    "./hooks/useVoiceRecognition": "./src/hooks/useVoiceRecognition.ts",
     "./server/session": "./src/server/session.ts",
     "./server/proxy": "./src/server/proxy.ts"
   },

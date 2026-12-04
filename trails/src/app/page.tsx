@@ -45,6 +45,7 @@ import { ATLAS_UNAUTHORIZED_EVENT, atlasFetch } from '@atlas/shared/api';
 import { formatTimeFromIso, getDateFullString } from '@atlas/shared/date';
 import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocket';
 import { judgeDefaultIcon, markCategory } from '@/utils/piece';
+import { setHadSparkSession } from '@/utils/sparkQueue';
 
 const DEFAULT_ITEM_TAB_VIEWS: Record<ItemTabPreset, ItemView> = {
   Task: 'List',
@@ -296,8 +297,13 @@ function AppMain() {
         if (!active) return;
         if (res.ok) {
           const data = (await res.json()) as { authenticated?: boolean };
-          setIsAuthenticated(Boolean(data.authenticated));
+          const authenticated = Boolean(data.authenticated);
+          setHadSparkSession(authenticated);
+          setIsAuthenticated(authenticated);
         } else {
+          if (res.status === 401 || res.status === 403) {
+            setHadSparkSession(false);
+          }
           setIsAuthenticated(false);
         }
       } catch {
@@ -309,6 +315,7 @@ function AppMain() {
     void verifySession();
 
     const handleUnauthorized = () => {
+      setHadSparkSession(false);
       setIsAuthenticated(false);
     };
     window.addEventListener(ATLAS_UNAUTHORIZED_EVENT, handleUnauthorized);
@@ -554,7 +561,14 @@ function AppMain() {
   // ============================================================================
   if (isAuthChecking) return <div className="h-screen bg-gray-100" />;
   if (!isAuthenticated)
-    return <AuthTab onLogin={() => setIsAuthenticated(true)} />;
+    return (
+      <AuthTab
+        onLogin={() => {
+          setHadSparkSession(true);
+          setIsAuthenticated(true);
+        }}
+      />
+    );
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-100">
@@ -686,6 +700,7 @@ function AppMain() {
                   if ('caches' in window) {
                     void caches.delete('api-data-cache');
                   }
+                  setHadSparkSession(false);
                   setIsAuthenticated(false);
                 })();
               }}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SparkItem } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
+import { flushSparkQueue, loadSparkQueue } from '@/utils/sparkQueue';
 
 const extractSparks = (json: unknown): SparkItem[] => {
   if (Array.isArray(json)) return json as SparkItem[];
@@ -62,6 +63,28 @@ export function useSparkSync(isAuthenticated: boolean) {
     window.addEventListener('refresh_sparks', handleRefreshSparks);
     return () => {
       window.removeEventListener('refresh_sparks', handleRefreshSparks);
+    };
+  }, [isAuthenticated, fetchSparks]);
+
+  // /spark 等でローカルキャッシュされた未送信Sparkを自動送信し、成功したら一覧を再取得する
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const flushIfNeeded = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (loadSparkQueue().length === 0) return;
+      const result = await flushSparkQueue();
+      if (result.synced.length > 0) {
+        void fetchSparks();
+      }
+    };
+
+    void flushIfNeeded();
+    const handleOnline = () => {
+      void flushIfNeeded();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
     };
   }, [isAuthenticated, fetchSparks]);
 
