@@ -19,6 +19,7 @@ import {
   LinkIcon,
   Minimize2,
   MessageSquare,
+  MonitorUp,
   MoreHorizontal,
   Save,
   SquareArrowUp,
@@ -35,6 +36,7 @@ import {
   getPieceDateRangeUpdate,
   getStatusColor,
 } from '@/utils/task';
+import { extractPaperlessDocumentId } from '@/utils/paperless';
 import {
   getDateFullString,
   getScheduleRangeValidation,
@@ -90,6 +92,7 @@ interface TaskModalProps {
   hasExtension?: boolean;
   otherDevices?: AtlasDevice[];
   onSendToPC?: (url: string) => void;
+  onOpenDocumentOnPC?: (paperlessId: number) => Promise<boolean> | void;
   onSendToDevice?: (
     deviceId: string,
     deviceName: string,
@@ -116,6 +119,7 @@ export default function TaskModal({
   hasExtension = false,
   otherDevices = [],
   onSendToPC,
+  onOpenDocumentOnPC,
   onSendToDevice,
   onOpenProjectModal,
   onOpenFocusModal,
@@ -1217,18 +1221,40 @@ export default function TaskModal({
                 />
               </div>
               {editForm.url && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handleGleisLink(editForm.url, onClose);
-                  }}
-                  className="p-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-colors shrink-0"
-                  title="開く"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </button>
+                <>
+                  {(() => {
+                    const paperlessId = extractPaperlessDocumentId(editForm.url);
+                    if (!paperlessId || !onOpenDocumentOnPC) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void onOpenDocumentOnPC(paperlessId);
+                          onClose();
+                        }}
+                        className="p-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl text-sky-400 hover:text-sky-300 transition-colors shrink-0"
+                        title="PCで開く"
+                        aria-label="PCで開く"
+                      >
+                        <MonitorUp className="w-4 h-4" />
+                      </button>
+                    );
+                  })()}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleGleisLink(editForm.url, onClose);
+                    }}
+                    className="p-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-colors shrink-0"
+                    title="開く"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </button>
+                </>
               )}
             </div>
           ) : (

@@ -49,6 +49,7 @@ export interface GleisGlobalOverlaysProps {
   onNotionSync: () => void;
   documents: PaperlessDocument[];
   openDocument: (paperlessId: number) => void;
+  onOpenDocumentOnPC?: (paperlessId: number) => Promise<boolean> | void;
   onDocumentSync: () => void;
   onQuickAlarmOpen: () => void;
   onLogout: () => void;
@@ -77,6 +78,7 @@ export function GleisGlobalOverlays({
   onNotionSync,
   documents,
   openDocument,
+  onOpenDocumentOnPC,
   onDocumentSync,
   onQuickAlarmOpen,
   onLogout,
@@ -113,6 +115,7 @@ export function GleisGlobalOverlays({
         onNotionSync={onNotionSync}
         documents={documents}
         onDocumentClick={openDocument}
+        onDocumentOpenOnPC={onOpenDocumentOnPC}
         onDocumentSync={onDocumentSync}
         onQuickAlarmOpen={onQuickAlarmOpen}
         onLock={onLogout}
@@ -153,6 +156,7 @@ export interface GleisModalsProps {
   hasExtension?: boolean;
   otherDevices?: AtlasDevice[];
   onSendToPC?: (url: string) => void;
+  onOpenDocumentOnPC?: (paperlessId: number) => Promise<boolean> | void;
   onSendToDevice?: (
     deviceId: string,
     deviceName: string,
@@ -205,6 +209,7 @@ export default function GleisModals({
   hasExtension = false,
   otherDevices = [],
   onSendToPC,
+  onOpenDocumentOnPC,
   onSendToDevice,
   onOpenProjectModal,
   onOpenFocusModal,
@@ -266,6 +271,7 @@ export default function GleisModals({
         hasExtension={hasExtension}
         otherDevices={otherDevices}
         onSendToPC={onSendToPC}
+        onOpenDocumentOnPC={onOpenDocumentOnPC}
         onSendToDevice={onSendToDevice}
         onOpenProjectModal={onOpenProjectModal}
         onOpenFocusModal={onOpenFocusModal}

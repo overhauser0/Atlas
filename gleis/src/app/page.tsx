@@ -173,6 +173,7 @@ function HomeContent() {
     isUploading: isDocumentsUploading,
     fetchDocuments,
     syncDocuments,
+    getDocumentViewUrl,
     openDocument,
     uploadDocuments,
   } = usePaperless();
@@ -450,6 +451,30 @@ function HomeContent() {
     [sendOpenUrlOnPc, addToast],
   );
 
+  const handleOpenDocumentOnPC = useCallback(
+    async (paperlessId: number) => {
+      if (!hasExtension) {
+        addToast('⚠️ PC側の拡張機能が接続されていません。', 'alert');
+        return false;
+      }
+
+      const viewUrl = await getDocumentViewUrl(paperlessId, { absolute: true });
+      if (!viewUrl) {
+        addToast('⚠️ ドキュメントの閲覧URL取得に失敗しました。', 'alert');
+        return false;
+      }
+
+      if (sendOpenUrlOnPc(viewUrl)) {
+        addToast('💻 PCでドキュメントを開きました！');
+        return true;
+      }
+
+      addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
+      return false;
+    },
+    [hasExtension, getDocumentViewUrl, sendOpenUrlOnPc, addToast],
+  );
+
   const handleSendToDevice = useCallback(
     (
       deviceId: string,
@@ -670,6 +695,7 @@ function HomeContent() {
           onNotionSync={() => handleNotionSync(true)}
           documents={documents}
           openDocument={openDocument}
+          onOpenDocumentOnPC={hasExtension ? handleOpenDocumentOnPC : undefined}
           onDocumentSync={() => void syncDocuments()}
           onQuickAlarmOpen={() => setIsQuickAlarmOpen(true)}
           onLogout={handleLogout}
@@ -818,6 +844,9 @@ function HomeContent() {
                 isLoading={isDocumentsLoading}
                 isUploading={isDocumentsUploading}
                 openDocument={openDocument}
+                onOpenDocumentOnPC={
+                  hasExtension ? handleOpenDocumentOnPC : undefined
+                }
                 uploadDocuments={uploadDocuments}
                 openTaskModal={openTaskModal}
               />
@@ -847,6 +876,9 @@ function HomeContent() {
               hasExtension={hasExtension}
               otherDevices={otherAppDevices}
               onSendToPC={hasExtension ? handleSendToPC : undefined}
+              onOpenDocumentOnPC={
+                hasExtension ? handleOpenDocumentOnPC : undefined
+              }
               onSendToDevice={handleSendToDevice}
               onOpenProjectModal={openProjectModal}
               onOpenFocusModal={openFocusModal}

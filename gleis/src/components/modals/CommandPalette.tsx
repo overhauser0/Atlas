@@ -30,6 +30,7 @@ import {
   BriefcaseBusiness,
   ClipboardList,
   Keyboard,
+  MonitorUp,
 } from 'lucide-react';
 import type { LocalNote, ViewType, Task } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
@@ -49,6 +50,7 @@ interface CommandPaletteProps {
   onTaskClick: (task: Task) => void;
   documents: PaperlessDocument[];
   onDocumentClick: (paperlessId: number) => void;
+  onDocumentOpenOnPC?: (paperlessId: number) => Promise<boolean> | void;
   notes: LocalNote[];
   onNoteClick: (note: LocalNote) => void;
   onQuickAlarmOpen: () => void;
@@ -68,6 +70,7 @@ export default function CommandPalette({
   onTaskClick,
   documents,
   onDocumentClick,
+  onDocumentOpenOnPC,
   notes,
   onNoteClick,
   onQuickAlarmOpen,
@@ -613,23 +616,43 @@ export default function CommandPalette({
                     const isSelected = globalIdx === activeIndex;
 
                     return (
-                      <button
+                      <div
                         key={document.id}
-                        onClick={() => {
-                          onDocumentClick(document.paperless_id);
-                          onClose();
-                        }}
-                        className={`w-full flex items-center px-4 py-2.5 text-left transition-colors group ${isSelected ? 'bg-white/10 text-white' : 'hover:bg-white/5'}`}
+                        className={`w-full flex items-center transition-colors group ${isSelected ? 'bg-white/10 text-white' : 'hover:bg-white/5'}`}
                       >
-                        <FileStack
-                          className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-neon' : 'text-gray-500'}`}
-                        />
-                        <span
-                          className={`text-sm font-medium truncate ${isSelected ? 'text-white' : 'text-gray-300'}`}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDocumentClick(document.paperless_id);
+                            onClose();
+                          }}
+                          className="flex-1 min-w-0 flex items-center px-4 py-2.5 text-left"
                         >
-                          {document.title}
-                        </span>
-                      </button>
+                          <FileStack
+                            className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-neon' : 'text-gray-500'}`}
+                          />
+                          <span
+                            className={`text-sm font-medium truncate ${isSelected ? 'text-white' : 'text-gray-300'}`}
+                          >
+                            {document.title}
+                          </span>
+                        </button>
+                        {onDocumentOpenOnPC && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onDocumentOpenOnPC(document.paperless_id);
+                              onClose();
+                            }}
+                            title="PCで開く"
+                            aria-label="PCで開く"
+                            className="mr-2 p-2 rounded-lg text-sky-400 hover:bg-white/10 hover:text-sky-300 transition-colors shrink-0"
+                          >
+                            <MonitorUp className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

@@ -8,6 +8,7 @@ import {
   Layers,
   UploadCloud,
   Loader2,
+  MonitorUp,
 } from 'lucide-react';
 import { PaperlessDocument, Task } from '@/types';
 import { getDateFullString } from '@atlas/shared/date';
@@ -19,6 +20,7 @@ interface Props {
   isLoading: boolean;
   isUploading: boolean;
   openDocument: (paperlessId: number) => void;
+  onOpenDocumentOnPC?: (paperlessId: number) => Promise<boolean> | void;
   uploadDocuments: (files: File[]) => Promise<boolean>;
   openTaskModal: (task?: Partial<Task>) => void;
 }
@@ -28,11 +30,23 @@ export default function DocumentsView({
   isLoading,
   isUploading,
   openDocument,
+  onOpenDocumentOnPC,
   uploadDocuments,
   openTaskModal,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isDragging, setIsDragging] = useState(false);
+  const [sendingDocId, setSendingDocId] = useState<number | null>(null);
+
+  const handleOpenOnPC = async (paperlessId: number) => {
+    if (!onOpenDocumentOnPC || sendingDocId !== null) return;
+    setSendingDocId(paperlessId);
+    try {
+      await onOpenDocumentOnPC(paperlessId);
+    } finally {
+      setSendingDocId(null);
+    }
+  };
 
   const filteredDocuments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
@@ -185,9 +199,23 @@ export default function DocumentsView({
                     }
                     title="タスク化"
                   />
+                  {onOpenDocumentOnPC && (
+                    <IconButton
+                      icon={
+                        sendingDocId === doc.paperless_id ? (
+                          <Loader2 className="animate-spin text-sky-400" />
+                        ) : (
+                          <MonitorUp className="text-sky-400" />
+                        )
+                      }
+                      onClick={() => void handleOpenOnPC(doc.paperless_id)}
+                      title="PCで開く"
+                    />
+                  )}
                   <IconButton
                     icon={<ExternalLink />}
                     onClick={() => openDocument(doc.paperless_id)}
+                    title="PDFを開く"
                   />
                 </div>
               </div>
