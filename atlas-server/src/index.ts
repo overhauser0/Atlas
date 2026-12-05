@@ -202,6 +202,7 @@ api.patch('/reviews/weekly/:weekKey', reviewController.upsertWeeklyReview);
 
 // Diary
 api.get('/diaries', diaryController.getDiaries);
+api.get('/diaries/on-this-day', diaryController.getOnThisDayDiaries);
 api.get('/diaries/:date', diaryController.getDiaryByDate);
 api.post('/diaries', diaryController.upsertDiary);
 api.patch('/diaries/:date', diaryController.updateDiary);

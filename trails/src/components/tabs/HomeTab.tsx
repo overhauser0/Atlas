@@ -2,15 +2,18 @@
 
 import { useMemo } from 'react';
 import { Archive, ChevronRight, Plane, Sparkles, Tags } from 'lucide-react';
-import { Views, LifeItem } from '@/types';
+import { DiaryItem, Views, LifeItem } from '@/types';
 import ListItem from '../ui/ListItem';
 import JapanMapWidget from '../JapanMapWidget';
+import OnThisDayWidget from '../OnThisDayWidget';
 import { sortByStartDate } from '@/utils/piece';
 
 interface Props {
   onNavigate: (tab: Views) => void;
   onItemClick: (item: LifeItem) => void;
   onTagClick: (tag: string) => void;
+  onDiaryClick: (diary: DiaryItem) => void;
+  onOpenDailyPhoto: (date: string) => void;
   events: LifeItem[];
   tasks: LifeItem[];
 }
@@ -19,6 +22,8 @@ export default function HomeTab({
   onNavigate,
   onItemClick,
   onTagClick,
+  onDiaryClick,
+  onOpenDailyPhoto,
   events,
   tasks,
 }: Props) {
@@ -90,6 +95,13 @@ export default function HomeTab({
           </div>
           <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all shrink-0" />
         </button>
+
+        <OnThisDayWidget
+          events={events}
+          onItemClick={onItemClick}
+          onDiaryClick={onDiaryClick}
+          onOpenDailyPhoto={onOpenDailyPhoto}
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* 左カラム */}

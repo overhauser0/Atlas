@@ -1,5 +1,6 @@
 // atlas-server/src/repositories/diary.repository.ts
 
+import { sql } from 'kysely';
 import { db } from '../db/client';
 import { DiaryUpdateRow, NewDiaryRow } from '../models/diary.model';
 
@@ -21,6 +22,22 @@ export const getDiaries = async (range: {
   }
 
   return await query.execute();
+};
+
+/** 過去年の同月日（MM-DD）の日記を新しい年順で取得する。 */
+export const getDiariesByMonthDay = async (
+  month: number,
+  day: number,
+  beforeYear: number,
+) => {
+  return await db
+    .selectFrom('diaries')
+    .selectAll()
+    .where(sql<boolean>`EXTRACT(MONTH FROM date) = ${month}`)
+    .where(sql<boolean>`EXTRACT(DAY FROM date) = ${day}`)
+    .where(sql<boolean>`EXTRACT(YEAR FROM date) < ${beforeYear}`)
+    .orderBy('date', 'desc')
+    .execute();
 };
 
 /** 指定した日付の日記を取得する。 */

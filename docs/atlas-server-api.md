@@ -110,6 +110,7 @@ ID 不正は `400`、対象がなければ `404` です。人物の作成・更�
 | Method | Endpoint | 引数 | 成功レスポンス |
 |---|---|---|---|
 | `GET` | `/api/v1/diaries` | Query: `startDate`, `endDate`（任意。両方指定時は開始日 <= 終了日） | `{ "diaries": Diary[] }` |
+| `GET` | `/api/v1/diaries/on-this-day` | Query: `date`（任意、`YYYY-MM-DD`。省略時は JST 今日） | `{ "date": string, "diaries": Diary[] }`（過去年の同月日） |
 | `GET` | `/api/v1/diaries/:date` | Path: `date` | `{ "diary": Diary }` |
 | `POST` | `/api/v1/diaries` | JSON: `{ "date": string, "rate"?: number \| null, "content"?: string, "flag"?: boolean, "piece_ids"?: string[] }` | `{ "diary": Diary }`（作成または日付をキーに上書き） |
 | `PATCH` | `/api/v1/diaries/:date` | Path: `date`; JSON: `{ "rate"?: number \| null, "content"?: string, "flag"?: boolean, "piece_ids"?: string[] }` | `{ "diary": Diary }` |
@@ -177,7 +178,7 @@ Routine の作成フィールド: `title`（必須）、`frequency`（`weekly` /
 
 | Method | Endpoint | 引数 | 成功レスポンス |
 |---|---|---|---|
-| `GET` | `/api/v1/immich/stats` | なし | `{ "success": true, "data": ImmichStats }` |
+| `GET` | `/api/v1/immich/stats` | Query: `cacheOnly`（任意、`true` で未キャッシュ時に同期せず `null` を返却） | `{ "success": true, "data": ImmichStats \| null }` |
 | `POST` | `/api/v1/immich/sync` | なし | `{ "success": true, "message": string, "data": ImmichStats }` |
 | `GET` | `/api/v1/immich/missing-dates` | なし | `{ "success": true, "data": Asset[] }` |
 | `POST` | `/api/v1/immich/batch/dates` | JSON: `{ "updates": { "id": string, "dateTimeOriginal": string }[] }` | `{ "success": true, "data": { "success": number, "failed": number, "errors": string[] } }` |

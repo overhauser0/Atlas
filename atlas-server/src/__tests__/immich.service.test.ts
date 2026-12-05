@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { getPeopleMock } = vi.hoisted(() => ({
+const { getPeopleMock, getImmichCacheFromDbMock } = vi.hoisted(() => ({
   getPeopleMock: vi.fn(),
+  getImmichCacheFromDbMock: vi.fn(),
 }));
 
 vi.mock('../repositories/person.repository', () => ({
@@ -9,7 +10,7 @@ vi.mock('../repositories/person.repository', () => ({
 }));
 
 vi.mock('../repositories/immich.repository', () => ({
-  getImmichCacheFromDb: vi.fn(),
+  getImmichCacheFromDb: getImmichCacheFromDbMock,
   upsertImmichCacheToDb: vi.fn(),
 }));
 
@@ -17,6 +18,7 @@ import {
   addAssetsToImmichAlbum,
   buildSearchDateRange,
   createImmichAlbum,
+  getImmichStatsFromCache,
   ImmichServiceError,
   matchImmichPeopleToAtlas,
   searchMyAssets,
@@ -284,6 +286,32 @@ describe('immich.service', () => {
         duplicates: 1,
         failed: 1,
       });
+    });
+  });
+
+  describe('getImmichStatsFromCache', () => {
+    it('returns null without calling Immich when cacheOnly is true and cache is empty', async () => {
+      const fetchMock = vi.fn();
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      getImmichCacheFromDbMock.mockResolvedValueOnce(null);
+
+      const result = await getImmichStatsFromCache({ cacheOnly: true });
+
+      expect(result).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('returns parsed cached stats without calling Immich when cache exists', async () => {
+      const fetchMock = vi.fn();
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      getImmichCacheFromDbMock.mockResolvedValueOnce({
+        data: JSON.stringify({ dailyCounts: { '2025-12-05': 12 } }),
+      });
+
+      const result = await getImmichStatsFromCache({ cacheOnly: true });
+
+      expect(result).toEqual({ dailyCounts: { '2025-12-05': 12 } });
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 });

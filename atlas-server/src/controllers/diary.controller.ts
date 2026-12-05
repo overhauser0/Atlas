@@ -26,6 +26,25 @@ export const getDiaries = async (c: Context) => {
   return c.json({ diaries }, 200);
 };
 
+/** [GET] 過去年の同月日の日記を取得する */
+export const getOnThisDayDiaries = async (c: Context) => {
+  const rawDate = c.req.query('date')?.trim();
+  if (rawDate) {
+    const validated = DiaryDateSchema.safeParse(rawDate);
+    if (!validated.success) {
+      return c.json(
+        { message: 'Invalid diary date', errors: validated.error.format() },
+        400,
+      );
+    }
+    const result = await diaryService.getOnThisDayDiaries(validated.data);
+    return c.json(result, 200);
+  }
+
+  const result = await diaryService.getOnThisDayDiaries();
+  return c.json(result, 200);
+};
+
 /** [GET] 日付指定で日記を取得する */
 export const getDiaryByDate = async (c: Context) => {
   const date = DiaryDateSchema.safeParse(c.req.param('date'));

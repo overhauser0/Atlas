@@ -30,7 +30,8 @@ const handleImmichError = (error: unknown, c: Context) => {
 };
 
 export const getImmichStats = async (c: Context) => {
-  const stats = await immichService.getImmichStatsFromCache();
+  const cacheOnly = c.req.query('cacheOnly') === 'true';
+  const stats = await immichService.getImmichStatsFromCache({ cacheOnly });
   return c.json({ success: true, data: stats }, 200);
 };
 

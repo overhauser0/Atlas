@@ -391,10 +391,15 @@ export async function syncImmichStatsCache() {
 }
 
 /** キャッシュ済みのImmich統計を取得する。 */
-export async function getImmichStatsFromCache() {
+export async function getImmichStatsFromCache(options?: {
+  cacheOnly?: boolean;
+}) {
   const cached = await immichRepository.getImmichCacheFromDb('stats');
 
   if (!cached) {
+    if (options?.cacheOnly) {
+      return null;
+    }
     return await syncImmichStatsCache();
   }
 

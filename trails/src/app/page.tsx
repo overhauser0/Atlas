@@ -595,6 +595,8 @@ function AppMain() {
               onNavigate={handleTabChange}
               onItemClick={openDetailModal}
               onTagClick={(tag) => openSearchModal(`#${tag}`)}
+              onDiaryClick={handleDiaryClick}
+              onOpenDailyPhoto={handleOpenDailyPhoto}
             />
           )}
           {currentTab === 'Review' && (
