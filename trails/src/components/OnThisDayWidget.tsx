@@ -65,28 +65,26 @@ export default function OnThisDayWidget({
   const activeEntry =
     entries.find((entry) => entry.year === selectedYear) ?? entries[0];
   const monthDayLabel = formatMonthDayLabel(todayKey);
-  const isPhotoOnly =
-    !activeEntry.diary &&
-    activeEntry.pieces.length === 0 &&
-    activeEntry.photoCount > 0;
 
-  const handleOpenEmptyDiary = (date: string) => {
-    onDiaryClick({
-      date,
-      rate: null,
-      content: '',
-      flag: false,
-      piece_ids: [],
-    });
+  const handleOpenDiary = () => {
+    onDiaryClick(
+      activeEntry.diary ?? {
+        date: activeEntry.date,
+        rate: null,
+        content: '',
+        flag: false,
+        piece_ids: [],
+      },
+    );
   };
 
   return (
     <section
       aria-label="On This Day"
-      className="mb-6 bg-white rounded-3xl shadow-sm border border-gray-100 p-5 md:p-6 space-y-4"
+      className="mb-6 bg-white rounded-3xl shadow-sm border border-gray-100 p-5 md:p-6 space-y-3.5"
     >
       {/* ヘッダー */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
             <History className="w-5 h-5" />
@@ -101,23 +99,12 @@ export default function OnThisDayWidget({
           </div>
         </div>
 
-        {/* 選択年の写真枚数バッジ（クリック時のみ Immich から写真取得） */}
-        {activeEntry.photoCount > 0 && (
-          <button
-            type="button"
-            onClick={() => onOpenDailyPhoto(activeEntry.date)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition-colors shrink-0"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span className="tabular-nums">
-              {activeEntry.photoCount.toLocaleString()}枚
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-emerald-500" />
-          </button>
-        )}
+        <span className="text-xs font-medium text-gray-400 shrink-0">
+          {formatJaDateWithWeekday(activeEntry.date, 'short')}
+        </span>
       </div>
 
-      {/* 年タブ切り替え（複数年）または単年ラベル */}
+      {/* 年タブ切り替え（複数年）または単年バッジ */}
       {entries.length > 1 ? (
         <div
           role="tablist"
@@ -179,123 +166,125 @@ export default function OnThisDayWidget({
               {activeEntry.year}
             </span>
           </span>
-          <span className="text-xs font-medium text-gray-400">
-            {formatJaDateWithWeekday(activeEntry.date)}
-          </span>
         </div>
       )}
 
-      {/* 選択年のコンテンツ */}
-      <div className="space-y-3">
-        {entries.length > 1 && (
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <span className="text-xs font-semibold text-gray-400">
-              {formatJaDateWithWeekday(activeEntry.date)}
-            </span>
-            {!activeEntry.diary && !isPhotoOnly && (
-              <button
-                type="button"
-                onClick={() => handleOpenEmptyDiary(activeEntry.date)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-400 hover:text-primary-600 transition-colors"
-              >
-                <PenLine className="w-3 h-3" />
-                <span>日記を書く</span>
-              </button>
+      {/* 年バッジ直下：Diary Rate & 写真枚数（2カラム） */}
+      <div className="grid grid-cols-2 gap-2.5">
+        {/* Diary Rate カード（本文は露出せずクリックで DiaryModal を開く） */}
+        <button
+          type="button"
+          onClick={handleOpenDiary}
+          className="text-left rounded-2xl border border-gray-100 bg-gray-50/70 px-3.5 py-3 hover:border-primary-200 hover:bg-primary-50/30 transition-all flex flex-col justify-between gap-2 group min-w-0"
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {activeEntry.diary ? (
+                <Notebook className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              ) : (
+                <PenLine className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              )}
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest truncate">
+                Diary
+              </span>
+              {activeEntry.diary?.flag && (
+                <Flag
+                  aria-label="Flagged"
+                  className="w-3 h-3 fill-rose-500 text-rose-500 shrink-0"
+                />
+              )}
+            </div>
+            <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all shrink-0" />
+          </div>
+
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            {activeEntry.diary ? (
+              activeEntry.diary.rate !== null ? (
+                <>
+                  <span className="text-sm leading-none tracking-tight text-amber-500 shrink-0">
+                    {'★'.repeat(activeEntry.diary.rate)}
+                    {'☆'.repeat(5 - activeEntry.diary.rate)}
+                  </span>
+                  <span className="text-xs font-bold text-gray-600 tabular-nums">
+                    {activeEntry.diary.rate}/5
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs font-semibold text-gray-500 truncate">
+                  Rate 未設定
+                </span>
+              )
+            ) : (
+              <span className="text-xs font-medium text-gray-400 truncate">
+                日記を書く
+              </span>
             )}
           </div>
-        )}
+        </button>
 
-        {/* Diary ブロック */}
-        {activeEntry.diary && (
+        {/* 写真枚数カード（クリック時のみ DailyPhotoModal を開いて Immich 取得） */}
+        {activeEntry.photoCount > 0 ? (
           <button
             type="button"
-            onClick={() => onDiaryClick(activeEntry.diary!)}
-            className="w-full text-left rounded-2xl border border-gray-100 bg-gray-50/70 p-4 hover:border-primary-200 hover:bg-primary-50/30 transition-all space-y-2 group"
+            onClick={() => onOpenDailyPhoto(activeEntry.date)}
+            className="text-left rounded-2xl border border-emerald-100 bg-emerald-50/50 px-3.5 py-3 hover:border-emerald-200 hover:bg-emerald-50 transition-all flex flex-col justify-between gap-2 group min-w-0"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Notebook className="w-3.5 h-3.5 text-amber-500" />
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                  Diary
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Camera className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="text-[10px] font-bold text-emerald-700/70 uppercase tracking-widest truncate">
+                  Photos
                 </span>
-                {activeEntry.diary.rate !== null && (
-                  <span className="text-xs font-bold text-amber-500">
-                    {'★'.repeat(activeEntry.diary.rate)}
-                  </span>
-                )}
-                {activeEntry.diary.flag && (
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-50 border border-rose-200 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
-                    <Flag className="w-2.5 h-2.5 fill-rose-500 text-rose-500" />
-                    Flagged
-                  </span>
-                )}
               </div>
-              <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-emerald-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
             </div>
-            <p className="text-xs md:text-sm text-gray-700 line-clamp-3 whitespace-pre-wrap leading-relaxed">
-              {activeEntry.diary.content.trim() || '（テキストなし）'}
-            </p>
-          </button>
-        )}
 
-        {/* Piece (Event) ブロック */}
-        {activeEntry.pieces.length > 0 && (
-          <div className="rounded-2xl border border-gray-100 bg-gray-50/50 px-3 py-2.5 space-y-1.5">
-            <div className="flex items-center gap-1.5 px-1">
-              <Calendar className="w-3.5 h-3.5 text-sky-500" />
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                Events ({activeEntry.pieces.length})
+            <div className="flex items-baseline gap-1">
+              <span className="text-base font-black text-gray-900 leading-none tabular-nums">
+                {activeEntry.photoCount.toLocaleString()}
+              </span>
+              <span className="text-xs font-semibold text-gray-500">枚</span>
+            </div>
+          </button>
+        ) : (
+          <div className="rounded-2xl border border-gray-100 bg-gray-50/40 px-3.5 py-3 flex flex-col justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <Camera className="w-3.5 h-3.5 text-gray-300 shrink-0" />
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest truncate">
+                Photos
               </span>
             </div>
-            <div className="divide-y divide-gray-100 -mx-1">
-              {activeEntry.pieces.map((piece) => (
-                <ListItem
-                  key={piece.id}
-                  item={piece}
-                  slim
-                  onItemClick={() => onItemClick(piece)}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 写真のみの年 */}
-        {isPhotoOnly && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-gray-50/70 p-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                <Camera className="w-4 h-4" />
-              </div>
-              <p className="text-xs md:text-sm font-medium text-gray-700">
-                この日は{' '}
-                <span className="font-bold text-gray-900 tabular-nums">
-                  {activeEntry.photoCount.toLocaleString()}枚
-                </span>{' '}
-                の写真を撮影しました
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onOpenDailyPhoto(activeEntry.date)}
-                className="trails-btn-primary px-3.5 py-2 text-xs"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>写真を見る</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenEmptyDiary(activeEntry.date)}
-                className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
-              >
-                <PenLine className="w-3.5 h-3.5" />
-                <span>日記を書く</span>
-              </button>
+            <div className="flex items-baseline gap-1">
+              <span className="text-base font-bold text-gray-300 leading-none tabular-nums">
+                0
+              </span>
+              <span className="text-xs font-medium text-gray-300">枚</span>
             </div>
           </div>
         )}
       </div>
+
+      {/* Piece (Event) ブロック */}
+      {activeEntry.pieces.length > 0 && (
+        <div className="rounded-2xl border border-gray-100 bg-gray-50/50 px-3 py-2.5 space-y-1.5">
+          <div className="flex items-center gap-1.5 px-1">
+            <Calendar className="w-3.5 h-3.5 text-sky-500" />
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+              Events ({activeEntry.pieces.length})
+            </span>
+          </div>
+          <div className="divide-y divide-gray-100 -mx-1">
+            {activeEntry.pieces.map((piece) => (
+              <ListItem
+                key={piece.id}
+                item={piece}
+                slim
+                onItemClick={() => onItemClick(piece)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
