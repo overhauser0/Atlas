@@ -239,8 +239,19 @@ export default function PeopleTab({
 
                 {availableTags.length > 0 && (
                   <div>
-                    <p className="trails-section-label mb-2">Tags</p>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="trails-section-label">Tags</p>
+                      {selectedTags.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTags([])}
+                          className="rounded-full px-2 py-0.5 text-xs font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+                        >
+                          タグをクリア
+                        </button>
+                      )}
+                    </div>
+                    <div className="-mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 no-scrollbar md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
                       {availableTags.map((tag) => {
                         const isSelected = selectedTags.includes(tag);
                         return (
@@ -255,7 +266,7 @@ export default function PeopleTab({
                                   : [...current, tag],
                               )
                             }
-                            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                            className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                               isSelected
                                 ? 'border-primary-500 bg-primary-500 text-white'
                                 : 'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-700'
@@ -265,15 +276,6 @@ export default function PeopleTab({
                           </button>
                         );
                       })}
-                      {selectedTags.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTags([])}
-                          className="rounded-full px-2 py-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-100"
-                        >
-                          タグをクリア
-                        </button>
-                      )}
                     </div>
                     {selectedTags.length > 1 && (
                       <p className="mt-2 text-xs text-gray-400">
