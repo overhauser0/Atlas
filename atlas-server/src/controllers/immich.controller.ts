@@ -1,7 +1,33 @@
 // atlas-server/src/controllers/immich.controller.ts
 
 import { Context } from 'hono';
+import { ZodError } from 'zod';
+import {
+  AddImmichAlbumAssetsSchema,
+  CreateImmichAlbumSchema,
+  ImmichSearchRequestSchema,
+} from '../models/immich.model';
 import * as immichService from '../services/immich.service';
+
+const handleImmichError = (error: unknown, c: Context) => {
+  if (error instanceof immichService.ImmichServiceError) {
+    return c.json(
+      { success: false, message: error.message },
+      error.status,
+    );
+  }
+  if (error instanceof ZodError || error instanceof SyntaxError) {
+    return c.json(
+      {
+        success: false,
+        message: 'Invalid request payload',
+        ...(error instanceof ZodError ? { errors: error.flatten() } : {}),
+      },
+      400,
+    );
+  }
+  throw error;
+};
 
 export const getImmichStats = async (c: Context) => {
   const stats = await immichService.getImmichStatsFromCache();
@@ -36,9 +62,47 @@ export const updateMissingDates = async (c: Context) => {
 };
 
 export const searchAssets = async (c: Context) => {
-  const body = await c.req.json().catch(() => ({}));
-  const assets = await immichService.searchMyAssets(body);
-  return c.json({ success: true, data: assets }, 200);
+  try {
+    const rawBody = await c.req.json().catch(() => ({}));
+    const filters = ImmichSearchRequestSchema.parse(rawBody);
+    const assets = await immichService.searchMyAssets(filters);
+
+    if (filters.withPeople) {
+      const matchedPeople =
+        await immichService.matchImmichPeopleToAtlas(assets);
+      return c.json({ success: true, data: assets, matchedPeople }, 200);
+    }
+
+    return c.json({ success: true, data: assets }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const createAlbum = async (c: Context) => {
+  try {
+    const rawBody = await c.req.json();
+    const input = CreateImmichAlbumSchema.parse(rawBody);
+    const album = await immichService.createImmichAlbum(input);
+    return c.json({ success: true, data: album }, 201);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const addAlbumAssets = async (c: Context) => {
+  try {
+    const albumId = c.req.param('id') || '';
+    const rawBody = await c.req.json();
+    const input = AddImmichAlbumAssetsSchema.parse(rawBody);
+    const result = await immichService.addAssetsToImmichAlbum(
+      albumId,
+      input.assetIds,
+    );
+    return c.json({ success: true, data: result }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
 };
 
 export const searchPeopleByName = async (c: Context) => {

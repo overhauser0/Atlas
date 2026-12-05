@@ -63,3 +63,82 @@ export const normalizePref = (prefName: string): string => {
   if (p === '北海') p = '北海道';
   return p;
 };
+
+const CANONICAL_PREF_SET = new Set(JP_PREFS.map((cell) => cell.name));
+
+const EN_PREF_MAP: Record<string, string> = {
+  hokkaido: '北海道',
+  aomori: '青森',
+  akita: '秋田',
+  iwate: '岩手',
+  yamagata: '山形',
+  miyagi: '宮城',
+  fukushima: '福島',
+  ibaraki: '茨城',
+  tochigi: '栃木',
+  gunma: '群馬',
+  saitama: '埼玉',
+  chiba: '千葉',
+  tokyo: '東京',
+  kanagawa: '神奈川',
+  niigata: '新潟',
+  toyama: '富山',
+  ishikawa: '石川',
+  fukui: '福井',
+  yamanashi: '山梨',
+  nagano: '長野',
+  gifu: '岐阜',
+  shizuoka: '静岡',
+  aichi: '愛知',
+  mie: '三重',
+  shiga: '滋賀',
+  kyoto: '京都',
+  osaka: '大阪',
+  hyogo: '兵庫',
+  nara: '奈良',
+  wakayama: '和歌山',
+  tottori: '鳥取',
+  shimane: '島根',
+  okayama: '岡山',
+  hiroshima: '広島',
+  yamaguchi: '山口',
+  tokushima: '徳島',
+  kagawa: '香川',
+  ehime: '愛媛',
+  kochi: '高知',
+  fukuoka: '福岡',
+  saga: '佐賀',
+  nagasaki: '長崎',
+  kumamoto: '熊本',
+  oita: '大分',
+  miyazaki: '宮崎',
+  kagoshima: '鹿児島',
+  okinawa: '沖縄',
+};
+
+/**
+ * Immich の EXIF state 文字列（日本語・英語表記ゆれ含む）を JP_PREFS の正規名へ解決する。
+ * 日本の都道府県に該当しない場合は null を返す。
+ */
+export const resolvePrefectureFromExifState = (
+  state?: string | null,
+): string | null => {
+  if (!state) return null;
+  const trimmed = state.trim();
+  if (!trimmed) return null;
+
+  const jpNormalized = normalizePref(trimmed);
+  if (CANONICAL_PREF_SET.has(jpNormalized)) {
+    return jpNormalized;
+  }
+
+  const enKey = trimmed
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\b(prefecture|metropolis|urban prefecture)\b/g, '')
+    .replace(/-(ken|fu|to)$/g, '')
+    .replace(/[^a-z]/g, '');
+
+  return EN_PREF_MAP[enKey] ?? null;
+};

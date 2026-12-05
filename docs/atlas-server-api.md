@@ -181,11 +181,13 @@ Routine の作成フィールド: `title`（必須）、`frequency`（`weekly` /
 | `POST` | `/api/v1/immich/sync` | なし | `{ "success": true, "message": string, "data": ImmichStats }` |
 | `GET` | `/api/v1/immich/missing-dates` | なし | `{ "success": true, "data": Asset[] }` |
 | `POST` | `/api/v1/immich/batch/dates` | JSON: `{ "updates": { "id": string, "dateTimeOriginal": string }[] }` | `{ "success": true, "data": { "success": number, "failed": number, "errors": string[] } }` |
-| `POST` | `/api/v1/immich/search` | JSON: `{ "date"?: "YYYY-MM-DD", "personId"?: string }` | `{ "success": true, "data": Asset[] }` |
+| `POST` | `/api/v1/immich/search` | JSON: `{ "date"?: "YYYY-MM-DD", "startDate"?: "YYYY-MM-DD", "endDate"?: "YYYY-MM-DD", "startTime"?: "HH:mm[:ss]", "endTime"?: "HH:mm[:ss]", "personId"?: string, "withPeople"?: boolean }` | `{ "success": true, "data": Asset[], "matchedPeople"?: MatchedPerson[] }` |
+| `POST` | `/api/v1/immich/albums` | JSON: `{ "albumName": string, "description"?: string, "assetIds": string[] }` | `201 { "success": true, "data": { "id": string, "albumName": string, "assetCount": number } }` |
+| `PUT` | `/api/v1/immich/albums/:id/assets` | Path: `id`; JSON: `{ "assetIds": string[] }` | `{ "success": true, "data": { "albumId": string, "added": number, "duplicates": number, "failed": number } }` |
 | `GET` | `/api/v1/immich/people/search` | Query: `name`（必須、完全一致で検索） | `{ "success": true, "data": Person[] }` |
 | `GET` | `/api/v1/immich/assets/:id/thumbnail` | Path: `id` | 画像バイナリ（`Content-Type` は上流応答、1日キャッシュ） |
 
-検索 Asset は `id`, `thumbhash`, `originalFileName`, `localDateTime`, `exif`（`make`, `model`, `focalLength` または null）を含みます。`name` 未指定時は `400`、サムネイル取得失敗時は `404` です。
+検索 Asset は `id`, `thumbhash`, `originalFileName`, `localDateTime`, `exif`（`make`, `model`, `focalLength`, `state`, `city` または null）を含みます。`withPeople: true` 指定時は各 Asset に `people`（`{ id, name }[]`）が追加され、Atlas の `people.immich_person_id` と突合した `matchedPeople`（`{ id, family_name, given_name, immich_person_id, photoCount }[]`）も返却されます。`name` 未指定時・日付範囲不正時・アルバム入力不正時は `400`、サムネイルまたはアルバム取得失敗時は `404` です。
 
 ## Paperless-ngx
 

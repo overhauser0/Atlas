@@ -13,7 +13,10 @@ export interface Asset {
     make?: string | null;
     model?: string | null;
     focalLength?: number | null;
+    state?: string | null;
+    city?: string | null;
   } | null;
+  people?: { id: string; name: string }[];
 }
 
 interface AssetGridProps {
@@ -139,13 +142,25 @@ export default function AssetGrid({
           className="fixed inset-0 z-60 bg-black/90 backdrop-blur-sm flex flex-col justify-between p-4 animate-in fade-in duration-150"
         >
           <div className="flex items-center justify-between text-white shrink-0">
-            <div className="flex items-center gap-2 text-xs font-mono text-white/75">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-white/75">
               {previewAsset.localDateTime && (
                 <span>{formatLocalAssetTime(previewAsset.localDateTime)}</span>
               )}
+              {(previewAsset.exif?.state || previewAsset.exif?.city) && (
+                <span className="text-white/75">
+                  {previewAsset.localDateTime ? '· ' : ''}
+                  {[previewAsset.exif?.state, previewAsset.exif?.city]
+                    .filter(Boolean)
+                    .join(' ')}
+                </span>
+              )}
               {previewAsset.exif?.model && (
                 <span className="text-white/50">
-                  {previewAsset.localDateTime ? '· ' : ''}
+                  {previewAsset.localDateTime ||
+                  previewAsset.exif?.state ||
+                  previewAsset.exif?.city
+                    ? '· '
+                    : ''}
                   {previewAsset.exif.model}
                   {previewAsset.exif.focalLength
                     ? ` (${Math.round(previewAsset.exif.focalLength)}mm)`

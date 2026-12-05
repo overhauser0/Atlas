@@ -246,6 +246,8 @@ api.post('/immich/sync', immichController.syncImmichStats);
 api.get('/immich/missing-dates', immichController.getMissingDates);
 api.post('/immich/batch/dates', immichController.updateMissingDates);
 api.post('/immich/search', immichController.searchAssets);
+api.post('/immich/albums', immichController.createAlbum);
+api.put('/immich/albums/:id/assets', immichController.addAlbumAssets);
 api.get('/immich/people/search', immichController.searchPeopleByName);
 api.get('/immich/assets/:id/thumbnail', immichController.getThumbnail);
 

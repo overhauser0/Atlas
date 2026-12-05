@@ -1,6 +1,24 @@
 // atlas-server/src/services/immich.service.ts
 
 import * as immichRepository from '../repositories/immich.repository';
+import * as personRepository from '../repositories/person.repository';
+import type {
+  CreateImmichAlbumInput,
+  ImmichAlbumSummary,
+  ImmichAlbumSyncResult,
+  ImmichMatchedPerson,
+  ImmichSearchRequest,
+} from '../models/immich.model';
+
+export class ImmichServiceError extends Error {
+  constructor(
+    public readonly status: 400 | 404 | 502,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ImmichServiceError';
+  }
+}
 
 const getImmichConfig = () => {
   const apiUrl = process.env.IMMICH_API_URL?.trim().replace(/\/+$/, '');
@@ -163,6 +181,12 @@ interface ImmichExifInfo {
   lensModel?: string | null;
   focalLength?: number | string | null;
   state?: string | null;
+  city?: string | null;
+}
+
+interface ImmichAssetPerson {
+  id: string;
+  name?: string | null;
 }
 
 interface ImmichAsset {
@@ -173,6 +197,7 @@ interface ImmichAsset {
   localDateTime?: string;
   thumbhash?: string | null;
   exifInfo?: ImmichExifInfo | null;
+  people?: ImmichAssetPerson[] | null;
 }
 
 type ImmichSearchResponse =
@@ -184,6 +209,7 @@ type ImmichSearchResponse =
 
 interface ImmichSearchMetadataBody {
   withExif: boolean;
+  withPeople?: boolean;
   size: number;
   takenAfter?: string;
   takenBefore?: string;
@@ -472,28 +498,106 @@ export async function updateAssetsDate(
   return results;
 }
 
+const normalizeTimeSegment = (
+  time: string | undefined,
+  fallback: 'start' | 'end',
+): string => {
+  if (!time) return fallback === 'start' ? '00:00:00' : '23:59:59';
+  const trimmed = time.trim();
+  if (/^\d{2}:\d{2}$/.test(trimmed)) {
+    return `${trimmed}:${fallback === 'start' ? '00' : '59'}`;
+  }
+  if (/^\d{2}:\d{2}:\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback === 'start' ? '00:00:00' : '23:59:59';
+};
+
+/** 検索フィルターから JST 基準の takenAfter / takenBefore を組み立てる。 */
+export function buildSearchDateRange(
+  filters: Pick<
+    ImmichSearchRequest,
+    'date' | 'startDate' | 'endDate' | 'startTime' | 'endTime'
+  >,
+): { takenAfter: string; takenBefore: string } | null {
+  const startDateKey = filters.startDate || filters.date;
+  if (!startDateKey) return null;
+
+  const endDateKey = filters.startDate
+    ? filters.endDate || filters.startDate
+    : startDateKey;
+
+  if (endDateKey < startDateKey) {
+    throw new ImmichServiceError(
+      400,
+      'endDate must be on or after startDate.',
+    );
+  }
+
+  const startClock = filters.startDate
+    ? normalizeTimeSegment(filters.startTime, 'start')
+    : '00:00:00';
+  const endClock = filters.startDate
+    ? normalizeTimeSegment(filters.endTime, 'end')
+    : '23:59:59';
+
+  const start = new Date(`${startDateKey}T${startClock}+09:00`);
+  const end = new Date(`${endDateKey}T${endClock}+09:00`);
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    throw new ImmichServiceError(400, 'Invalid date or time range.');
+  }
+  if (end.getTime() < start.getTime()) {
+    throw new ImmichServiceError(
+      400,
+      'End date/time must be on or after start date/time.',
+    );
+  }
+
+  return {
+    takenAfter: start.toISOString(),
+    takenBefore: end.toISOString(),
+  };
+}
+
+export interface SearchAssetResult {
+  id: string;
+  thumbhash?: string | null;
+  originalFileName?: string;
+  localDateTime?: string;
+  exif: {
+    make?: string | null;
+    model?: string | null;
+    focalLength?: number | string | null;
+    state?: string | null;
+    city?: string | null;
+  } | null;
+  people?: { id: string; name: string }[];
+}
+
 /** 条件に一致する自分のアセットを検索する。 */
-export async function searchMyAssets(filters: {
-  date?: string;
-  personId?: string;
-}) {
+export async function searchMyAssets(
+  filters: ImmichSearchRequest,
+): Promise<SearchAssetResult[]> {
   const { apiUrl, apiKey } = getImmichConfig();
   const me = await getMyUserId();
   const myUserId = me.id;
 
   const reqBody: ImmichSearchMetadataBody = {
     withExif: true,
-    size: 1000, // 1日の撮影枚数上限目安
+    size: 1000,
   };
 
-  // 日付フィルターが指定された場合（takenAfter / takenBefore）
-  if (filters.date) {
-    // タイムゾーン(JST)を考慮して一日の開始・終了を生成
-    const startDate = new Date(`${filters.date}T00:00:00+09:00`);
-    const endDate = new Date(`${filters.date}T23:59:59+09:00`);
-    reqBody.takenAfter = startDate.toISOString();
-    reqBody.takenBefore = endDate.toISOString();
+  if (filters.withPeople) {
+    reqBody.withPeople = true;
   }
+
+  const dateRange = buildSearchDateRange(filters);
+  if (dateRange) {
+    reqBody.takenAfter = dateRange.takenAfter;
+    reqBody.takenBefore = dateRange.takenBefore;
+  }
+
   if (filters.personId) {
     reqBody.personIds = [filters.personId];
   }
@@ -508,26 +612,212 @@ export async function searchMyAssets(filters: {
     body: JSON.stringify(reqBody),
   });
 
-  if (!res.ok) throw new Error('Search failed');
+  if (!res.ok) {
+    throw new ImmichServiceError(502, `Immich search failed (${res.status})`);
+  }
   const json = (await res.json()) as ImmichSearchResponse;
   const items = extractImmichAssets(json);
 
   // 自分のアセットのみにフィルタリングして必要なプロパティだけ整形して返す
   return items
     .filter((asset) => asset.ownerId === myUserId)
-    .map((asset) => ({
-      id: asset.id,
-      thumbhash: asset.thumbhash,
-      originalFileName: asset.originalFileName,
-      localDateTime: asset.localDateTime,
-      exif: asset.exifInfo
-        ? {
-            make: asset.exifInfo.make,
-            model: asset.exifInfo.model,
-            focalLength: asset.exifInfo.focalLength,
+    .map((asset) => {
+      const base: SearchAssetResult = {
+        id: asset.id,
+        thumbhash: asset.thumbhash,
+        originalFileName: asset.originalFileName,
+        localDateTime: asset.localDateTime,
+        exif: asset.exifInfo
+          ? {
+              make: asset.exifInfo.make,
+              model: asset.exifInfo.model,
+              focalLength: asset.exifInfo.focalLength,
+              state: asset.exifInfo.state ?? null,
+              city: asset.exifInfo.city ?? null,
+            }
+          : null,
+      };
+
+      if (filters.withPeople) {
+        const uniquePeople = new Map<string, string>();
+        if (Array.isArray(asset.people)) {
+          for (const person of asset.people) {
+            if (person && typeof person.id === 'string' && person.id) {
+              uniquePeople.set(person.id, (person.name ?? '').trim());
+            }
           }
-        : null,
-    }));
+        }
+        base.people = Array.from(uniquePeople.entries()).map(([id, name]) => ({
+          id,
+          name,
+        }));
+      }
+
+      return base;
+    });
+}
+
+/** 検索結果アセットに含まれる Immich 人物 ID を Atlas の人物データと突合する。 */
+export async function matchImmichPeopleToAtlas(
+  assets: SearchAssetResult[],
+): Promise<ImmichMatchedPerson[]> {
+  const countsByImmichPersonId = new Map<string, number>();
+
+  for (const asset of assets) {
+    if (!asset.people || asset.people.length === 0) continue;
+    const seenInAsset = new Set<string>();
+    for (const person of asset.people) {
+      if (!person.id || seenInAsset.has(person.id)) continue;
+      seenInAsset.add(person.id);
+      countsByImmichPersonId.set(
+        person.id,
+        (countsByImmichPersonId.get(person.id) ?? 0) + 1,
+      );
+    }
+  }
+
+  if (countsByImmichPersonId.size === 0) return [];
+
+  const atlasPeople = await personRepository.getPeople();
+  const matched: ImmichMatchedPerson[] = [];
+
+  for (const person of atlasPeople) {
+    if (!person.immich_person_id) continue;
+    const photoCount = countsByImmichPersonId.get(person.immich_person_id);
+    if (!photoCount) continue;
+    matched.push({
+      id: person.id,
+      family_name: person.family_name,
+      given_name: person.given_name,
+      immich_person_id: person.immich_person_id,
+      photoCount,
+    });
+  }
+
+  return matched.sort(
+    (a, b) =>
+      b.photoCount - a.photoCount ||
+      a.family_name.localeCompare(b.family_name, 'ja'),
+  );
+}
+
+/** 指定したアセット群から Immich アルバムを作成する。 */
+export async function createImmichAlbum(
+  input: CreateImmichAlbumInput,
+): Promise<ImmichAlbumSummary> {
+  const { apiUrl, apiKey } = getImmichConfig();
+  const uniqueAssetIds = Array.from(new Set(input.assetIds));
+
+  const res = await fetch(`${apiUrl}/albums`, {
+    method: 'POST',
+    headers: {
+      'x-api-key': apiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      albumName: input.albumName,
+      ...(input.description ? { description: input.description } : {}),
+      assetIds: uniqueAssetIds,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new ImmichServiceError(
+      502,
+      `Immich album creation failed (${res.status})`,
+    );
+  }
+
+  const created = (await res.json()) as {
+    id?: string;
+    albumName?: string;
+    assetCount?: number;
+  };
+  if (typeof created?.id !== 'string' || !created.id) {
+    throw new ImmichServiceError(
+      502,
+      'Immich album response has an invalid format',
+    );
+  }
+
+  return {
+    id: created.id,
+    albumName:
+      typeof created.albumName === 'string'
+        ? created.albumName
+        : input.albumName,
+    assetCount:
+      typeof created.assetCount === 'number'
+        ? created.assetCount
+        : uniqueAssetIds.length,
+  };
+}
+
+/** 既存の Immich アルバムにアセットを追加（同期）する。 */
+export async function addAssetsToImmichAlbum(
+  albumId: string,
+  assetIds: string[],
+): Promise<ImmichAlbumSyncResult> {
+  const trimmedAlbumId = albumId.trim();
+  if (!trimmedAlbumId) {
+    throw new ImmichServiceError(400, 'albumId is required');
+  }
+
+  const { apiUrl, apiKey } = getImmichConfig();
+  const uniqueAssetIds = Array.from(new Set(assetIds));
+
+  const res = await fetch(
+    `${apiUrl}/albums/${encodeURIComponent(trimmedAlbumId)}/assets`,
+    {
+      method: 'PUT',
+      headers: {
+        'x-api-key': apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ ids: uniqueAssetIds }),
+    },
+  );
+
+  if (res.status === 404) {
+    throw new ImmichServiceError(404, 'Immich album not found');
+  }
+  if (!res.ok) {
+    throw new ImmichServiceError(
+      502,
+      `Immich album sync failed (${res.status})`,
+    );
+  }
+
+  const items = (await res.json().catch(() => [])) as Array<{
+    id?: string;
+    success?: boolean;
+    error?: string;
+  }>;
+
+  let added = 0;
+  let duplicates = 0;
+  let failed = 0;
+
+  if (Array.isArray(items)) {
+    for (const item of items) {
+      if (item?.success) {
+        added++;
+      } else if (item?.error === 'duplicate') {
+        duplicates++;
+      } else {
+        failed++;
+      }
+    }
+  }
+
+  return {
+    albumId: trimmedAlbumId,
+    added,
+    duplicates,
+    failed,
+  };
 }
 
 /** Immichからサムネイルを取得する。 */

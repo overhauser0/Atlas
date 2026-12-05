@@ -41,6 +41,56 @@ export const ImmichCacheSchema = z.object({
   updated_at: z.date().optional(),
 });
 
+// 検索リクエストのスキーマ
+const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_KEY_REGEX = /^\d{2}:\d{2}(:\d{2})?$/;
+
+export const ImmichSearchRequestSchema = z
+  .object({
+    date: z.string().regex(DATE_KEY_REGEX, 'Invalid date format').optional(),
+    startDate: z
+      .string()
+      .regex(DATE_KEY_REGEX, 'Invalid startDate format')
+      .optional(),
+    endDate: z
+      .string()
+      .regex(DATE_KEY_REGEX, 'Invalid endDate format')
+      .optional(),
+    startTime: z
+      .string()
+      .regex(TIME_KEY_REGEX, 'Invalid startTime format')
+      .optional(),
+    endTime: z
+      .string()
+      .regex(TIME_KEY_REGEX, 'Invalid endTime format')
+      .optional(),
+    personId: z.string().min(1).optional(),
+    withPeople: z.boolean().optional(),
+  })
+  .refine(
+    (data) => !data.startDate || !data.endDate || data.endDate >= data.startDate,
+    {
+      message: 'endDate must be on or after startDate',
+      path: ['endDate'],
+    },
+  );
+
+// Immichアルバム作成リクエストのスキーマ
+export const CreateImmichAlbumSchema = z.object({
+  albumName: z.string().trim().min(1, 'albumName is required').max(200),
+  description: z.string().max(1000).optional(),
+  assetIds: z
+    .array(z.string().trim().min(1))
+    .min(1, 'At least one assetId is required'),
+});
+
+// Immichアルバムへアセット追加リクエストのスキーマ
+export const AddImmichAlbumAssetsSchema = z.object({
+  assetIds: z
+    .array(z.string().trim().min(1))
+    .min(1, 'At least one assetId is required'),
+});
+
 // ==========================================
 // 2. TypeScript Types (アプリ内で使い回す基本型)
 // ==========================================
@@ -48,6 +98,32 @@ export const ImmichCacheSchema = z.object({
 export type ImmichStorage = z.infer<typeof ImmichStorageSchema>;
 export type ImmichStatsData = z.infer<typeof ImmichStatsDataSchema>;
 export type ImmichCache = z.infer<typeof ImmichCacheSchema>;
+export type ImmichSearchRequest = z.infer<typeof ImmichSearchRequestSchema>;
+export type CreateImmichAlbumInput = z.infer<typeof CreateImmichAlbumSchema>;
+export type AddImmichAlbumAssetsInput = z.infer<
+  typeof AddImmichAlbumAssetsSchema
+>;
+
+export interface ImmichMatchedPerson {
+  id: string;
+  family_name: string;
+  given_name: string | null;
+  immich_person_id: string;
+  photoCount: number;
+}
+
+export interface ImmichAlbumSummary {
+  id: string;
+  albumName: string;
+  assetCount: number;
+}
+
+export interface ImmichAlbumSyncResult {
+  albumId: string;
+  added: number;
+  duplicates: number;
+  failed: number;
+}
 
 // ==========================================
 // 3. Database Table Interfaces (Kysely用)

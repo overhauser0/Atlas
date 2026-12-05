@@ -29,11 +29,13 @@ import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
 import { buildPieceShareActions } from '@atlas/shared/share';
 import { formatPersonName } from '@/utils/person';
 import { getStatusColor } from '@/utils/piece';
+import { normalizePref } from '@/utils/prefecture';
 import PageHeader from '@/components/ui/PageHeader';
 import ShareMenuButton from '@/components/ui/ShareMenuButton';
 import { useToast } from '@/components/ui/Toast';
 import DetailDateTimeSection from './detail-modal/DetailDateTimeSection';
 import DetailTagsSection from './detail-modal/DetailTagsSection';
+import DetailImmichSection from './detail-modal/DetailImmichSection';
 import DetailSparksSection from './detail-modal/DetailSparksSection';
 import NotionBodyViewer from './detail-modal/NotionBodyViewer';
 import {
@@ -438,43 +440,74 @@ export default function DetailModal({
     }
   };
 
+  const linkPersonToPiece = useCallback(
+    async (person: LinkedPerson): Promise<boolean> => {
+      if (!item?.id) return false;
+      setPeopleError('');
+      try {
+        const source = item.source === 'LOCAL' ? 'LOCAL' : 'NOTION';
+        const response = await atlasFetch(
+          `/people/${encodeURIComponent(person.id)}/pieces`,
+          {
+            method: 'POST',
+            body: JSON.stringify(
+              source === 'NOTION'
+                ? { notion_piece_id: item.id }
+                : { local_piece_id: item.id },
+            ),
+          },
+        );
+        if (!response.ok) {
+          throw new Error(`人物の追加に失敗しました (${response.status})`);
+        }
+
+        setLinkedPeople((current) =>
+          current.some(({ id }) => id === person.id)
+            ? current
+            : [...current, person],
+        );
+        return true;
+      } catch (error) {
+        console.error('Failed to link person to piece:', error);
+        setPeopleError(
+          error instanceof Error ? error.message : '人物の追加に失敗しました',
+        );
+        return false;
+      }
+    },
+    [item?.id, item?.source],
+  );
+
   const handleLinkPerson = async (person: Person) => {
     if (!item?.id || isLinkingPerson) return;
     setIsLinkingPerson(true);
-    setPeopleError('');
     try {
-      const source = item.source === 'LOCAL' ? 'LOCAL' : 'NOTION';
-      const response = await atlasFetch(
-        `/people/${encodeURIComponent(person.id)}/pieces`,
-        {
-          method: 'POST',
-          body: JSON.stringify(
-            source === 'NOTION'
-              ? { notion_piece_id: item.id }
-              : { local_piece_id: item.id },
-          ),
-        },
-      );
-      if (!response.ok) {
-        throw new Error(`人物の追加に失敗しました (${response.status})`);
+      const linked = await linkPersonToPiece(person);
+      if (linked) {
+        setPersonSearchQuery('');
+        setIsPeoplePickerOpen(false);
       }
-
-      setLinkedPeople((current) =>
-        current.some(({ id }) => id === person.id)
-          ? current
-          : [...current, person],
-      );
-      setPersonSearchQuery('');
-      setIsPeoplePickerOpen(false);
-    } catch (error) {
-      console.error('Failed to link person to piece:', error);
-      setPeopleError(
-        error instanceof Error ? error.message : '人物の追加に失敗しました',
-      );
     } finally {
       setIsLinkingPerson(false);
     }
   };
+
+  const handleAddSuggestedPrefs = useCallback((prefsToAdd: string[]) => {
+    if (prefsToAdd.length === 0) return;
+    setFormData((prev) => {
+      const existing = prev.prefs || [];
+      const existingNormalized = new Set(existing.map(normalizePref));
+      const next = [...existing];
+      for (const pref of prefsToAdd) {
+        const normalized = normalizePref(pref);
+        if (!existingNormalized.has(normalized)) {
+          existingNormalized.add(normalized);
+          next.push(pref);
+        }
+      }
+      return { ...prev, prefs: next };
+    });
+  }, []);
 
   const normalizedPersonSearchQuery = personSearchQuery
     .trim()
@@ -1018,37 +1051,65 @@ export default function DetailModal({
               </section>
             </div>
 
-            {/* 右ペイン：Note・未消化 Spark・Notion 本文 */}
+            {/* 右ペイン：Note・Immich 写真・未消化 Spark・Notion 本文 */}
             <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto trails-scrollbar md:pr-1">
-              {/* Note Card */}
-              <section
-                className={`bg-white rounded-3xl border border-gray-100 p-5 md:p-6 shadow-sm flex flex-col gap-3 ${
-                  isExistingNotionPiece ? '' : 'flex-1'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <AlignLeft className="w-3.5 h-3.5 text-primary-500" />
-                  <label
-                    htmlFor="detail-note-textarea"
-                    className="trails-section-label"
+              {(() => {
+                const hasFullscreenSubSections =
+                  isExistingNotionPiece ||
+                  Boolean(startDateKey && !hasInvalidSchedule);
+                return (
+                  <section
+                    className={`bg-white rounded-3xl border border-gray-100 p-5 md:p-6 shadow-sm flex flex-col gap-3 ${
+                      hasFullscreenSubSections ? '' : 'flex-1'
+                    }`}
                   >
-                    Note
-                  </label>
-                </div>
-                <textarea
-                  id="detail-note-textarea"
-                  value={formData.note || ''}
-                  onChange={(e) =>
-                    setFormData({ ...formData, note: e.target.value })
-                  }
-                  placeholder="Add a note..."
-                  className={`w-full rounded-2xl border border-gray-100 bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar ${
-                    isExistingNotionPiece
-                      ? 'min-h-[160px] resize-y'
-                      : 'flex-1 min-h-[300px] resize-y md:resize-none'
-                  }`}
-                />
-              </section>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <AlignLeft className="w-3.5 h-3.5 text-primary-500" />
+                      <label
+                        htmlFor="detail-note-textarea"
+                        className="trails-section-label"
+                      >
+                        Note
+                      </label>
+                    </div>
+                    <textarea
+                      id="detail-note-textarea"
+                      value={formData.note || ''}
+                      onChange={(e) =>
+                        setFormData({ ...formData, note: e.target.value })
+                      }
+                      placeholder="Add a note..."
+                      className={`w-full rounded-2xl border border-gray-100 bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar ${
+                        hasFullscreenSubSections
+                          ? 'min-h-[160px] resize-y'
+                          : 'flex-1 min-h-[300px] resize-y md:resize-none'
+                      }`}
+                    />
+                  </section>
+                );
+              })()}
+
+              {/* Immich 期間写真・アルバム・人物/都道府県提案（詳細ビュー限定） */}
+              <DetailImmichSection
+                pieceId={item?.id ?? null}
+                pieceSource={formData.source}
+                pieceTitle={formData.title}
+                pieceUrl={formData.url || ''}
+                startDate={formData.start_date}
+                startTime={formData.start_time ?? null}
+                endDate={formData.end_date ?? null}
+                endTime={formData.end_time ?? null}
+                hasInvalidSchedule={hasInvalidSchedule}
+                isPiece={isPiece}
+                currentPrefs={formData.prefs || []}
+                linkedPeople={linkedPeople}
+                onLinkPerson={linkPersonToPiece}
+                onAddPrefs={handleAddSuggestedPrefs}
+                onSetPieceUrl={(url) => {
+                  setFormData((prev) => ({ ...prev, url }));
+                  setIsUrlInputOpen(true);
+                }}
+              />
 
               {/* Notion由来かつ保存済み：未消化 Spark ＋ Notion 本文 */}
               {isExistingNotionPiece && (
