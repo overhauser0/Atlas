@@ -20,7 +20,6 @@ import * as sparkController from './controllers/spark.controller';
 import { initWebSocket } from './utils/websocket';
 import { issueWsTicket, WS_TICKET_TTL_SEC } from './utils/ws-ticket';
 import { timingSafeCompare } from './utils/utils';
-import { runStartupMigrations } from './db/migrate';
 
 const app = new Hono();
 
@@ -275,20 +274,13 @@ app.route('/api/v1', api);
 app.onError(errorController.handleServerError);
 
 const port = 5675;
+console.log(`🚀 Atlas Server (Hono) running on port ${port}`);
 
-const startServer = async () => {
-  await runStartupMigrations();
+const server = serve({
+  fetch: app.fetch,
+  port,
+});
 
-  console.log(`🚀 Atlas Server (Hono) running on port ${port}`);
-
-  const server = serve({
-    fetch: app.fetch,
-    port,
-  });
-
-  if (server instanceof HttpServer) {
-    initWebSocket(server);
-  }
-};
-
-void startServer();
+if (server instanceof HttpServer) {
+  initWebSocket(server);
+}
