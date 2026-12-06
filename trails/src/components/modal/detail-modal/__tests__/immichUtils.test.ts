@@ -6,6 +6,8 @@ import {
   extractImmichAlbumIdFromUrl,
   extractSuggestedPrefectures,
   filterUnlinkedMatchedPeople,
+  formatImmichAlbumDateRange,
+  rankAndFilterImmichAlbums,
 } from '../immichUtils';
 
 describe('resolvePrefectureFromExifState', () => {
@@ -131,6 +133,85 @@ describe('DetailModal immichUtils', () => {
         [{ id: 'p1' }],
       );
       expect(result.map((p) => p.id)).toEqual(['p2']);
+    });
+  });
+
+  describe('formatImmichAlbumDateRange & rankAndFilterImmichAlbums', () => {
+    it('formats album date ranges cleanly across same day, same year, and multi-year', () => {
+      expect(
+        formatImmichAlbumDateRange(
+          '2026-05-01T01:00:00.000Z',
+          '2026-05-01T08:00:00.000Z',
+        ),
+      ).toBe('2026/05/01');
+      expect(
+        formatImmichAlbumDateRange(
+          '2026-05-01T01:00:00.000Z',
+          '2026-05-03T08:00:00.000Z',
+        ),
+      ).toBe('2026/05/01〜05/03');
+      expect(
+        formatImmichAlbumDateRange(
+          '2025-12-30T01:00:00.000Z',
+          '2026-01-02T08:00:00.000Z',
+        ),
+      ).toBe('2025/12/30〜2026/01/02');
+      expect(formatImmichAlbumDateRange(null, null)).toBe('');
+    });
+
+    it('prioritizes albums overlapping or within 3 days of the piece and filters by query tokens', () => {
+      const albums = [
+        {
+          id: 'recent-unrelated',
+          albumName: '沖縄旅行 2026',
+          assetCount: 50,
+          albumThumbnailAssetId: 't1',
+          startDate: '2026-08-10T00:00:00+09:00',
+          endDate: '2026-08-12T00:00:00+09:00',
+          updatedAt: '2026-08-13T00:00:00Z',
+          shared: false,
+        },
+        {
+          id: 'near-2d',
+          albumName: '京都 前乗り',
+          assetCount: 12,
+          albumThumbnailAssetId: 't2',
+          startDate: '2026-04-29T00:00:00+09:00',
+          endDate: '2026-04-29T00:00:00+09:00',
+          updatedAt: '2026-04-30T00:00:00Z',
+          shared: false,
+        },
+        {
+          id: 'exact-overlap',
+          albumName: '京都 GW 旅行',
+          assetCount: 120,
+          albumThumbnailAssetId: 't3',
+          startDate: '2026-05-01T00:00:00+09:00',
+          endDate: '2026-05-04T00:00:00+09:00',
+          updatedAt: '2026-05-05T00:00:00Z',
+          shared: true,
+        },
+      ];
+
+      const ranked = rankAndFilterImmichAlbums(
+        albums,
+        '',
+        '2026-05-01',
+        '2026-05-03',
+      );
+      expect(ranked.map((a) => [a.id, a.isDateMatch, a.dateDistanceDays])).toEqual([
+        ['exact-overlap', true, 0],
+        ['near-2d', true, 2],
+        ['recent-unrelated', false, 99],
+      ]);
+
+      const filtered = rankAndFilterImmichAlbums(
+        albums,
+        '京都 gw',
+        '2026-05-01',
+        '2026-05-03',
+      );
+      expect(filtered.map((a) => a.id)).toEqual(['exact-overlap']);
     });
   });
 });

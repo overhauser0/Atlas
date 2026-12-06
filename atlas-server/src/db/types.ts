@@ -9,7 +9,10 @@ import { NotificationsTable } from '../models/push.model';
 import { DbGoogleEvent } from '../models/calendar.model';
 import { LocalNotesTable } from '../models/note.model';
 import { RoutineTaskTable } from '../models/routine.model';
-import { ImmichCacheTable } from '../models/immich.model';
+import {
+  ImmichCacheTable,
+  PieceImmichAlbumsTable,
+} from '../models/immich.model';
 import { AppMetadataTable } from '../models/metadata.model';
 import { PaperlessDocumentsTable } from '../models/paperless.model';
 import {
@@ -38,6 +41,7 @@ export interface Database {
   local_notes: LocalNotesTable;
   routine_tasks: RoutineTaskTable;
   immich_cache: ImmichCacheTable;
+  piece_immich_albums: PieceImmichAlbumsTable;
   paperless_documents: PaperlessDocumentsTable;
   app_metadata: AppMetadataTable;
   task_presets: TaskPresetTable;

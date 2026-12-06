@@ -1,8 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { getPeopleMock, getImmichCacheFromDbMock } = vi.hoisted(() => ({
+const {
+  getPeopleMock,
+  getImmichCacheFromDbMock,
+  getPieceImmichAlbumMock,
+  upsertPieceImmichAlbumMock,
+  deletePieceImmichAlbumMock,
+} = vi.hoisted(() => ({
   getPeopleMock: vi.fn(),
   getImmichCacheFromDbMock: vi.fn(),
+  getPieceImmichAlbumMock: vi.fn(),
+  upsertPieceImmichAlbumMock: vi.fn(),
+  deletePieceImmichAlbumMock: vi.fn(),
 }));
 
 vi.mock('../repositories/person.repository', () => ({
@@ -12,6 +21,9 @@ vi.mock('../repositories/person.repository', () => ({
 vi.mock('../repositories/immich.repository', () => ({
   getImmichCacheFromDb: getImmichCacheFromDbMock,
   upsertImmichCacheToDb: vi.fn(),
+  getPieceImmichAlbum: getPieceImmichAlbumMock,
+  upsertPieceImmichAlbum: upsertPieceImmichAlbumMock,
+  deletePieceImmichAlbum: deletePieceImmichAlbumMock,
 }));
 
 import {
@@ -19,13 +31,17 @@ import {
   buildSearchDateRange,
   createImmichAlbum,
   getImmichStatsFromCache,
+  getPieceImmichAlbum,
   getSimilarAtlasPeople,
   getUnnamedImmichPeople,
   hideImmichPeople,
   ImmichServiceError,
+  linkPieceImmichAlbum,
+  listImmichAlbums,
   matchImmichPeopleToAtlas,
   mergeImmichPeople,
   searchMyAssets,
+  unlinkPieceImmichAlbum,
 } from '../services/immich.service';
 
 describe('immich.service', () => {
@@ -443,6 +459,162 @@ describe('immich.service', () => {
         targetPersonId: 'target-1',
         mergedIds: ['source-1'],
       });
+    });
+  });
+
+  describe('album search, listing & piece album linking', () => {
+    it('searches album assets via /search/metadata albumIds without owner filtering', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            assets: {
+              items: [
+                {
+                  id: 'shared-asset-1',
+                  ownerId: 'partner-user',
+                  originalFileName: 'SHARED.JPG',
+                  localDateTime: '2026-05-01T10:00:00.000Z',
+                  exifInfo: { state: '京都府', city: '京都市' },
+                  people: [{ id: 'p-1', name: '山田' }],
+                },
+              ],
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const assets = await searchMyAssets({
+        albumId: 'album-123',
+        withPeople: true,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://immich.example.com/api/search/metadata',
+      );
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({
+        withExif: true,
+        size: 1000,
+        withPeople: true,
+        albumIds: ['album-123'],
+      });
+      expect(assets).toHaveLength(1);
+      expect(assets[0].id).toBe('shared-asset-1');
+      expect(assets[0].people).toEqual([{ id: 'p-1', name: '山田' }]);
+    });
+
+    it('falls back to GET /albums/:id when /search/metadata returns empty for albumId', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ assets: { items: [] } }), {
+            status: 200,
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              id: 'album-legacy',
+              assets: [
+                {
+                  id: 'legacy-asset-1',
+                  originalFileName: 'LEGACY.JPG',
+                  localDateTime: '2025-10-01T12:00:00.000Z',
+                },
+              ],
+            }),
+            { status: 200 },
+          ),
+        );
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const assets = await searchMyAssets({ albumId: 'album-legacy' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[1][0]).toBe(
+        'https://immich.example.com/api/albums/album-legacy',
+      );
+      expect(assets.map((a) => a.id)).toEqual(['legacy-asset-1']);
+    });
+
+    it('lists existing Immich albums sorted newest first', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              id: 'alb-old',
+              albumName: '北海道 2025',
+              assetCount: 40,
+              albumThumbnailAssetId: 'thumb-1',
+              startDate: '2025-07-01T00:00:00.000Z',
+              endDate: '2025-07-04T00:00:00.000Z',
+              updatedAt: '2025-07-05T00:00:00.000Z',
+              shared: false,
+            },
+            {
+              id: 'alb-new',
+              albumName: '  ',
+              assetCount: 15,
+              albumThumbnailAssetId: null,
+              startDate: '2026-05-01T00:00:00.000Z',
+              endDate: '2026-05-02T00:00:00.000Z',
+              updatedAt: '2026-05-03T00:00:00.000Z',
+              shared: true,
+            },
+          ]),
+          { status: 200 },
+        ),
+      );
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const albums = await listImmichAlbums();
+      expect(albums.map((a) => a.id)).toEqual(['alb-new', 'alb-old']);
+      expect(albums[0].albumName).toBe('(無題のアルバム)');
+      expect(albums[0].shared).toBe(true);
+      expect(albums[1].albumThumbnailAssetId).toBe('thumb-1');
+    });
+
+    it('gets, links, and unlinks piece Immich albums via repository and translates Postgres FK/UUID errors', async () => {
+      const sampleLink = {
+        id: 'link-1',
+        piece_id: 'piece-1',
+        source: 'NOTION' as const,
+        immich_album_id: 'alb-1',
+        album_name: '京都旅行',
+        updated_at: new Date('2026-05-01T00:00:00Z'),
+      };
+      getPieceImmichAlbumMock.mockResolvedValueOnce(sampleLink);
+      upsertPieceImmichAlbumMock.mockResolvedValueOnce(sampleLink);
+      deletePieceImmichAlbumMock.mockResolvedValueOnce(true);
+
+      expect(await getPieceImmichAlbum('piece-1', 'NOTION')).toEqual(sampleLink);
+      expect(
+        await linkPieceImmichAlbum('piece-1', {
+          source: 'NOTION',
+          immich_album_id: 'alb-1',
+          album_name: '京都旅行',
+        }),
+      ).toEqual(sampleLink);
+      expect(await unlinkPieceImmichAlbum('piece-1', 'NOTION')).toBe(true);
+
+      upsertPieceImmichAlbumMock.mockRejectedValueOnce({ code: '23503' });
+      await expect(
+        linkPieceImmichAlbum('missing-piece', {
+          source: 'NOTION',
+          immich_album_id: 'alb-1',
+          album_name: '京都旅行',
+        }),
+      ).rejects.toMatchObject({ status: 404 });
+
+      upsertPieceImmichAlbumMock.mockRejectedValueOnce({ code: '22P02' });
+      await expect(
+        linkPieceImmichAlbum('not-a-uuid', {
+          source: 'LOCAL',
+          immich_album_id: 'alb-1',
+          album_name: '京都旅行',
+        }),
+      ).rejects.toMatchObject({ status: 400 });
     });
   });
 });

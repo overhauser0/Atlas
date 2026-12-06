@@ -8,7 +8,9 @@ import {
   HideImmichPeopleSchema,
   ImmichSearchRequestSchema,
   ImmichUnnamedPeopleQuerySchema,
+  LinkPieceImmichAlbumSchema,
   MergeImmichPeopleSchema,
+  PieceSourceSchema,
 } from '../models/immich.model';
 import * as immichService from '../services/immich.service';
 
@@ -83,6 +85,15 @@ export const searchAssets = async (c: Context) => {
   }
 };
 
+export const listAlbums = async (c: Context) => {
+  try {
+    const albums = await immichService.listImmichAlbums();
+    return c.json({ success: true, data: albums }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
 export const createAlbum = async (c: Context) => {
   try {
     const rawBody = await c.req.json();
@@ -104,6 +115,40 @@ export const addAlbumAssets = async (c: Context) => {
       input.assetIds,
     );
     return c.json({ success: true, data: result }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const getPieceAlbum = async (c: Context) => {
+  try {
+    const pieceId = c.req.param('id') || '';
+    const source = PieceSourceSchema.parse(c.req.query('source'));
+    const data = await immichService.getPieceImmichAlbum(pieceId, source);
+    return c.json({ success: true, data }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const linkPieceAlbum = async (c: Context) => {
+  try {
+    const pieceId = c.req.param('id') || '';
+    const rawBody = await c.req.json();
+    const input = LinkPieceImmichAlbumSchema.parse(rawBody);
+    const data = await immichService.linkPieceImmichAlbum(pieceId, input);
+    return c.json({ success: true, data }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const unlinkPieceAlbum = async (c: Context) => {
+  try {
+    const pieceId = c.req.param('id') || '';
+    const source = PieceSourceSchema.parse(c.req.query('source'));
+    const deleted = await immichService.unlinkPieceImmichAlbum(pieceId, source);
+    return c.json({ success: true, deleted }, 200);
   } catch (error) {
     return handleImmichError(error, c);
   }

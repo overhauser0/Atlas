@@ -20,6 +20,7 @@ import * as sparkController from './controllers/spark.controller';
 import { initWebSocket } from './utils/websocket';
 import { issueWsTicket, WS_TICKET_TTL_SEC } from './utils/ws-ticket';
 import { timingSafeCompare } from './utils/utils';
+import { runStartupMigrations } from './db/migrate';
 
 const app = new Hono();
 
@@ -158,6 +159,9 @@ api.post(
   pieceController.rescheduleOverduePiecesToToday,
 );
 api.get('/pieces/:id/people', personController.getPiecePeople);
+api.get('/pieces/:id/immich-album', immichController.getPieceAlbum);
+api.put('/pieces/:id/immich-album', immichController.linkPieceAlbum);
+api.delete('/pieces/:id/immich-album', immichController.unlinkPieceAlbum);
 api.get('/pieces/:id', pieceController.getPieceById);
 api.get('/pieces/:id/blocks', pieceController.getPieceBlocks);
 api.post('/pieces/:id/blocks', pieceController.appendPieceBlocks);
@@ -247,6 +251,7 @@ api.post('/immich/sync', immichController.syncImmichStats);
 api.get('/immich/missing-dates', immichController.getMissingDates);
 api.post('/immich/batch/dates', immichController.updateMissingDates);
 api.post('/immich/search', immichController.searchAssets);
+api.get('/immich/albums', immichController.listAlbums);
 api.post('/immich/albums', immichController.createAlbum);
 api.put('/immich/albums/:id/assets', immichController.addAlbumAssets);
 api.get('/immich/people/search', immichController.searchPeopleByName);
@@ -270,13 +275,20 @@ app.route('/api/v1', api);
 app.onError(errorController.handleServerError);
 
 const port = 5675;
-console.log(`🚀 Atlas Server (Hono) running on port ${port}`);
 
-const server = serve({
-  fetch: app.fetch,
-  port,
-});
+const startServer = async () => {
+  await runStartupMigrations();
 
-if (server instanceof HttpServer) {
-  initWebSocket(server);
-}
+  console.log(`🚀 Atlas Server (Hono) running on port ${port}`);
+
+  const server = serve({
+    fetch: app.fetch,
+    port,
+  });
+
+  if (server instanceof HttpServer) {
+    initWebSocket(server);
+  }
+};
+
+void startServer();

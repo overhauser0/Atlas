@@ -13,7 +13,55 @@ export interface ImmichMatchedPerson {
   photoCount: number;
 }
 
+export interface ImmichAlbumListItem {
+  id: string;
+  albumName: string;
+  assetCount: number;
+  albumThumbnailAssetId: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  updatedAt: string | null;
+  shared: boolean;
+}
+
+export interface PieceImmichAlbumLink {
+  id: string;
+  piece_id: string;
+  source: 'NOTION' | 'LOCAL';
+  immich_album_id: string;
+  album_name: string;
+  updated_at: string;
+}
+
+export interface RankedImmichAlbum extends ImmichAlbumListItem {
+  isDateMatch: boolean;
+  dateDistanceDays: number | null;
+}
+
 const IMMICH_ALBUM_PATH_REGEX = /^\/albums\/([0-9a-fA-F-]{36})\/?$/;
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const ALBUM_DATE_MATCH_WINDOW_DAYS = 3;
+
+const extractJstDateKey = (value?: string | null): string | null => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (DATE_ONLY_REGEX.test(trimmed)) return trimmed;
+  const ms = Date.parse(trimmed);
+  if (Number.isNaN(ms)) {
+    const prefix = trimmed.slice(0, 10);
+    return DATE_ONLY_REGEX.test(prefix) ? prefix : null;
+  }
+  return new Date(ms + JST_OFFSET_MS).toISOString().slice(0, 10);
+};
+
+const dateKeyToDayNumber = (dateKey: string | null): number | null => {
+  if (!dateKey || !DATE_ONLY_REGEX.test(dateKey)) return null;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / DAY_MS);
+};
 
 /**
  * URL が Immich のアルバムリンクであればアルバム ID を返す。
@@ -78,6 +126,114 @@ export const buildImmichRangeLabel = (options: {
     return `${dateLabel} ${startClock}〜`;
   }
   return dateLabel;
+};
+
+/** アルバムの開始日〜終了日を一覧表示用にフォーマットする。 */
+export const formatImmichAlbumDateRange = (
+  startDate?: string | null,
+  endDate?: string | null,
+): string => {
+  const startKey = extractJstDateKey(startDate);
+  const endKey = extractJstDateKey(endDate);
+  if (!startKey && !endKey) return '';
+  const from = startKey ?? endKey!;
+  const to = endKey ?? startKey!;
+  const formatSlash = (key: string) => key.replace(/-/g, '/');
+  if (from === to) return formatSlash(from);
+  if (from.slice(0, 4) === to.slice(0, 4)) {
+    return `${formatSlash(from)}〜${to.slice(5).replace(/-/g, '/')}`;
+  }
+  return `${formatSlash(from)}〜${formatSlash(to)}`;
+};
+
+/**
+ * 既存 Immich アルバム一覧を名前検索し、Piece の期間と重なる（または ±3 日以内の）
+ * アルバムを優先表示するように並べ替える。
+ */
+export const rankAndFilterImmichAlbums = (
+  albums: ImmichAlbumListItem[],
+  query: string,
+  pieceStartDate?: string | null,
+  pieceEndDate?: string | null,
+): RankedImmichAlbum[] => {
+  const tokens = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const pieceStartDay = dateKeyToDayNumber(extractJstDateKey(pieceStartDate));
+  const rawPieceEndDay = dateKeyToDayNumber(extractJstDateKey(pieceEndDate));
+  const pieceEndDay =
+    pieceStartDay !== null
+      ? Math.max(pieceStartDay, rawPieceEndDay ?? pieceStartDay)
+      : null;
+
+  const ranked: RankedImmichAlbum[] = [];
+
+  for (const album of albums) {
+    if (tokens.length > 0) {
+      const normalizedName = album.albumName.toLowerCase();
+      if (!tokens.every((token) => normalizedName.includes(token))) {
+        continue;
+      }
+    }
+
+    let dateDistanceDays: number | null = null;
+    if (pieceStartDay !== null && pieceEndDay !== null) {
+      const albumStartDay = dateKeyToDayNumber(
+        extractJstDateKey(album.startDate),
+      );
+      const rawAlbumEndDay = dateKeyToDayNumber(
+        extractJstDateKey(album.endDate),
+      );
+      const effectiveStart = albumStartDay ?? rawAlbumEndDay;
+      const effectiveEnd =
+        effectiveStart !== null
+          ? Math.max(effectiveStart, rawAlbumEndDay ?? effectiveStart)
+          : null;
+
+      if (effectiveStart !== null && effectiveEnd !== null) {
+        if (effectiveEnd < pieceStartDay) {
+          dateDistanceDays = pieceStartDay - effectiveEnd;
+        } else if (effectiveStart > pieceEndDay) {
+          dateDistanceDays = effectiveStart - pieceEndDay;
+        } else {
+          dateDistanceDays = 0;
+        }
+      }
+    }
+
+    const isDateMatch =
+      dateDistanceDays !== null &&
+      dateDistanceDays <= ALBUM_DATE_MATCH_WINDOW_DAYS;
+
+    ranked.push({
+      ...album,
+      isDateMatch,
+      dateDistanceDays,
+    });
+  }
+
+  return ranked.sort((a, b) => {
+    if (a.isDateMatch !== b.isDateMatch) {
+      return a.isDateMatch ? -1 : 1;
+    }
+    if (
+      a.isDateMatch &&
+      b.isDateMatch &&
+      a.dateDistanceDays !== null &&
+      b.dateDistanceDays !== null &&
+      a.dateDistanceDays !== b.dateDistanceDays
+    ) {
+      return a.dateDistanceDays - b.dateDistanceDays;
+    }
+    const aRecency = a.startDate ?? a.updatedAt ?? '';
+    const bRecency = b.startDate ?? b.updatedAt ?? '';
+    const recencyDiff = bRecency.localeCompare(aRecency);
+    if (recencyDiff !== 0) return recencyDiff;
+    return a.albumName.localeCompare(b.albumName, 'ja');
+  });
 };
 
 /**

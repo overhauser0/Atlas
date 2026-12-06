@@ -1054,8 +1054,14 @@ export default function DetailModal({
             {/* 右ペイン：Note・Immich 写真・未消化 Spark・Notion 本文 */}
             <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto trails-scrollbar md:pr-1">
               {(() => {
+                const isSavedPiece = Boolean(
+                  item?.id &&
+                    (formData.source === 'NOTION' ||
+                      formData.source === 'LOCAL'),
+                );
                 const hasFullscreenSubSections =
                   isExistingNotionPiece ||
+                  isSavedPiece ||
                   Boolean(startDateKey && !hasInvalidSchedule);
                 return (
                   <section
@@ -1094,7 +1100,6 @@ export default function DetailModal({
                 pieceId={item?.id ?? null}
                 pieceSource={formData.source}
                 pieceTitle={formData.title}
-                pieceUrl={formData.url || ''}
                 startDate={formData.start_date}
                 startTime={formData.start_time ?? null}
                 endDate={formData.end_date ?? null}
@@ -1105,10 +1110,6 @@ export default function DetailModal({
                 linkedPeople={linkedPeople}
                 onLinkPerson={linkPersonToPiece}
                 onAddPrefs={handleAddSuggestedPrefs}
-                onSetPieceUrl={(url) => {
-                  setFormData((prev) => ({ ...prev, url }));
-                  setIsUrlInputOpen(true);
-                }}
               />
 
               {/* Notion由来かつ保存済み：未消化 Spark ＋ Notion 本文 */}

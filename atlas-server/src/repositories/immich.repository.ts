@@ -1,7 +1,11 @@
 // atlas-server/src/repositories/immich.repository.ts
 
 import { db } from '../db/client';
-import { ImmichStatsData } from '../models/immich.model';
+import {
+  ImmichStatsData,
+  PieceImmichAlbumLink,
+  PieceSource,
+} from '../models/immich.model';
 
 /** Immichのキャッシュを取得する。 */
 export const getImmichCacheFromDb = async (key: string = 'stats') => {
@@ -33,4 +37,95 @@ export const upsertImmichCacheToDb = async (
       }),
     )
     .execute();
+};
+
+const toPieceAlbumLink = (
+  row: {
+    id: string;
+    notion_piece_id: string | null;
+    local_piece_id: string | null;
+    immich_album_id: string;
+    album_name: string;
+    updated_at: Date;
+  },
+  source: PieceSource,
+): PieceImmichAlbumLink => ({
+  id: row.id,
+  piece_id: (source === 'NOTION' ? row.notion_piece_id : row.local_piece_id) ?? '',
+  source,
+  immich_album_id: row.immich_album_id,
+  album_name: row.album_name,
+  updated_at: row.updated_at,
+});
+
+/** 指定した Piece に紐づく Immich アルバムを取得する。 */
+export const getPieceImmichAlbum = async (
+  pieceId: string,
+  source: PieceSource,
+): Promise<PieceImmichAlbumLink | null> => {
+  const query = db.selectFrom('piece_immich_albums').selectAll();
+  const row =
+    source === 'NOTION'
+      ? await query.where('notion_piece_id', '=', pieceId).executeTakeFirst()
+      : await query.where('local_piece_id', '=', pieceId).executeTakeFirst();
+
+  return row ? toPieceAlbumLink(row, source) : null;
+};
+
+/** Piece と Immich アルバムの紐づけを作成または更新する。 */
+export const upsertPieceImmichAlbum = async (params: {
+  pieceId: string;
+  source: PieceSource;
+  immichAlbumId: string;
+  albumName: string;
+}): Promise<PieceImmichAlbumLink> => {
+  const now = new Date();
+  const values =
+    params.source === 'NOTION'
+      ? {
+          notion_piece_id: params.pieceId,
+          local_piece_id: null,
+          immich_album_id: params.immichAlbumId,
+          album_name: params.albumName,
+          updated_at: now,
+        }
+      : {
+          notion_piece_id: null,
+          local_piece_id: params.pieceId,
+          immich_album_id: params.immichAlbumId,
+          album_name: params.albumName,
+          updated_at: now,
+        };
+
+  const conflictColumn =
+    params.source === 'NOTION' ? 'notion_piece_id' : 'local_piece_id';
+
+  const row = await db
+    .insertInto('piece_immich_albums')
+    .values(values)
+    .onConflict((oc) =>
+      oc.column(conflictColumn).doUpdateSet({
+        immich_album_id: params.immichAlbumId,
+        album_name: params.albumName,
+        updated_at: now,
+      }),
+    )
+    .returningAll()
+    .executeTakeFirstOrThrow();
+
+  return toPieceAlbumLink(row, params.source);
+};
+
+/** Piece と Immich アルバムの紐づけを解除する。 */
+export const deletePieceImmichAlbum = async (
+  pieceId: string,
+  source: PieceSource,
+): Promise<boolean> => {
+  const query = db.deleteFrom('piece_immich_albums').returning('id');
+  const deleted =
+    source === 'NOTION'
+      ? await query.where('notion_piece_id', '=', pieceId).executeTakeFirst()
+      : await query.where('local_piece_id', '=', pieceId).executeTakeFirst();
+
+  return deleted !== undefined;
 };

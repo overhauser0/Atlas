@@ -278,6 +278,25 @@ CREATE TABLE person_pieces (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- piece - Immichアルバムの紐付けテーブル
+CREATE TABLE IF NOT EXISTS piece_immich_albums (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  notion_piece_id VARCHAR(255) REFERENCES notion_pieces_cache(id) ON DELETE CASCADE,
+  local_piece_id UUID REFERENCES local_pieces(id) ON DELETE CASCADE,
+  immich_album_id VARCHAR(255) NOT NULL,
+  album_name TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT chk_piece_immich_album_only_one_piece CHECK (
+    (notion_piece_id IS NOT NULL AND local_piece_id IS NULL) OR
+    (notion_piece_id IS NULL AND local_piece_id IS NOT NULL)
+  ),
+
+  UNIQUE (notion_piece_id),
+  UNIQUE (local_piece_id)
+);
+
 -- アプリのメタデータを保存するテーブル
 CREATE TABLE IF NOT EXISTS app_metadata (
     key VARCHAR(255) PRIMARY KEY,
@@ -322,3 +341,5 @@ CREATE INDEX IF NOT EXISTS idx_person_pieces_person_id ON person_pieces(person_i
 CREATE INDEX IF NOT EXISTS idx_person_pieces_notion_piece_id ON person_pieces(notion_piece_id);
 CREATE INDEX IF NOT EXISTS idx_person_pieces_local_piece_id ON person_pieces(local_piece_id);
 CREATE INDEX IF NOT EXISTS idx_people_tags ON people USING GIN (tags);
+CREATE INDEX IF NOT EXISTS idx_piece_immich_albums_notion_piece_id ON piece_immich_albums(notion_piece_id);
+CREATE INDEX IF NOT EXISTS idx_piece_immich_albums_local_piece_id ON piece_immich_albums(local_piece_id);

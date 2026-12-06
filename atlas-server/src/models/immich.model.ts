@@ -65,6 +65,7 @@ export const ImmichSearchRequestSchema = z
       .regex(TIME_KEY_REGEX, 'Invalid endTime format')
       .optional(),
     personId: z.string().min(1).optional(),
+    albumId: z.string().trim().min(1).optional(),
     withPeople: z.boolean().optional(),
   })
   .refine(
@@ -89,6 +90,15 @@ export const AddImmichAlbumAssetsSchema = z.object({
   assetIds: z
     .array(z.string().trim().min(1))
     .min(1, 'At least one assetId is required'),
+});
+
+// Piece ↔ Immichアルバム紐づけリクエストのスキーマ
+export const PieceSourceSchema = z.enum(['NOTION', 'LOCAL']);
+
+export const LinkPieceImmichAlbumSchema = z.object({
+  source: PieceSourceSchema,
+  immich_album_id: z.string().trim().min(1, 'immich_album_id is required').max(255),
+  album_name: z.string().trim().max(300).optional().default(''),
 });
 
 // 未割り当て人物一覧クエリのスキーマ
@@ -123,6 +133,10 @@ export type ImmichSearchRequest = z.infer<typeof ImmichSearchRequestSchema>;
 export type CreateImmichAlbumInput = z.infer<typeof CreateImmichAlbumSchema>;
 export type AddImmichAlbumAssetsInput = z.infer<
   typeof AddImmichAlbumAssetsSchema
+>;
+export type PieceSource = z.infer<typeof PieceSourceSchema>;
+export type LinkPieceImmichAlbumInput = z.infer<
+  typeof LinkPieceImmichAlbumSchema
 >;
 export type ImmichUnnamedPeopleQuery = z.infer<
   typeof ImmichUnnamedPeopleQuerySchema
@@ -169,6 +183,26 @@ export interface ImmichMergePeopleResult {
   mergedIds: string[];
 }
 
+export interface ImmichAlbumListItem {
+  id: string;
+  albumName: string;
+  assetCount: number;
+  albumThumbnailAssetId: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  updatedAt: string | null;
+  shared: boolean;
+}
+
+export interface PieceImmichAlbumLink {
+  id: string;
+  piece_id: string;
+  source: PieceSource;
+  immich_album_id: string;
+  album_name: string;
+  updated_at: Date;
+}
+
 export interface ImmichAlbumSummary {
   id: string;
   albumName: string;
@@ -190,5 +224,15 @@ export interface ImmichCacheTable {
   id: Generated<number>;
   key: string;
   data: ColumnType<ImmichStatsData | string, string, string>; // PostgreSQLの JSONB カラム用（中身は ImmichStatsData）
+  updated_at: Generated<Date>;
+}
+
+export interface PieceImmichAlbumsTable {
+  id: Generated<string>;
+  notion_piece_id: string | null;
+  local_piece_id: string | null;
+  immich_album_id: string;
+  album_name: string;
+  created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
