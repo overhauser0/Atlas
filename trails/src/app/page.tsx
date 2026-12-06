@@ -659,7 +659,12 @@ function AppMain() {
             />
           )}
           {currentTab === 'Photo' && (
-            <PhotoTab onDateClick={handleOpenDailyPhoto} />
+            <PhotoTab
+              onDateClick={handleOpenDailyPhoto}
+              people={people}
+              events={events}
+              onRefreshPeople={fetchPeople}
+            />
           )}
           {currentTab === 'People' && (
             <PeopleTab

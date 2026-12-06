@@ -91,6 +91,27 @@ export const AddImmichAlbumAssetsSchema = z.object({
     .min(1, 'At least one assetId is required'),
 });
 
+// 未割り当て人物一覧クエリのスキーマ
+export const ImmichUnnamedPeopleQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  size: z.coerce.number().int().min(1).max(200).default(48),
+});
+
+// Immich人物非表示リクエストのスキーマ
+export const HideImmichPeopleSchema = z.object({
+  personIds: z
+    .array(z.string().trim().min(1))
+    .min(1, 'At least one personId is required'),
+});
+
+// Immich人物マージリクエストのスキーマ
+export const MergeImmichPeopleSchema = z.object({
+  targetPersonId: z.string().trim().min(1, 'targetPersonId is required'),
+  sourcePersonIds: z
+    .array(z.string().trim().min(1))
+    .min(1, 'At least one sourcePersonId is required'),
+});
+
 // ==========================================
 // 2. TypeScript Types (アプリ内で使い回す基本型)
 // ==========================================
@@ -103,6 +124,11 @@ export type CreateImmichAlbumInput = z.infer<typeof CreateImmichAlbumSchema>;
 export type AddImmichAlbumAssetsInput = z.infer<
   typeof AddImmichAlbumAssetsSchema
 >;
+export type ImmichUnnamedPeopleQuery = z.infer<
+  typeof ImmichUnnamedPeopleQuerySchema
+>;
+export type HideImmichPeopleInput = z.infer<typeof HideImmichPeopleSchema>;
+export type MergeImmichPeopleInput = z.infer<typeof MergeImmichPeopleSchema>;
 
 export interface ImmichMatchedPerson {
   id: string;
@@ -110,6 +136,37 @@ export interface ImmichMatchedPerson {
   given_name: string | null;
   immich_person_id: string;
   photoCount: number;
+}
+
+export interface ImmichUnnamedPerson {
+  id: string;
+  thumbnailPath?: string | null;
+  isHidden: boolean;
+}
+
+export interface ImmichUnnamedPeoplePage {
+  people: ImmichUnnamedPerson[];
+  page: number;
+  size: number;
+  hasNextPage: boolean;
+}
+
+export interface ImmichSimilarAtlasPerson {
+  id: string;
+  family_name: string;
+  given_name: string | null;
+  immich_person_id: string;
+  rank: number;
+}
+
+export interface ImmichHidePeopleResult {
+  hiddenIds: string[];
+  failedIds: string[];
+}
+
+export interface ImmichMergePeopleResult {
+  targetPersonId: string;
+  mergedIds: string[];
 }
 
 export interface ImmichAlbumSummary {

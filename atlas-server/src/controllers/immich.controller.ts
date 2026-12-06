@@ -5,7 +5,10 @@ import { ZodError } from 'zod';
 import {
   AddImmichAlbumAssetsSchema,
   CreateImmichAlbumSchema,
+  HideImmichPeopleSchema,
   ImmichSearchRequestSchema,
+  ImmichUnnamedPeopleQuerySchema,
+  MergeImmichPeopleSchema,
 } from '../models/immich.model';
 import * as immichService from '../services/immich.service';
 
@@ -117,6 +120,79 @@ export const searchPeopleByName = async (c: Context) => {
 
   const people = await immichService.searchImmichPeopleByName(name);
   return c.json({ success: true, data: people }, 200);
+};
+
+export const getUnnamedPeople = async (c: Context) => {
+  try {
+    const query = ImmichUnnamedPeopleQuerySchema.parse({
+      page: c.req.query('page'),
+      size: c.req.query('size'),
+    });
+    const data = await immichService.getUnnamedImmichPeople(query);
+    return c.json({ success: true, data }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const getSimilarPeople = async (c: Context) => {
+  try {
+    const personId = c.req.param('id') || '';
+    const people = await immichService.getSimilarAtlasPeople(personId);
+    return c.json({ success: true, data: people }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const hidePeople = async (c: Context) => {
+  try {
+    const rawBody = await c.req.json();
+    const input = HideImmichPeopleSchema.parse(rawBody);
+    const result = await immichService.hideImmichPeople(input.personIds);
+    return c.json({ success: true, data: result }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const mergePeople = async (c: Context) => {
+  try {
+    const rawBody = await c.req.json();
+    const input = MergeImmichPeopleSchema.parse(rawBody);
+    const result = await immichService.mergeImmichPeople(
+      input.targetPersonId,
+      input.sourcePersonIds,
+    );
+    return c.json({ success: true, data: result }, 200);
+  } catch (error) {
+    return handleImmichError(error, c);
+  }
+};
+
+export const getPersonThumbnail = async (c: Context) => {
+  const id = c.req.param('id');
+
+  if (!id) {
+    return c.text('Person ID is required', 400);
+  }
+
+  try {
+    const res = await immichService.getPersonThumbnailProxy(id);
+    if (!res.ok) {
+      return c.text('Thumbnail not found', 404);
+    }
+    const contentType = res.headers.get('content-type') || 'image/jpeg';
+
+    return new Response(res.body, {
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=3600',
+      },
+    });
+  } catch {
+    return c.text('Thumbnail not found', 404);
+  }
 };
 
 export const getThumbnail = async (c: Context) => {

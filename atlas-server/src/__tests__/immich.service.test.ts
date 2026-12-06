@@ -19,8 +19,12 @@ import {
   buildSearchDateRange,
   createImmichAlbum,
   getImmichStatsFromCache,
+  getSimilarAtlasPeople,
+  getUnnamedImmichPeople,
+  hideImmichPeople,
   ImmichServiceError,
   matchImmichPeopleToAtlas,
+  mergeImmichPeople,
   searchMyAssets,
 } from '../services/immich.service';
 
@@ -312,6 +316,133 @@ describe('immich.service', () => {
 
       expect(result).toEqual({ dailyCounts: { '2025-12-05': 12 } });
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('face pairing operations', () => {
+    it('filters named/hidden people and paginates unnamed Immich people', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            people: [
+              { id: 'named-1', name: '山田 太郎', isHidden: false },
+              { id: 'hidden-1', name: '', isHidden: true },
+              { id: 'unnamed-1', name: '', isHidden: false, thumbnailPath: '/t1' },
+              { id: 'unnamed-2', name: '   ', isHidden: false, thumbnailPath: '/t2' },
+              { id: 'unnamed-3', name: '', isHidden: false, thumbnailPath: '/t3' },
+            ],
+            hasNextPage: false,
+          }),
+          { status: 200 },
+        ),
+      );
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const page1 = await getUnnamedImmichPeople({ page: 1, size: 2 });
+      expect(page1).toEqual({
+        people: [
+          { id: 'unnamed-1', thumbnailPath: '/t1', isHidden: false },
+          { id: 'unnamed-2', thumbnailPath: '/t2', isHidden: false },
+        ],
+        page: 1,
+        size: 2,
+        hasNextPage: true,
+      });
+    });
+
+    it('matches Immich closestPersonId candidates to linked Atlas people preserving similarity rank', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            people: [
+              { id: 'source-face', name: '', isHidden: false },
+              { id: 'immich-b', name: '佐藤 花子', isHidden: false },
+              { id: 'immich-unlinked', name: '未連携', isHidden: false },
+              { id: 'immich-a', name: '山田 太郎', isHidden: false },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      getPeopleMock.mockResolvedValueOnce([
+        {
+          id: 'atlas-a',
+          family_name: '山田',
+          given_name: '太郎',
+          immich_person_id: 'immich-a',
+        },
+        {
+          id: 'atlas-b',
+          family_name: '佐藤',
+          given_name: '花子',
+          immich_person_id: 'immich-b',
+        },
+      ]);
+
+      const similar = await getSimilarAtlasPeople('source-face');
+      expect(similar).toEqual([
+        {
+          id: 'atlas-b',
+          family_name: '佐藤',
+          given_name: '花子',
+          immich_person_id: 'immich-b',
+          rank: 1,
+        },
+        {
+          id: 'atlas-a',
+          family_name: '山田',
+          given_name: '太郎',
+          immich_person_id: 'immich-a',
+          rank: 2,
+        },
+      ]);
+    });
+
+    it('hides multiple Immich people and reports hiddenIds and failedIds', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+        .mockResolvedValueOnce(new Response('err', { status: 500 }));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const result = await hideImmichPeople(['p1', 'p2', 'p1']);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(result).toEqual({
+        hiddenIds: ['p1'],
+        failedIds: ['p2'],
+      });
+    });
+
+    it('merges via POST /people/merge and falls back to legacy POST /people/:id/merge on 404', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
+        .mockResolvedValueOnce(new Response('[]', { status: 200 }));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const result = await mergeImmichPeople('target-1', [
+        'source-1',
+        'target-1',
+      ]);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://immich.example.com/api/people/merge',
+      );
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({
+        ids: ['target-1', 'source-1'],
+      });
+      expect(fetchMock.mock.calls[1][0]).toBe(
+        'https://immich.example.com/api/people/target-1/merge',
+      );
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).toEqual({
+        ids: ['source-1'],
+      });
+      expect(result).toEqual({
+        targetPersonId: 'target-1',
+        mergedIds: ['source-1'],
+      });
     });
   });
 });

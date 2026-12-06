@@ -4,21 +4,36 @@ import { useState } from 'react';
 import {
   Aperture,
   Camera,
+  ChartNoAxesColumn,
   HardDrive,
   MapPin,
   RefreshCw,
+  ScanFace,
 } from 'lucide-react';
+import type { LifeItem, Person } from '@/types';
 import { useImmichStats } from '@/hooks/useImmichStats';
 import PageHeader from '@/components/ui/PageHeader';
 import PhotoHeatmap from '@/components/ui/PhotoHeatmap';
+import ImmichFacePairingView from './photo/ImmichFacePairingView';
+
+type PhotoView = 'Stats' | 'Pairing';
 
 interface PhotoTabProps {
   onDateClick: (date: string) => void;
+  people: Person[];
+  events: LifeItem[];
+  onRefreshPeople: () => Promise<void>;
 }
 
-export default function PhotoTab({ onDateClick }: PhotoTabProps) {
+export default function PhotoTab({
+  onDateClick,
+  people,
+  events,
+  onRefreshPeople,
+}: PhotoTabProps) {
   const { stats, isLoading, isError, sync } = useImmichStats();
   const [isSyncing, setIsSyncing] = useState(false);
+  const [activeView, setActiveView] = useState<PhotoView>('Stats');
 
   const handleSync = async () => {
     try {
@@ -39,41 +54,84 @@ export default function PhotoTab({ onDateClick }: PhotoTabProps) {
           title="Photo Library"
           subtitle="Your photo library at a glance"
           actions={
-            <button
-              type="button"
-              onClick={handleSync}
-              disabled={isSyncing || isLoading}
-              className="trails-btn-primary px-3 py-2 md:px-4"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`}
-              />
-              <span className="hidden sm:inline">
-                {isSyncing ? 'Syncing...' : 'Sync'}
-              </span>
-            </button>
+            activeView === 'Stats' ? (
+              <button
+                type="button"
+                onClick={handleSync}
+                disabled={isSyncing || isLoading}
+                className="trails-btn-primary px-3 py-2 md:px-4"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`}
+                />
+                <span className="hidden sm:inline">
+                  {isSyncing ? 'Syncing...' : 'Sync'}
+                </span>
+              </button>
+            ) : undefined
           }
         />
 
-        <div className="flex items-center justify-between text-xs text-gray-400 mb-6 px-1">
-          <span>
-            Last synced:{' '}
-            {stats?.syncedAt
-              ? new Date(stats.syncedAt).toLocaleString()
-              : 'Never'}
-          </span>
+        {/* ビュー切替（未割当の顔を開いた時のみ Immich 顔一覧を取得） */}
+        <div className="mb-5 flex rounded-xl bg-gray-200/80 p-1">
+          {(
+            [
+              {
+                id: 'Stats',
+                label: 'Stats',
+                icon: <ChartNoAxesColumn className="h-4 w-4" />,
+              },
+              {
+                id: 'Pairing',
+                label: '未割当の顔',
+                icon: <ScanFace className="h-4 w-4" />,
+              },
+            ] as const
+          ).map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              onClick={() => setActiveView(view.id)}
+              aria-pressed={activeView === view.id}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all ${
+                activeView === view.id
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {view.icon}
+              {view.label}
+            </button>
+          ))}
         </div>
 
-        {isLoading ? (
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 text-center text-sm font-medium text-gray-400 animate-pulse">
-            Loading photo library...
-          </div>
-        ) : isError ? (
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 text-center text-sm font-medium text-red-500">
-            Failed to load photo library statistics.
-          </div>
+        {activeView === 'Pairing' ? (
+          <ImmichFacePairingView
+            people={people}
+            events={events}
+            onRefreshPeople={onRefreshPeople}
+          />
         ) : (
-          <div className="space-y-6">
+          <>
+            <div className="flex items-center justify-between text-xs text-gray-400 mb-6 px-1">
+              <span>
+                Last synced:{' '}
+                {stats?.syncedAt
+                  ? new Date(stats.syncedAt).toLocaleString()
+                  : 'Never'}
+              </span>
+            </div>
+
+            {isLoading ? (
+              <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 text-center text-sm font-medium text-gray-400 animate-pulse">
+                Loading photo library...
+              </div>
+            ) : isError ? (
+              <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 text-center text-sm font-medium text-red-500">
+                Failed to load photo library statistics.
+              </div>
+            ) : (
+              <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-5 flex items-center gap-4">
                 <div className="w-12 h-12 bg-primary-50 rounded-2xl flex items-center justify-center text-primary-500">
@@ -285,7 +343,9 @@ export default function PhotoTab({ onDateClick }: PhotoTabProps) {
                 </div>
               )}
             </section>
-          </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

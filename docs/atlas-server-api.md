@@ -186,6 +186,11 @@ Routine の作成フィールド: `title`（必須）、`frequency`（`weekly` /
 | `POST` | `/api/v1/immich/albums` | JSON: `{ "albumName": string, "description"?: string, "assetIds": string[] }` | `201 { "success": true, "data": { "id": string, "albumName": string, "assetCount": number } }` |
 | `PUT` | `/api/v1/immich/albums/:id/assets` | Path: `id`; JSON: `{ "assetIds": string[] }` | `{ "success": true, "data": { "albumId": string, "added": number, "duplicates": number, "failed": number } }` |
 | `GET` | `/api/v1/immich/people/search` | Query: `name`（必須、完全一致で検索） | `{ "success": true, "data": Person[] }` |
+| `GET` | `/api/v1/immich/people/unnamed` | Query: `page`（既定1）, `size`（1〜200、既定48） | `{ "success": true, "data": { "people": UnnamedPerson[], "page": number, "size": number, "hasNextPage": boolean } }` |
+| `POST` | `/api/v1/immich/people/hide` | JSON: `{ "personIds": string[] }` | `{ "success": true, "data": { "hiddenIds": string[], "failedIds": string[] } }` |
+| `POST` | `/api/v1/immich/people/merge` | JSON: `{ "targetPersonId": string, "sourcePersonIds": string[] }` | `{ "success": true, "data": { "targetPersonId": string, "mergedIds": string[] } }` |
+| `GET` | `/api/v1/immich/people/:id/thumbnail` | Path: `id` | 顔サムネイルバイナリ（1日キャッシュ） |
+| `GET` | `/api/v1/immich/people/:id/similar` | Path: `id` | `{ "success": true, "data": SimilarAtlasPerson[] }`（Immich 顔類似度順の連携済み Atlas 人物候補） |
 | `GET` | `/api/v1/immich/assets/:id/thumbnail` | Path: `id` | 画像バイナリ（`Content-Type` は上流応答、1日キャッシュ） |
 
 検索 Asset は `id`, `thumbhash`, `originalFileName`, `localDateTime`, `exif`（`make`, `model`, `focalLength`, `state`, `city` または null）を含みます。`withPeople: true` 指定時は各 Asset に `people`（`{ id, name }[]`）が追加され、Atlas の `people.immich_person_id` と突合した `matchedPeople`（`{ id, family_name, given_name, immich_person_id, photoCount }[]`）も返却されます。`name` 未指定時・日付範囲不正時・アルバム入力不正時は `400`、サムネイルまたはアルバム取得失敗時は `404` です。

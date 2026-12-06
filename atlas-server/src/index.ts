@@ -250,6 +250,11 @@ api.post('/immich/search', immichController.searchAssets);
 api.post('/immich/albums', immichController.createAlbum);
 api.put('/immich/albums/:id/assets', immichController.addAlbumAssets);
 api.get('/immich/people/search', immichController.searchPeopleByName);
+api.get('/immich/people/unnamed', immichController.getUnnamedPeople);
+api.post('/immich/people/hide', immichController.hidePeople);
+api.post('/immich/people/merge', immichController.mergePeople);
+api.get('/immich/people/:id/thumbnail', immichController.getPersonThumbnail);
+api.get('/immich/people/:id/similar', immichController.getSimilarPeople);
 api.get('/immich/assets/:id/thumbnail', immichController.getThumbnail);
 
 // paperless-ngx
