@@ -9,6 +9,7 @@ import {
   Trash2,
   Calendar,
   AlignLeft,
+  ArrowDownToLine,
   ChevronDown,
   Tag,
   Link as LinkIcon,
@@ -24,7 +25,12 @@ import {
 } from 'lucide-react';
 import { LifeItem, Person } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
-import { fetchPieceBlocks, type NotionBlock } from '@atlas/shared/notion';
+import {
+  PIECE_NOTE_MAX_LENGTH,
+  appendPieceMarkdownBlocks,
+  fetchPieceBlocks,
+  type NotionBlock,
+} from '@atlas/shared/notion';
 import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
 import { buildPieceShareActions } from '@atlas/shared/share';
 import { formatPersonName } from '@/utils/person';
@@ -122,6 +128,7 @@ export default function DetailModal({
   const [notionBlocks, setNotionBlocks] = useState<NotionBlock[] | null>(null);
   const [isLoadingBlocks, setIsLoadingBlocks] = useState(false);
   const [blocksError, setBlocksError] = useState('');
+  const [isMovingNoteToBody, setIsMovingNoteToBody] = useState(false);
   const loadedBlocksPieceIdRef = useRef<string | null>(null);
 
   // アニメーション制御用のState
@@ -160,6 +167,7 @@ export default function DetailModal({
       setIsMoreMenuOpen(false);
       setNotionBlocks(null);
       setBlocksError('');
+      setIsMovingNoteToBody(false);
       loadedBlocksPieceIdRef.current = null;
     }
   }, [isOpen, item, initialValues]);
@@ -320,9 +328,26 @@ export default function DetailModal({
 
   const isPiece = formData.source === 'NOTION' || formData.source === 'LOCAL';
   const isSaveBtnNeeds = !item || (isPiece && Boolean(formData.id));
+  const noteLength = (formData.note || '').length;
+  const isNoteTooLong = isPiece && noteLength > PIECE_NOTE_MAX_LENGTH;
 
   const handleSave = useCallback(async () => {
-    if (isSaving || isDeleting || hasInvalidSchedule || !isSaveBtnNeeds) return;
+    if (
+      isSaving ||
+      isDeleting ||
+      isMovingNoteToBody ||
+      hasInvalidSchedule ||
+      !isSaveBtnNeeds
+    ) {
+      return;
+    }
+    if (isNoteTooLong) {
+      addToast(
+        `メモは${PIECE_NOTE_MAX_LENGTH}文字以内で入力してください`,
+        'alert',
+      );
+      return;
+    }
     setIsSaving(true);
     const isEditing = item !== null;
     const url = isEditing ? `/pieces/${formData.id}` : '/pieces';
@@ -382,7 +407,9 @@ export default function DetailModal({
   }, [
     isSaving,
     isDeleting,
+    isMovingNoteToBody,
     hasInvalidSchedule,
+    isNoteTooLong,
     isSaveBtnNeeds,
     item,
     formData,
@@ -390,6 +417,52 @@ export default function DetailModal({
     onClose,
     addToast,
   ]);
+
+  const handleMoveNoteToBody = async () => {
+    if (!isExistingNotionPiece || isMovingNoteToBody) return;
+    const noteToMove = formData.note || '';
+    if (!noteToMove.trim()) return;
+
+    if (
+      !window.confirm(
+        '現在の Note を Markdown ブロックに変換して Notion 本文の末尾に追記し、Note 欄を空にしますか？',
+      )
+    ) {
+      return;
+    }
+
+    setIsMovingNoteToBody(true);
+    try {
+      await appendPieceMarkdownBlocks(formData.id, noteToMove);
+
+      const patchRes = await atlasFetch(
+        `/pieces/${encodeURIComponent(formData.id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ note: '', source: 'NOTION' }),
+        },
+      );
+      if (!patchRes.ok) {
+        await loadNotionBlocks(formData.id);
+        throw new Error(`Note のクリアに失敗しました (${patchRes.status})`);
+      }
+
+      setFormData((prev) => ({ ...prev, note: '' }));
+      await loadNotionBlocks(formData.id);
+      await onSaved?.();
+      addToast('Note を Notion 本文へ移動しました', 'info');
+    } catch (error) {
+      console.error('Failed to move note to Notion body:', error);
+      addToast(
+        error instanceof Error
+          ? error.message
+          : 'Notion 本文への移動に失敗しました',
+        'alert',
+      );
+    } finally {
+      setIsMovingNoteToBody(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (!item?.id || isDeleting) return;
@@ -947,7 +1020,13 @@ export default function DetailModal({
                   <button
                     type="button"
                     onClick={() => void handleSave()}
-                    disabled={isSaving || isDeleting || hasInvalidSchedule}
+                    disabled={
+                      isSaving ||
+                      isDeleting ||
+                      isMovingNoteToBody ||
+                      hasInvalidSchedule ||
+                      isNoteTooLong
+                    }
                     className="trails-btn-primary px-3.5 py-2 text-xs md:text-sm"
                   >
                     {isSaving ? (
@@ -1069,14 +1148,48 @@ export default function DetailModal({
                       hasFullscreenSubSections ? '' : 'flex-1'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <AlignLeft className="w-3.5 h-3.5 text-primary-500" />
-                      <label
-                        htmlFor="detail-note-textarea"
-                        className="trails-section-label"
-                      >
-                        Note
-                      </label>
+                    <div className="flex items-center justify-between gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <AlignLeft className="w-3.5 h-3.5 text-primary-500" />
+                        <label
+                          htmlFor="detail-note-textarea"
+                          className="trails-section-label"
+                        >
+                          Note
+                        </label>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        {isPiece && (
+                          <span
+                            className={`font-mono text-[11px] ${
+                              isNoteTooLong
+                                ? 'text-red-500 font-bold'
+                                : noteLength >= 800
+                                  ? 'text-amber-600'
+                                  : 'text-gray-400'
+                            }`}
+                          >
+                            {noteLength} / {PIECE_NOTE_MAX_LENGTH}
+                          </span>
+                        )}
+                        {isExistingNotionPiece &&
+                          (formData.note || '').trim() && (
+                            <button
+                              type="button"
+                              onClick={() => void handleMoveNoteToBody()}
+                              disabled={isMovingNoteToBody}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-50 transition-colors"
+                              title="Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします"
+                            >
+                              {isMovingNoteToBody ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <ArrowDownToLine className="w-3.5 h-3.5" />
+                              )}
+                              <span>Bodyへ移動</span>
+                            </button>
+                          )}
+                      </div>
                     </div>
                     <textarea
                       id="detail-note-textarea"
@@ -1085,12 +1198,24 @@ export default function DetailModal({
                         setFormData({ ...formData, note: e.target.value })
                       }
                       placeholder="Add a note..."
-                      className={`w-full rounded-2xl border border-gray-100 bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar ${
+                      className={`w-full rounded-2xl border bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:bg-white focus:outline-none trails-scrollbar ${
+                        isNoteTooLong
+                          ? 'border-red-300 focus:border-red-400'
+                          : 'border-gray-100 focus:border-primary-300'
+                      } ${
                         hasFullscreenSubSections
                           ? 'min-h-[160px] resize-y'
                           : 'flex-1 min-h-[300px] resize-y md:resize-none'
                       }`}
                     />
+                    {isNoteTooLong && (
+                      <p role="alert" className="text-xs text-red-500">
+                        メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
+                        {isExistingNotionPiece
+                          ? '「Bodyへ移動」で Notion 本文へ退避できます。'
+                          : ''}
+                      </p>
+                    )}
                   </section>
                 );
               })()}
@@ -1297,16 +1422,43 @@ export default function DetailModal({
           )}
 
           {/* Note */}
-          <div className="relative">
-            <AlignLeft className="absolute left-3 top-3 w-5 h-5 text-gray-400 pointer-events-none" />
-            <textarea
-              value={formData.note || ''}
-              onChange={(e) =>
-                setFormData({ ...formData, note: e.target.value })
-              }
-              placeholder="Add a note..."
-              className="w-full bg-gray-50 py-3 pl-11 pr-3 rounded-xl text-sm text-gray-700 font-medium focus:outline-none border border-gray-100 min-h-20 resize-none"
-            />
+          <div className="flex flex-col gap-1">
+            <div className="relative">
+              <AlignLeft className="absolute left-3 top-3 w-5 h-5 text-gray-400 pointer-events-none" />
+              <textarea
+                value={formData.note || ''}
+                onChange={(e) =>
+                  setFormData({ ...formData, note: e.target.value })
+                }
+                placeholder="Add a note..."
+                className={`w-full bg-gray-50 py-3 pl-11 pr-3 rounded-xl text-sm text-gray-700 font-medium focus:outline-none border min-h-20 resize-none ${
+                  isNoteTooLong ? 'border-red-300' : 'border-gray-100'
+                }`}
+              />
+            </div>
+            {isPiece && (
+              <div className="flex items-center justify-between gap-2 px-1">
+                {isNoteTooLong ? (
+                  <p role="alert" className="text-[11px] text-red-500">
+                    {PIECE_NOTE_MAX_LENGTH}文字以内にしてください
+                    {isExistingNotionPiece ? '（詳細画面からBodyへ移動可）' : ''}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <span
+                  className={`font-mono text-[10px] ${
+                    isNoteTooLong
+                      ? 'text-red-500 font-bold'
+                      : noteLength >= 800
+                        ? 'text-amber-600'
+                        : 'text-gray-400'
+                  }`}
+                >
+                  {noteLength} / {PIECE_NOTE_MAX_LENGTH}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* URL */}
@@ -1347,7 +1499,13 @@ export default function DetailModal({
             <button
               type="button"
               onClick={() => void handleSave()}
-              disabled={isSaving || isDeleting || hasInvalidSchedule}
+              disabled={
+                isSaving ||
+                isDeleting ||
+                isMovingNoteToBody ||
+                hasInvalidSchedule ||
+                isNoteTooLong
+              }
               className="trails-btn-primary w-full py-3.5"
             >
               {isSaving ? (

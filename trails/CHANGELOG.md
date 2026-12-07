@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.5.2
+
+- アイコンのPWA対応化
+
 ## 8.5.1
 
 - Yeary Digest追加
