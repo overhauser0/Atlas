@@ -14,6 +14,7 @@ const NOTION_PIECE_DS_ID = process.env.NOTION_PIECE_DS_ID!;
 
 const NOTION_RICH_TEXT_CHUNK_LIMIT = 2000;
 const NOTION_BLOCK_FETCH_CONCURRENCY = 3;
+const NOTION_APPEND_BLOCKS_CHUNK_LIMIT = 100;
 
 // Piece operations
 
@@ -335,15 +336,30 @@ export const getPageBlocks = async (
   );
 };
 
+/** Notionページ本文の末尾に任意のブロック配列を追記する（100件上限ごとに分割送信）。 */
+export const appendPageBlocks = async (
+  pageId: string,
+  blocks: AppendBlockChild[],
+): Promise<NotionBlockItem[]> => {
+  if (blocks.length === 0) return [];
+
+  const created: NotionBlockItem[] = [];
+  for (let i = 0; i < blocks.length; i += NOTION_APPEND_BLOCKS_CHUNK_LIMIT) {
+    const chunk = blocks.slice(i, i + NOTION_APPEND_BLOCKS_CHUNK_LIMIT);
+    const response = await notionClient.blocks.children.append({
+      block_id: pageId,
+      children: chunk,
+    });
+    created.push(...response.results);
+  }
+  return created;
+};
+
 /** Notionページ本文の末尾に通常段落ブロックを追記する。 */
 export const appendPageParagraphBlocks = async (
   pageId: string,
   paragraphs: AppendPieceParagraphInput[],
 ): Promise<NotionBlockItem[]> => {
   const children = paragraphs.map(buildParagraphBlock);
-  const response = await notionClient.blocks.children.append({
-    block_id: pageId,
-    children,
-  });
-  return response.results;
+  return await appendPageBlocks(pageId, children);
 };

@@ -23,12 +23,18 @@ const pieceDateSchema = z.preprocess(
     .optional(),
 );
 
+export const PIECE_NOTE_MAX_LENGTH = 1000;
+
 // 基本となるPieceスキーマ
 export const PieceSchema = z.object({
   id: z.string().optional(),
   title: z.string().min(1, 'タイトルは必須です'),
   note: z
     .string()
+    .max(
+      PIECE_NOTE_MAX_LENGTH,
+      `メモは${PIECE_NOTE_MAX_LENGTH}文字以内で入力してください`,
+    )
     .nullable()
     .optional()
     .transform((v) => v ?? ''),
@@ -117,12 +123,19 @@ export const AppendPieceParagraphSchema = z.object({
   content: z.string().trim().min(1, 'content is required'),
 });
 
-export const AppendPieceBlocksSchema = z.object({
-  paragraphs: z
-    .array(AppendPieceParagraphSchema)
-    .min(1, 'paragraphs must contain at least one item')
-    .max(100, 'paragraphs must contain at most 100 items'),
-});
+export const AppendPieceBlocksSchema = z.union([
+  z.object({
+    paragraphs: z
+      .array(AppendPieceParagraphSchema)
+      .min(1, 'paragraphs must contain at least one item')
+      .max(100, 'paragraphs must contain at most 100 items'),
+  }),
+  z.object({
+    markdown: z
+      .string()
+      .refine((v) => v.trim().length > 0, 'markdown is required'),
+  }),
+]);
 
 // ==========================================
 // 2. TypeScript Types (アプリ内で使い回す基本型)

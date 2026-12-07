@@ -14,10 +14,14 @@ import {
   Eye,
   ListTodo,
   CheckSquare,
+  Sparkles,
 } from 'lucide-react';
 import type { LocalNote } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { getChecklistStats, toggleChecklistLine } from '@atlas/shared/markdown';
+import { appendPieceMarkdownBlocks } from '@atlas/shared/notion';
+import { triggerHaptics } from '@/lib/haptics';
+import { formatMarkdown } from '@/utils/formatMarkdown';
 import { useToast } from '@/components/ui/Toast';
 import { IconButton } from '@/components/ui/IconButton';
 import FAB from '@/components/ui/FAB';
@@ -238,7 +242,22 @@ function EditorView({
   const [editorMode, setEditorMode] = useState<'edit' | 'preview'>(() =>
     getChecklistStats(note.content) ? 'preview' : 'edit',
   );
+  const [isFormatting, setIsFormatting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const isFormattingRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const contentRef = useRef(content);
+  const editorModeRef = useRef(editorMode);
+
+  contentRef.current = content;
+  editorModeRef.current = editorMode;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const checklistStats = useMemo(() => getChecklistStats(content), [content]);
 
@@ -326,7 +345,7 @@ function EditorView({
       <>
         Notion の [ {promoteType} ] として昇格させますか？
         <br />
-        （昇格後、このローカルノートは削除されます）
+        （本文は Notion ページ本文へ変換して保存され、昇格後にこのローカルノートは削除されます）
       </>,
       '昇格する',
       'キャンセル',
@@ -339,7 +358,7 @@ function EditorView({
     try {
       const payload = {
         title: title || 'Untitled Note',
-        note: content || '',
+        note: '',
         url: url || null,
         status: 'INBOX',
         type: promoteType,
@@ -355,6 +374,18 @@ function EditorView({
 
       if (!createRes.ok) throw new Error('Promotion failed');
 
+      const createdData = (await createRes.json()) as {
+        piece?: { id?: string };
+      };
+      const createdPieceId = createdData.piece?.id;
+      if (!createdPieceId) {
+        throw new Error('Failed to retrieve promoted piece ID');
+      }
+
+      if (content.trim()) {
+        await appendPieceMarkdownBlocks(createdPieceId, content);
+      }
+
       const deleteRes = await atlasFetch(`/notes/${note.id}`, {
         method: 'DELETE',
       });
@@ -363,22 +394,101 @@ function EditorView({
       addToast(`Notionへ昇格しました (${promoteType})`, 'info');
       onClose();
     } catch (e) {
-      addToast('昇格に失敗しました', 'alert');
+      console.error('Note promotion failed:', e);
+      addToast('昇格に失敗しました（ローカルノートは保持されています）', 'alert');
     } finally {
       onSyncEnd?.();
     }
   };
 
+  const handleFormatMarkdown = useCallback(async () => {
+    if (isFormattingRef.current) return;
+    const snapshot = contentRef.current;
+    if (!snapshot.trim()) return;
+
+    isFormattingRef.current = true;
+    setIsFormatting(true);
+    try {
+      const el = textareaRef.current;
+      const cursorOffset = el?.selectionStart ?? undefined;
+      const result = await formatMarkdown(snapshot, { cursorOffset });
+
+      if (!isMountedRef.current) return;
+
+      if (result.changed) {
+        // 整形中にユーザー入力が入った場合は上書きしない
+        if (contentRef.current !== snapshot) return;
+        setContent(result.formatted);
+        triggerHaptics(8);
+        addToast('Markdown を整形しました', 'info');
+
+        if (el && typeof result.cursorOffset === 'number') {
+          const nextCursor = result.cursorOffset;
+          requestAnimationFrame(() => {
+            if (isMountedRef.current && editorModeRef.current === 'edit') {
+              el.focus();
+              el.setSelectionRange(nextCursor, nextCursor);
+            }
+          });
+        }
+      } else {
+        addToast('すでに整形済みです', 'info');
+      }
+    } catch (error) {
+      console.error('Markdown format failed:', error);
+      if (isMountedRef.current) {
+        addToast('Markdown の整形に失敗しました', 'alert');
+      }
+    } finally {
+      isFormattingRef.current = false;
+      if (isMountedRef.current) {
+        setIsFormatting(false);
+      }
+    }
+  }, [addToast]);
+
+  const handleSwitchToPreview = useCallback(async () => {
+    if (editorModeRef.current === 'preview' || isFormattingRef.current) return;
+
+    const snapshot = contentRef.current;
+    if (!snapshot.trim()) {
+      setEditorMode('preview');
+      return;
+    }
+
+    isFormattingRef.current = true;
+    setIsFormatting(true);
+    try {
+      const result = await formatMarkdown(snapshot);
+      if (!isMountedRef.current) return;
+      if (result.changed) {
+        setContent((prev) => (prev === snapshot ? result.formatted : prev));
+      }
+    } catch (error) {
+      console.error('Markdown auto-format on preview failed:', error);
+    } finally {
+      isFormattingRef.current = false;
+      if (isMountedRef.current) {
+        setIsFormatting(false);
+        setEditorMode('preview');
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
         e.preventDefault();
-        setEditorMode((prev) => (prev === 'edit' ? 'preview' : 'edit'));
+        if (editorModeRef.current === 'edit') {
+          void handleSwitchToPreview();
+        } else {
+          setEditorMode('edit');
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [handleSwitchToPreview]);
 
   const handleToggleChecklist = useCallback(
     (lineIndex: number) => {
@@ -448,13 +558,14 @@ function EditorView({
             </button>
             <button
               type="button"
-              onClick={() => setEditorMode('preview')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              onClick={() => void handleSwitchToPreview()}
+              disabled={isFormatting}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-60 ${
                 editorMode === 'preview'
                   ? 'bg-neon/20 text-neon'
                   : 'text-gray-400 hover:text-gray-200'
               }`}
-              title="Markdown プレビュー（チェックリスト操作可）"
+              title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
             >
               <Eye className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Preview</span>
@@ -462,14 +573,28 @@ function EditorView({
           </div>
 
           {editorMode === 'edit' && (
-            <button
-              type="button"
-              onClick={handleInsertChecklist}
-              className="p-2 text-gray-400 hover:text-neon hover:bg-white/5 rounded-xl transition-colors"
-              title="チェックリスト行を挿入 (- [ ])"
-            >
-              <ListTodo className="w-4 h-4" />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleInsertChecklist}
+                className="p-2 text-gray-400 hover:text-neon hover:bg-white/5 rounded-xl transition-colors"
+                title="チェックリスト行を挿入 (- [ ])"
+              >
+                <ListTodo className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleFormatMarkdown()}
+                disabled={isFormatting || !content.trim()}
+                className="p-2 text-gray-400 hover:text-neon hover:bg-white/5 rounded-xl transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                title="Markdown を整形 (Prettier)"
+                aria-label="Markdown を整形"
+              >
+                <Sparkles
+                  className={`w-4 h-4 ${isFormatting ? 'animate-pulse text-neon' : ''}`}
+                />
+              </button>
+            </>
           )}
 
           <button

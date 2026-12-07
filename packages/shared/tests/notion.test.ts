@@ -9,7 +9,9 @@ vi.mock('../src/api', () => ({
 }));
 
 import {
+  PIECE_NOTE_MAX_LENGTH,
   appendPieceBlocks,
+  appendPieceMarkdownBlocks,
   fetchPieceBlocks,
   getNotionBlockContent,
 } from '../src/notion';
@@ -121,6 +123,39 @@ describe('@atlas/shared/notion', () => {
       await expect(
         appendPieceBlocks('local-1', [{ content: 'Spark' }]),
       ).rejects.toThrow('Only Notion pieces support body blocks');
+    });
+  });
+
+  describe('appendPieceMarkdownBlocks & PIECE_NOTE_MAX_LENGTH', () => {
+    it('exports PIECE_NOTE_MAX_LENGTH as 1000', () => {
+      expect(PIECE_NOTE_MAX_LENGTH).toBe(1000);
+    });
+
+    it('posts markdown payload and returns created blocks', async () => {
+      const created = [{ id: 'h1', type: 'heading_1' }];
+      atlasFetchMock.mockResolvedValue(
+        new Response(JSON.stringify({ blocks: created }), { status: 201 }),
+      );
+
+      const result = await appendPieceMarkdownBlocks('page-1', '# Hello');
+
+      expect(result).toEqual(created);
+      expect(atlasFetchMock).toHaveBeenCalledWith('/pieces/page-1/blocks', {
+        method: 'POST',
+        body: JSON.stringify({ markdown: '# Hello' }),
+      });
+    });
+
+    it('surfaces server error message on failure', async () => {
+      atlasFetchMock.mockResolvedValue(
+        new Response(JSON.stringify({ message: 'Markdown content is empty' }), {
+          status: 400,
+        }),
+      );
+
+      await expect(
+        appendPieceMarkdownBlocks('page-1', '   '),
+      ).rejects.toThrow('Markdown content is empty');
     });
   });
 });

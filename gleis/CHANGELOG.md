@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0
+
+- PieceのNoteでMarkdown対応
+
 ## 2.2.0
 
 - Antigravityでリファクタ

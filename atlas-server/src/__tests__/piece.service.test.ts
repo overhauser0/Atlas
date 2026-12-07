@@ -5,6 +5,7 @@ const {
   updatePiecePageMock,
   archivePiecePageMock,
   getPageBlocksMock,
+  appendPageBlocksMock,
   appendPageParagraphBlocksMock,
   upsertNotionPieceCacheMock,
   updateNotionPieceCacheMock,
@@ -21,6 +22,7 @@ const {
   updatePiecePageMock: vi.fn(),
   archivePiecePageMock: vi.fn(),
   getPageBlocksMock: vi.fn(),
+  appendPageBlocksMock: vi.fn(),
   appendPageParagraphBlocksMock: vi.fn(),
   upsertNotionPieceCacheMock: vi.fn(),
   updateNotionPieceCacheMock: vi.fn(),
@@ -39,6 +41,7 @@ vi.mock('../repositories/notion.repository', () => ({
   updatePiecePage: updatePiecePageMock,
   archivePiecePage: archivePiecePageMock,
   getPageBlocks: getPageBlocksMock,
+  appendPageBlocks: appendPageBlocksMock,
   appendPageParagraphBlocks: appendPageParagraphBlocksMock,
 }));
 
@@ -76,13 +79,18 @@ vi.mock('../utils/websocket', () => ({
 import {
   PieceServiceError,
   appendPieceBlocks,
+  appendPieceMarkdownBlocks,
   checkSiblingTaskStateByParentId,
   deletePiece,
   getPieceBlocks,
   promoteLocalPiece,
   updatePiece,
 } from '../services/piece.service';
-import type { Piece } from '../models/piece.model';
+import {
+  PIECE_NOTE_MAX_LENGTH,
+  PieceSchema,
+  type Piece,
+} from '../models/piece.model';
 
 const sampleLocalPiece: Piece = {
   id: 'local-1',
@@ -290,6 +298,76 @@ describe('piece.service', () => {
         new PieceServiceError(400, 'Only Notion pieces support body blocks'),
       );
       expect(appendPageParagraphBlocksMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('appendPieceMarkdownBlocks', () => {
+    it('converts markdown into Notion blocks and appends to NOTION piece', async () => {
+      getPieceByIdMock.mockResolvedValue({ id: 'notion-1', source: 'NOTION' });
+      const created = [{ id: 'new-h1', type: 'heading_1' }];
+      appendPageBlocksMock.mockResolvedValue(created);
+
+      const result = await appendPieceMarkdownBlocks(
+        'notion-1',
+        '# 見出し\n- [ ] 項目',
+      );
+
+      expect(result).toEqual(created);
+      expect(appendPageBlocksMock).toHaveBeenCalledWith('notion-1', [
+        {
+          object: 'block',
+          type: 'heading_1',
+          heading_1: {
+            rich_text: [{ type: 'text', text: { content: '見出し' } }],
+          },
+        },
+        {
+          object: 'block',
+          type: 'to_do',
+          to_do: {
+            checked: false,
+            rich_text: [{ type: 'text', text: { content: '項目' } }],
+          },
+        },
+      ]);
+    });
+
+    it('rejects LOCAL pieces and whitespace-only markdown', async () => {
+      getPieceByIdMock.mockResolvedValueOnce({ id: 'local-1', source: 'LOCAL' });
+      await expect(
+        appendPieceMarkdownBlocks('local-1', '# Test'),
+      ).rejects.toEqual(
+        new PieceServiceError(400, 'Only Notion pieces support body blocks'),
+      );
+
+      getPieceByIdMock.mockResolvedValueOnce({
+        id: 'notion-1',
+        source: 'NOTION',
+      });
+      await expect(
+        appendPieceMarkdownBlocks('notion-1', '   \n '),
+      ).rejects.toEqual(new PieceServiceError(400, 'Markdown content is empty'));
+    });
+  });
+
+  describe('PieceSchema note validation', () => {
+    it('accepts notes up to PIECE_NOTE_MAX_LENGTH and rejects longer notes', () => {
+      const valid = PieceSchema.safeParse({
+        title: 'Valid',
+        source: 'LOCAL',
+        note: 'あ'.repeat(PIECE_NOTE_MAX_LENGTH),
+      });
+      expect(valid.success).toBe(true);
+
+      const over = PieceSchema.safeParse({
+        title: 'Too long',
+        source: 'LOCAL',
+        note: 'あ'.repeat(PIECE_NOTE_MAX_LENGTH + 1),
+      });
+      expect(over.success).toBe(false);
+      if (!over.success) {
+        expect(over.error.issues[0].path).toEqual(['note']);
+      }
     });
   });
 

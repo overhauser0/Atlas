@@ -1,5 +1,7 @@
 import { atlasFetch } from './api';
 
+export const PIECE_NOTE_MAX_LENGTH = 1000;
+
 export const getNotionLinkById = (
   id: string,
   scheme: 'https' | 'notion' = 'https',
@@ -93,6 +95,31 @@ export const appendPieceBlocks = async (
     throw new Error(
       errorBody?.message ||
         `Failed to append Notion blocks (${response.status})`,
+    );
+  }
+  const data = (await response.json()) as { blocks?: NotionBlock[] };
+  return Array.isArray(data.blocks) ? data.blocks : [];
+};
+
+/** Markdown 文字列を Notion ブロックへ変換し、Notion Piece 本文末尾へ追記する。 */
+export const appendPieceMarkdownBlocks = async (
+  pieceId: string,
+  markdown: string,
+): Promise<NotionBlock[]> => {
+  const response = await atlasFetch(
+    `/pieces/${encodeURIComponent(pieceId)}/blocks`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ markdown }),
+    },
+  );
+  if (!response.ok) {
+    const errorBody = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    throw new Error(
+      errorBody?.message ||
+        `Failed to append Markdown blocks (${response.status})`,
     );
   }
   const data = (await response.json()) as { blocks?: NotionBlock[] };

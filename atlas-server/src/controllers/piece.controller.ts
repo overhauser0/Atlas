@@ -201,10 +201,13 @@ export const appendPieceBlocks = async (c: Context) => {
   }
 
   try {
-    const blocks = await pieceService.appendPieceBlocks(
-      id,
-      validation.data.paragraphs,
-    );
+    const blocks =
+      'markdown' in validation.data
+        ? await pieceService.appendPieceMarkdownBlocks(
+            id,
+            validation.data.markdown,
+          )
+        : await pieceService.appendPieceBlocks(id, validation.data.paragraphs);
     return c.json({ blocks }, 201);
   } catch (error) {
     if (error instanceof pieceService.PieceServiceError) {

@@ -11,6 +11,7 @@ import * as pieceRepository from '../repositories/piece.repository';
 import * as personRepository from '../repositories/person.repository';
 import * as notificationService from './notification.service';
 import { syncNotionToLocal } from './sync.service';
+import { convertMarkdownToNotionBlocks } from '../utils/markdownToNotionBlocks';
 import { broadcast } from '../utils/websocket';
 
 export class PieceServiceError extends Error {
@@ -157,6 +158,27 @@ export const appendPieceBlocks = async (
   }
 
   return await notionRepository.appendPageParagraphBlocks(id, paragraphs);
+};
+
+/** Markdown 文字列を Notion ブロックへ変換し、Notion 由来の Piece 本文末尾へ追記する。 */
+export const appendPieceMarkdownBlocks = async (
+  id: string,
+  markdown: string,
+) => {
+  const piece = await pieceRepository.getPieceById(id);
+  if (!piece) {
+    throw new PieceServiceError(404, 'Piece not found');
+  }
+  if (piece.source !== 'NOTION') {
+    throw new PieceServiceError(400, 'Only Notion pieces support body blocks');
+  }
+
+  const blocks = convertMarkdownToNotionBlocks(markdown);
+  if (blocks.length === 0) {
+    throw new PieceServiceError(400, 'Markdown content is empty');
+  }
+
+  return await notionRepository.appendPageBlocks(id, blocks);
 };
 
 export const deletePiece = async (id: string) => {

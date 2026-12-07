@@ -88,8 +88,9 @@ export const mapNotionPageToDbPiece = (page: NotionPiecePage): DbPiece => {
 
   return {
     id: page.id,
-    title: props.Name?.title?.[0]?.plain_text || 'No Title',
-    note: props.Note?.rich_text?.[0]?.plain_text || '',
+    title:
+      props.Name?.title?.map((t) => t.plain_text ?? '').join('') || 'No Title',
+    note: props.Note?.rich_text?.map((t) => t.plain_text ?? '').join('') || '',
     status: toPieceStatus(props.State?.status?.name),
     area: toPieceArea(props._Area?.select?.name),
     type: toPieceType(props._Type?.select?.name),

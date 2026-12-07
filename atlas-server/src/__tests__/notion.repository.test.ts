@@ -31,6 +31,7 @@ vi.mock('@notionhq/client', () => ({
 }));
 
 import {
+  appendPageBlocks,
   appendPageParagraphBlocks,
   buildParagraphBlock,
   getPageBlocks,
@@ -153,6 +154,26 @@ describe('notion.repository', () => {
           }),
         ],
       });
+    });
+
+    it('chunks appendPageBlocks requests by 100 blocks per Notion API call', async () => {
+      const blocks = Array.from({ length: 120 }, (_, i) =>
+        buildParagraphBlock({ content: `line ${i}` }),
+      );
+      blocksChildrenAppendMock
+        .mockResolvedValueOnce({ results: [{ id: 'batch-1' }] })
+        .mockResolvedValueOnce({ results: [{ id: 'batch-2' }] });
+
+      const result = await appendPageBlocks('page-1', blocks);
+
+      expect(result).toEqual([{ id: 'batch-1' }, { id: 'batch-2' }]);
+      expect(blocksChildrenAppendMock).toHaveBeenCalledTimes(2);
+      expect(blocksChildrenAppendMock.mock.calls[0][0].children).toHaveLength(
+        100,
+      );
+      expect(blocksChildrenAppendMock.mock.calls[1][0].children).toHaveLength(
+        20,
+      );
     });
   });
 
