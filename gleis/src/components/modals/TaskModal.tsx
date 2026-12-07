@@ -8,13 +8,10 @@ import {
   Calendar,
   CheckSquare,
   ChevronDown,
-  ClipboardList,
-  Copy,
   CornerLeftUp,
   ExternalLink,
   Eye,
   FileText,
-  Flame,
   FolderKanban,
   Info,
   Leaf,
@@ -24,14 +21,11 @@ import {
   Minimize2,
   MessageSquare,
   MonitorUp,
-  MoreHorizontal,
   PenLine,
   Save,
   Sparkles,
-  SquareArrowUp,
   Tag,
   Text,
-  Trash2,
   X,
 } from 'lucide-react';
 import type { Task, TaskStatus } from '@/types';
@@ -67,6 +61,7 @@ import NotionBodyViewer from './task-modal/NotionBodyViewer';
 import ParentTaskPickerModal from './task-modal/ParentTaskPickerModal';
 import ShareMenuButton from './task-modal/ShareMenuButton';
 import TaskModalHeader from './task-modal/TaskModalHeader';
+import TaskMoreMenuButton from './task-modal/TaskMoreMenuButton';
 import TaskScheduleSection from './task-modal/TaskScheduleSection';
 
 const TASK_STATUSES = ['INBOX', 'Waiting', 'Going', 'Wrapper', 'Done'] as const;
@@ -934,119 +929,25 @@ export default function TaskModal({
                 iconClassName="h-4 w-4"
               />
 
-              {internalMode === 'edit' && task && (
-                <button
-                  type="button"
-                  onClick={() => onOpenFocusModal(task)}
-                  className="noir-icon-btn hidden md:flex"
-                  title="Focus"
-                  aria-label="Focus"
-                >
-                  <Flame className="h-4 w-4 text-amber-500" />
-                </button>
-              )}
-
               {internalMode === 'edit' && task?.id && (
-                <div className="relative" ref={moreMenuRef}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsShareMenuOpen(false);
-                      setIsMoreMenuOpen((prev) => !prev);
-                    }}
-                    className={`noir-icon-btn ${isMoreMenuOpen ? 'bg-white/10 text-white' : ''}`}
-                    title="その他"
-                    aria-label="その他"
-                    aria-haspopup="menu"
-                    aria-expanded={isMoreMenuOpen}
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
-
-                  {isMoreMenuOpen && (
-                    <div
-                      role="menu"
-                      className="noir-subglass absolute right-0 w-48 z-60 mt-2 py-1.5 rounded-xl"
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsMoreMenuOpen(false);
-                          onOpenFocusModal(task);
-                        }}
-                        className="w-full text-left px-4 py-3 text-sm text-amber-500 hover:bg-white/10 flex items-center gap-3 transition-colors md:hidden"
-                      >
-                        <Flame className="w-4 h-4" />
-                        Focus
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsMoreMenuOpen(false);
-                          setIsParentSelectorOpen(true);
-                        }}
-                        className="w-full text-left px-4 py-3 text-sm text-violet-400 hover:bg-white/10 flex items-center gap-3 transition-colors"
-                      >
-                        <FolderKanban className="w-4 h-4 text-violet-400" />
-                        プロジェクト設定
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsMoreMenuOpen(false);
-                          setIsTaskPresetModalOpen(true);
-                        }}
-                        className="w-full text-left px-4 py-3 text-sm text-cyan-400 hover:bg-white/10 flex items-center gap-3 transition-colors"
-                      >
-                        <ClipboardList className="w-4 h-4" />
-                        プリセットを追加
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsMoreMenuOpen(false);
-                          void handleDelete();
-                        }}
-                        className="w-full text-left px-4 py-3 text-sm text-red-400 hover:bg-white/10 flex items-center gap-3 transition-colors"
-                        title="削除 (Delete)"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        削除
-                      </button>
-                      {editForm.source === 'LOCAL' && (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setIsMoreMenuOpen(false);
-                            void handlePromote();
-                          }}
-                          className="w-full text-left px-4 py-3 text-sm text-green-400 hover:bg-white/10 flex items-center gap-3 transition-colors border-t border-white/5"
-                          title="Notionに昇格 (Ctrl+P)"
-                        >
-                          <SquareArrowUp className="w-4 h-4" />
-                          Notionに昇格
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsMoreMenuOpen(false);
-                          handleDuplicate();
-                        }}
-                        className="w-full text-left px-4 py-3 text-sm text-blue-400 hover:bg-white/10 flex items-center gap-3 transition-colors border-t border-white/5"
-                      >
-                        <Copy className="w-4 h-4" />
-                        複製
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <TaskMoreMenuButton
+                  source={editForm.source}
+                  isOpen={isMoreMenuOpen}
+                  menuRef={moreMenuRef}
+                  onToggle={() => {
+                    setIsShareMenuOpen(false);
+                    setIsStatusMenuOpen(false);
+                    setIsMoreMenuOpen((prev) => !prev);
+                  }}
+                  onCloseMenu={() => setIsMoreMenuOpen(false)}
+                  onOpenFocus={() => onOpenFocusModal(task)}
+                  onDuplicate={handleDuplicate}
+                  onOpenParentSelector={() => setIsParentSelectorOpen(true)}
+                  onOpenPresetModal={() => setIsTaskPresetModalOpen(true)}
+                  onPromote={() => void handlePromote()}
+                  onDelete={() => void handleDelete()}
+                  iconClassName="h-4 w-4"
+                />
               )}
 
               <button
@@ -1431,12 +1332,14 @@ export default function TaskModal({
           moreMenuRef={moreMenuRef}
           onToggleMoreMenu={() => {
             setIsShareMenuOpen(false);
+            setIsStatusMenuOpen(false);
             setIsMoreMenuOpen((prev) => !prev);
           }}
           onCloseMoreMenu={() => setIsMoreMenuOpen(false)}
           onClose={onClose}
           onEnterDetailMode={() => {
             setIsShareMenuOpen(false);
+            setIsMoreMenuOpen(false);
             setIsStatusMenuOpen(false);
             setIsDetailMode(true);
           }}
