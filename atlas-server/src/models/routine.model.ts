@@ -1,5 +1,8 @@
 import { Generated, Selectable, Insertable, Updateable } from 'kysely';
 import { z } from 'zod';
+import { PIECE_NOTE_MAX_LENGTH } from './piece.model';
+
+export type RoutineSource = 'LOCAL' | 'NOTION';
 
 // Kysely DB Interface
 export interface RoutineTaskTable {
@@ -13,6 +16,7 @@ export interface RoutineTaskTable {
   note: string;
   url: string;
   parent_id: string | null;
+  source: RoutineSource;
   is_active: boolean;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -35,9 +39,16 @@ export const createRoutineSchema = z.object({
   day: z.number().int().min(1).max(31).nullable().optional(),
   week: z.number().int().min(1).max(5).nullable().optional(),
   day_of_week: z.number().int().min(0).max(6).nullable().optional(),
-  note: z.string().default(''),
+  note: z
+    .string()
+    .max(
+      PIECE_NOTE_MAX_LENGTH,
+      `メモは${PIECE_NOTE_MAX_LENGTH}文字以内で入力してください`,
+    )
+    .default(''),
   url: z.string().default(''),
   parent_id: nullableParentIdSchema,
+  source: z.enum(['LOCAL', 'NOTION']).default('LOCAL'),
   is_active: z.boolean().default(true),
 });
 

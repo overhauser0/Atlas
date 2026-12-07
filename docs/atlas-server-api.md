@@ -165,7 +165,7 @@ Agent の `temperature` は `0`〜`2` です。`/api/v1/ai` の `prompt` がな�
 
 ## Routines
 
-Routine の作成フィールド: `title`（必須）、`frequency`（`weekly` / `monthly`）、`type`（`date` / `nthWeekday` / null）、`day`（1〜31）、`week`（1〜5）、`day_of_week`（0〜6）、`note`、`url`、`is_active`。フィールドのうち `type` / `day` / `week` / `day_of_week` は省略可能です。
+Routine の作成フィールド: `title`（必須）、`frequency`（`weekly` / `monthly`）、`type`（`date` / `nthWeekday` / null）、`day`（1〜31）、`week`（1〜5）、`day_of_week`（0〜6）、`note`（最大1000文字）、`url`、`parent_id`、`source`（`LOCAL` / `NOTION`、既定 `LOCAL`）、`is_active`。フィールドのうち `type` / `day` / `week` / `day_of_week` / `parent_id` は省略可能です。タスク生成時、`title` / `note` / `url` 内の日付プレースホルダ（`{ yymm }`, `{ yyyymm }`, `{ yymmdd }`, `{ yyyymmdd }`, `{ yyyy }`, `{ yy }`, `{ mm }`, `{ m }`, `{ dd }`, `{ d }`, `{ mmdd }`, `{ yyyy-mm }`, `{ yyyy-mm-dd }`, `{ yyyy/mm }`, `{ yyyy/mm/dd }`。大文字小文字・前後空白許容）は生成対象日ベースで自動展開されます。
 
 | Method | Endpoint | 引数 | 成功レスポンス |
 |---|---|---|---|

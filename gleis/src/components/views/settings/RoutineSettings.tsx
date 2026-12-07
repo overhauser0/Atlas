@@ -17,6 +17,8 @@ import { atlasFetch } from '@atlas/shared/api';
 import { useToast } from '@/components/ui/Toast';
 import { Task } from '@/types';
 
+export type RoutineSource = 'LOCAL' | 'NOTION';
+
 export interface RoutineTask {
   id?: number;
   title: string;
@@ -28,6 +30,7 @@ export interface RoutineTask {
   note: string;
   url: string;
   parent_id: string | null;
+  source: RoutineSource;
   is_active: boolean;
 }
 
@@ -41,6 +44,7 @@ const DEFAULT_ROUTINE: RoutineTask = {
   note: '',
   url: '',
   parent_id: null,
+  source: 'LOCAL',
   is_active: true,
 };
 
@@ -62,6 +66,54 @@ const GRID_ROWS = [
   { id: 'w3', label: 'Week 3', freq: 'monthly', type: 'nthWeekday', week: 3 },
   { id: 'w4', label: 'Week 4', freq: 'monthly', type: 'nthWeekday', week: 4 },
 ];
+
+const QUICK_DATE_TOKENS = [
+  '{ yymm }',
+  '{ yyyymm }',
+  '{ yymmdd }',
+  '{ yyyy-mm-dd }',
+] as const;
+
+function expandDateTemplatePreview(template: string, baseDate: Date): string {
+  if (!template || !template.includes('{')) return template;
+
+  const year = baseDate.getFullYear();
+  const month = baseDate.getMonth() + 1;
+  const day = baseDate.getDate();
+
+  const yyyy = String(year);
+  const yy = yyyy.slice(-2);
+  const m = String(month);
+  const mm = m.padStart(2, '0');
+  const d = String(day);
+  const dd = d.padStart(2, '0');
+
+  const tokens: Record<string, string> = {
+    yyyy,
+    yy,
+    mm,
+    m,
+    dd,
+    d,
+    yymm: `${yy}${mm}`,
+    yyyymm: `${yyyy}${mm}`,
+    yymmdd: `${yy}${mm}${dd}`,
+    yyyymmdd: `${yyyy}${mm}${dd}`,
+    mmdd: `${mm}${dd}`,
+    'yyyy-mm': `${yyyy}-${mm}`,
+    'yyyy-mm-dd': `${yyyy}-${mm}-${dd}`,
+    'yyyy/mm': `${yyyy}/${mm}`,
+    'yyyy/mm/dd': `${yyyy}/${mm}/${dd}`,
+  };
+
+  return template.replace(
+    /\{\s*([a-zA-Z/-]+)\s*\}/g,
+    (match, rawKey: string) => {
+      const replacement = tokens[rawKey.toLowerCase()];
+      return replacement !== undefined ? replacement : match;
+    },
+  );
+}
 
 interface RoutineSettingsProps {
   allTasks: Task[];
@@ -96,6 +148,13 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
   const selectedParentTitle = editData.parent_id
     ? (taskTitleById.get(editData.parent_id) ?? editData.parent_id)
     : null;
+
+  const titlePreview = useMemo(() => {
+    const raw = editData.title || '';
+    if (!raw.includes('{')) return null;
+    const expanded = expandDateTemplatePreview(raw, new Date());
+    return expanded !== raw ? expanded : null;
+  }, [editData.title]);
 
   const fetchRoutines = useCallback(async () => {
     try {
@@ -150,7 +209,10 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
 
   const handleEdit = (routine: RoutineTask) => {
     setIsCreating(false);
-    setEditData({ ...routine });
+    setEditData({
+      ...routine,
+      source: routine.source === 'NOTION' ? 'NOTION' : 'LOCAL',
+    });
     setIsModalOpen(true);
   };
 
@@ -171,6 +233,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
     const payload = {
       ...editData,
       parent_id: editData.parent_id?.trim() || null,
+      source: editData.source === 'NOTION' ? 'NOTION' : 'LOCAL',
     };
     if (payload.frequency === 'weekly') {
       payload.type = null;
@@ -331,10 +394,20 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                                   onClick={() => handleEdit(r)}
                                   className={`text-left p-1.5 rounded-lg border ${theme.border} ${theme.bg} hover:brightness-70 transition-all group/card`}
                                 >
-                                  <div
-                                    className={`text-[10px] font-bold leading-tight truncate overflow-hidden ${!r.is_active && 'opacity-40 line-through'}`}
-                                  >
-                                    {r.title}
+                                  <div className="flex items-center gap-1 min-w-0">
+                                    <div
+                                      className={`flex-1 text-[10px] font-bold leading-tight truncate overflow-hidden ${!r.is_active && 'opacity-40 line-through'}`}
+                                    >
+                                      {r.title}
+                                    </div>
+                                    {r.source === 'NOTION' && (
+                                      <span
+                                        className="shrink-0 rounded bg-white/10 border border-white/15 px-1 py-px font-mono text-[8px] font-bold text-gray-200 leading-none"
+                                        title="作成先: NOTION"
+                                      >
+                                        N
+                                      </span>
+                                    )}
                                   </div>
                                   {parentTitle && (
                                     <div className="mt-0.5 flex items-center gap-1 text-[9px] text-violet-400/90 truncate">
@@ -402,10 +475,20 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                         </div>
                       </div>
                       <div className="flex-1 pl-3 min-w-0">
-                        <div
-                          className={`text-sm font-bold text-gray-200 truncate ${!r.is_active && 'opacity-40 line-through'}`}
-                        >
-                          {r.title}
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <div
+                            className={`text-sm font-bold text-gray-200 truncate ${!r.is_active && 'opacity-40 line-through'}`}
+                          >
+                            {r.title}
+                          </div>
+                          {r.source === 'NOTION' && (
+                            <span
+                              className="shrink-0 rounded bg-white/10 border border-white/15 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-gray-200 leading-none"
+                              title="作成先: NOTION"
+                            >
+                              NOTION
+                            </span>
+                          )}
                         </div>
                         {r.parent_id && (
                           <div className="mt-0.5 flex items-center gap-1 text-[10px] text-violet-400 truncate">
@@ -491,6 +574,35 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-gray-400">
+                  Source
+                </label>
+                <div className="flex gap-2 p-1 bg-black/50 rounded-xl border border-white/10">
+                  {(['LOCAL', 'NOTION'] as const).map((src) => {
+                    const isSelected = (editData.source ?? 'LOCAL') === src;
+                    return (
+                      <button
+                        key={src}
+                        type="button"
+                        onClick={() =>
+                          setEditData({ ...editData, source: src })
+                        }
+                        className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold tracking-[0.2em] transition-all ${
+                          isSelected
+                            ? src === 'NOTION'
+                              ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-sm'
+                              : 'bg-white/10 text-white shadow-sm'
+                            : 'text-gray-500 hover:text-gray-300'
+                        }`}
+                      >
+                        {src}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-gray-400">
                   Title <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -499,10 +611,38 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                   onChange={(e) =>
                     setEditData({ ...editData, title: e.target.value })
                   }
-                  placeholder="Task Name"
+                  placeholder="Task Name (例: 締め作業 { yymm })"
                   className="w-full bg-black/50 border border-white/10 rounded-lg py-2.5 px-3 text-white text-sm focus:border-emerald-500/50 outline-none transition-colors"
                   autoFocus
                 />
+                {titlePreview && (
+                  <p className="text-[11px] font-mono text-emerald-400/90 px-1 truncate">
+                    Preview (today): {titlePreview}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                  <span className="text-[10px] text-gray-500 mr-0.5">
+                    日付差込:
+                  </span>
+                  {QUICK_DATE_TOKENS.map((token) => (
+                    <button
+                      key={token}
+                      type="button"
+                      onClick={() =>
+                        setEditData((prev) => ({
+                          ...prev,
+                          title: prev.title
+                            ? `${prev.title}${prev.title.endsWith(' ') ? '' : ' '}${token}`
+                            : token,
+                        }))
+                      }
+                      className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-gray-300 hover:border-emerald-500/40 hover:text-emerald-300 transition-colors"
+                      title={`Title に ${token} を挿入（Note / URL でも使用可）`}
+                    >
+                      {token}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="space-y-1.5">
