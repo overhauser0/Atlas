@@ -50,7 +50,7 @@ export default function AuthView({ onLogin, currentTime }: AuthViewProps) {
   };
 
   return (
-    <div className="h-screen w-full bg-black text-white relative overflow-hidden">
+    <div className="h-full w-full bg-black text-white relative overflow-hidden">
       <div
         className={`flex h-full w-full relative transition-all duration-700 ease-in-out ${
           isUnlocking

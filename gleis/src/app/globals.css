@@ -7,6 +7,8 @@
 
 html,
 body {
+  height: 100%;
+  overflow: hidden;
   background-color: #000000;
   overscroll-behavior: none; /* スクロールのバウンスを無効化 */
   -webkit-user-select: none; /* テキスト選択を禁止 (iOS Safari向け) */
