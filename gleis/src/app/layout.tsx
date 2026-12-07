@@ -29,7 +29,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <div className="ios-pwa-blur-fix" aria-hidden="true" />
+        {children}
+      </body>
     </html>
   );
 }

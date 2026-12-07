@@ -16,6 +16,22 @@ body {
   padding-top: env(safe-area-inset-top); /* iOSのセーフエリアに対応 */
 }
 
+/* iOS 26/27以降のPWA上端プログレッシブ・ブラー抑止用（WebKit固定カラー拡張判定を利用） */
+@media (display-mode: standalone) {
+  .ios-pwa-blur-fix {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 11px; /* 10px超が必要 */
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: #000000;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+
 /* inputやtextareaは文字入力のために選択を許可する */
 input,
 textarea {
