@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { ExternalLink, HardDrive, Calendar } from 'lucide-react';
+import { ExternalLink, Calendar } from 'lucide-react';
 import { SubTaskProgressMap, Task, TaskStatus } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { getDateShortString } from '@atlas/shared/date';
@@ -156,14 +156,6 @@ export default function KanbanView({
                               target="_self"
                               iconClassName="w-4 h-4"
                             />
-                          )}
-                          {task.source === 'LOCAL' && (
-                            <span
-                              className="rounded-lg text-gray-500 p-1.5 shrink-0"
-                              title="Local Task"
-                            >
-                              <HardDrive className="w-4 h-4" />
-                            </span>
                           )}
                         </div>
 

@@ -1,6 +1,6 @@
 'use client';
 import { useState, useMemo } from 'react';
-import { ExternalLink, HardDrive } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { AppSettings, SubTaskProgressMap, Task } from '@/types';
 import {
   addCalendarDays,
@@ -240,14 +240,6 @@ export default function WeeklyView({
                               target="_self"
                               iconClassName="w-4 h-4"
                             />
-                          )}
-                          {task.source === 'LOCAL' && (
-                            <span
-                              className="rounded-lg text-gray-500 p-1.5 shrink-0"
-                              title="Local Task"
-                            >
-                              <HardDrive className="w-4 h-4" />
-                            </span>
                           )}
                         </div>
                         <div className="flex items-center justify-between mt-auto h-6">

@@ -4,7 +4,6 @@ import { SubTaskProgressMap, Task } from '@/types';
 import {
   ArrowRight,
   ExternalLink,
-  HardDrive,
   Award,
 } from 'lucide-react';
 import {
@@ -101,9 +100,6 @@ export default function HomeView({
                         />
                         <div className="text-base font-medium text-gray-200 group-hover:text-white transition-colors">
                           {task.title}
-                          {task.source === 'LOCAL' && (
-                            <HardDrive className="w-4 h-4 inline-block ml-2 text-white/20 group-hover:text-white/40 transition-colors align-text-bottom" />
-                          )}
                         </div>
                       </div>
 
