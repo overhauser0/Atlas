@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: 'Gleis',
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'black',
   },
   manifest: '/manifest.json',
 };
