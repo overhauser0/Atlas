@@ -3,7 +3,11 @@
 import { useState, useMemo } from 'react';
 import { Map, X } from 'lucide-react';
 import { LifeItem } from '@/types';
-import { JP_PREFS, normalizePref } from '@/utils/prefecture';
+import {
+  countFootprintPrefs,
+  filterFootprintItemsByPref,
+  JP_PREFS,
+} from '@/utils/prefecture';
 import ListItem from './ui/ListItem';
 
 interface Props {
@@ -24,31 +28,13 @@ export default function JapanMapWidget({
   // モーダルで表示中の県名を管理 (null なら閉じた状態)
   const [selectedPref, setSelectedPref] = useState<string | null>(null);
 
-  // 1. 集計ロジック
-  const counts = useMemo(() => {
-    const result: Record<string, number> = {};
-    data.forEach((t: LifeItem) => {
-      const prefsArray = t.prefs || [];
-      if (Array.isArray(prefsArray)) {
-        prefsArray.forEach((prefName: string) => {
-          const p = normalizePref(prefName);
-          result[p] = (result[p] || 0) + 1;
-        });
-      }
-    });
-    return result;
-  }, [data]);
+  // 1. 集計ロジック（Travel かつ Done のみ）
+  const counts = useMemo(() => countFootprintPrefs(data), [data]);
 
-  // 2. 選択された県に紐づくアイテムの抽出
+  // 2. 選択された県に紐づくアイテムの抽出（Travel かつ Done のみ）
   const selectedItems = useMemo(() => {
     if (!selectedPref) return [];
-    return data.filter((item) => {
-      const prefsArray = item.prefs || [];
-      if (!Array.isArray(prefsArray)) return false;
-      return prefsArray.some(
-        (prefName) => normalizePref(prefName) === selectedPref,
-      );
-    });
+    return filterFootprintItemsByPref(data, selectedPref);
   }, [data, selectedPref]);
 
   return (

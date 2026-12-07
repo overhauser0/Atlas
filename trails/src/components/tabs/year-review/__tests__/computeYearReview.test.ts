@@ -41,6 +41,8 @@ describe('computeYearReview', () => {
       makeItem({
         id: 'prior-1',
         start_date: '2025-08-01',
+        topics: ['Travel'],
+        status: 'Done',
         prefs: ['東京都'],
       }),
       makeItem({
@@ -78,6 +80,58 @@ describe('computeYearReview', () => {
     expect(summary.firstTimePrefs).toEqual(['北海道']);
     expect(summary.topKeywords[0]).toEqual(['温泉', 2]);
     expect(summary.bucketAchieved).toHaveLength(1);
+  });
+
+  it('counts only Travel and Done events for footprint prefectures and prior history', () => {
+    const items: LifeItem[] = [
+      makeItem({
+        id: 'prior-non-travel',
+        start_date: '2025-05-01',
+        topics: ['Drinking'],
+        status: 'Done',
+        prefs: ['北海道'],
+      }),
+      makeItem({
+        id: 'prior-undone-travel',
+        start_date: '2025-06-01',
+        topics: ['Travel'],
+        status: 'Going',
+        prefs: ['沖縄県'],
+      }),
+      makeItem({
+        id: 'prior-done-travel',
+        start_date: '2025-07-01',
+        topics: ['Travel'],
+        status: 'Done',
+        prefs: ['東京都'],
+      }),
+      makeItem({
+        id: 'year-non-travel',
+        start_date: '2026-01-15',
+        topics: ['Climbing'],
+        status: 'Done',
+        prefs: ['長野県'],
+      }),
+      makeItem({
+        id: 'year-undone-travel',
+        start_date: '2026-02-15',
+        topics: ['Travel'],
+        status: 'Waiting',
+        prefs: ['福岡県'],
+      }),
+      makeItem({
+        id: 'year-done-travel',
+        start_date: '2026-03-15',
+        topics: ['Travel'],
+        status: 'Done',
+        prefs: ['東京都', '北海道', '沖縄県'],
+      }),
+    ];
+
+    const summary = computeItemSummary(items, 2026);
+    expect(summary.visitedPrefsCount).toBe(3);
+    expect(summary.hasPriorPrefHistory).toBe(true);
+    expect(summary.firstTimePrefs).toEqual(['北海道', '沖縄']);
   });
 
   it('computes diary stats and excludes flagged diaries from public highlights', () => {

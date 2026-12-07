@@ -142,3 +142,56 @@ export const resolvePrefectureFromExifState = (
 
   return EN_PREF_MAP[enKey] ?? null;
 };
+
+export interface FootprintCandidate {
+  topics?: readonly string[] | null;
+  status?: string | null;
+  prefs?: readonly string[] | null;
+}
+
+/**
+ * Footprint の集計対象となるアイテムかどうかを判定する。
+ * トピックに Travel を含み、かつステータスが Done のアイテムのみ対象とする。
+ */
+export const isFootprintItem = (
+  item: Pick<FootprintCandidate, 'topics' | 'status'>,
+): boolean =>
+  Boolean(item.topics?.includes('Travel')) && item.status === 'Done';
+
+/**
+ * Footprint 対象アイテム（Travel かつ Done）から都道府県ごとの件数を集計する。
+ */
+export const countFootprintPrefs = <T extends FootprintCandidate>(
+  items: readonly T[],
+): Record<string, number> => {
+  const result: Record<string, number> = {};
+  items.forEach((item) => {
+    if (!isFootprintItem(item)) return;
+    const prefsArray = item.prefs || [];
+    if (Array.isArray(prefsArray)) {
+      prefsArray.forEach((prefName) => {
+        if (!prefName) return;
+        const p = normalizePref(prefName);
+        result[p] = (result[p] || 0) + 1;
+      });
+    }
+  });
+  return result;
+};
+
+/**
+ * 指定された正規化済み都道府県名に紐づく Footprint 対象アイテムを抽出する。
+ */
+export const filterFootprintItemsByPref = <T extends FootprintCandidate>(
+  items: readonly T[],
+  normalizedPref: string,
+): T[] =>
+  items.filter((item) => {
+    if (!isFootprintItem(item)) return false;
+    const prefsArray = item.prefs || [];
+    if (!Array.isArray(prefsArray)) return false;
+    return prefsArray.some(
+      (prefName) =>
+        Boolean(prefName) && normalizePref(prefName) === normalizedPref,
+    );
+  });

@@ -5,7 +5,7 @@ import {
   toDateKey,
 } from '@atlas/shared/date';
 import { sortByStartDate } from '../../../utils/piece';
-import { normalizePref } from '../../../utils/prefecture';
+import { isFootprintItem, normalizePref } from '../../../utils/prefecture';
 
 export type MonthlyMetric = 'events' | 'photos' | 'diary';
 
@@ -202,6 +202,7 @@ export const computeItemSummary = (
 
   const visitedPrefSet = new Set<string>();
   yearEvents.forEach((item) => {
+    if (!isFootprintItem(item)) return;
     (item.prefs || []).forEach((pref) => {
       if (pref) visitedPrefSet.add(normalizePref(pref));
     });
@@ -209,7 +210,7 @@ export const computeItemSummary = (
 
   const priorPrefSet = new Set<string>();
   items.forEach((item) => {
-    if (item.type !== 'Event') return;
+    if (item.type !== 'Event' || !isFootprintItem(item)) return;
     const y = getYearFromDate(item.start_date);
     if (y !== null && y < selectedYear) {
       (item.prefs || []).forEach((pref) => {
