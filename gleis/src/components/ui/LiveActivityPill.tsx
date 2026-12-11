@@ -16,8 +16,11 @@ import {
   Pause,
   Play,
   RefreshCw,
+  FileStack,
 } from 'lucide-react';
 import { triggerHaptics } from '@/lib/haptics';
+import ProgressBar from '@/components/ui/ProgressBar';
+import { calculateProgressPercent } from '@/utils/paperless';
 
 export type LiveActivityTone = 'neon' | 'amber' | 'red' | 'emerald';
 
@@ -32,7 +35,13 @@ export interface LiveActivityAction {
   label: string;
   onClick: () => void;
   variant?: 'primary' | 'secondary' | 'danger';
-  icon?: 'play' | 'pause' | 'maximize' | 'refresh';
+  icon?: 'play' | 'pause' | 'maximize' | 'refresh' | 'documents';
+}
+
+export interface LiveActivityProgress {
+  current: number;
+  total: number;
+  label?: string;
 }
 
 export interface LiveActivityItem {
@@ -42,6 +51,7 @@ export interface LiveActivityItem {
   badge?: string;
   title: string;
   subtitle?: string;
+  progress?: LiveActivityProgress;
   isPulsing?: boolean;
   isSpinner?: boolean;
   targetTime?: Date | number;
@@ -73,6 +83,8 @@ const TONE_STYLES: Record<
     text: string;
     border: string;
     primaryBtn: string;
+    progressFrom: string;
+    progressTo: string;
   }
 > = {
   neon: {
@@ -82,6 +94,8 @@ const TONE_STYLES: Record<
     border: 'border-neon/30',
     primaryBtn:
       'bg-neon/20 hover:bg-neon/30 border-neon/40 text-blue-200',
+    progressFrom: '#0070f3',
+    progressTo: '#38bdf8',
   },
   amber: {
     ping: 'bg-amber-400',
@@ -90,6 +104,8 @@ const TONE_STYLES: Record<
     border: 'border-amber-500/30',
     primaryBtn:
       'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/30 text-amber-300',
+    progressFrom: '#d97706',
+    progressTo: '#fbbf24',
   },
   red: {
     ping: 'bg-red-400',
@@ -98,6 +114,8 @@ const TONE_STYLES: Record<
     border: 'border-red-500/30',
     primaryBtn:
       'bg-red-500/20 hover:bg-red-500/30 border-red-500/30 text-red-300',
+    progressFrom: '#dc2626',
+    progressTo: '#f87171',
   },
   emerald: {
     ping: 'bg-emerald-400',
@@ -106,6 +124,8 @@ const TONE_STYLES: Record<
     border: 'border-emerald-500/30',
     primaryBtn:
       'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/30 text-emerald-300',
+    progressFrom: '#059669',
+    progressTo: '#34d399',
   },
 };
 
@@ -135,6 +155,8 @@ function renderActionIcon(icon?: LiveActivityAction['icon']) {
       return <Maximize2 className="w-3.5 h-3.5" />;
     case 'refresh':
       return <RefreshCw className="w-3.5 h-3.5" />;
+    case 'documents':
+      return <FileStack className="w-3.5 h-3.5" />;
     default:
       return null;
   }
@@ -202,11 +224,15 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
     !activity.directAction &&
     Boolean(
       activity.subtitle ||
+        activity.progress ||
         activity.primaryAction ||
         activity.secondaryAction ||
         activity.actionUrl ||
         hasMultiple,
     );
+  const progressPercent = activity.progress
+    ? calculateProgressPercent(activity.progress.current, activity.progress.total)
+    : null;
 
   const handlePillClick = () => {
     triggerHaptics(10);
@@ -282,6 +308,27 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
               </button>
             )}
           </div>
+
+          {/* プログレスバー */}
+          {activity.progress && progressPercent !== null && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-zinc-400 truncate">
+                  {activity.progress.label ??
+                    `${activity.progress.current} / ${activity.progress.total}`}
+                </span>
+                <span className={`font-bold shrink-0 ${toneStyle.text}`}>
+                  {progressPercent}%
+                </span>
+              </div>
+              <ProgressBar
+                percent={progressPercent}
+                fromColor={toneStyle.progressFrom}
+                toColor={toneStyle.progressTo}
+                fillClassName="duration-300"
+              />
+            </div>
+          )}
 
           {/* アクションボタン群 */}
           {(activity.primaryAction || activity.secondaryAction) && (

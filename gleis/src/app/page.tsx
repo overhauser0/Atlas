@@ -43,6 +43,10 @@ import { useAtlasWebSocket } from '@/hooks/useAtlasWebSocket';
 import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocket';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import { parseGleisLink } from '@/utils/scheme';
+import {
+  formatPaperlessUploadToast,
+  partitionPaperlessUploadFiles,
+} from '@/utils/paperless';
 import { ATLAS_UNAUTHORIZED_EVENT, atlasFetch } from '@atlas/shared/api';
 import { getDateFullString } from '@atlas/shared/date';
 
@@ -170,13 +174,47 @@ function HomeContent() {
   const {
     documents,
     isLoading: isDocumentsLoading,
-    isUploading: isDocumentsUploading,
+    uploadProgress: documentsUploadProgress,
     fetchDocuments,
     syncDocuments,
     getDocumentViewUrl,
     openDocument,
     uploadDocuments,
   } = usePaperless();
+
+  const handleSilentRefreshDocuments = useCallback(() => {
+    void fetchDocuments({ silent: true });
+  }, [fetchDocuments]);
+
+  const handleUploadDocuments = useCallback(
+    async (files: File[]) => {
+      const { validFiles, skippedFiles } = partitionPaperlessUploadFiles(files);
+
+      if (validFiles.length === 0) {
+        addToast('⚠️ PDF または画像ファイルのみアップロードできます', 'alert');
+        return;
+      }
+
+      if (skippedFiles.length > 0) {
+        addToast(
+          `⚠️ 非対応ファイル ${skippedFiles.length}件 をスキップしました`,
+          'alert',
+        );
+      }
+
+      const result = await uploadDocuments(validFiles);
+      if (result === null) {
+        addToast('⚠️ 別のアップロードが進行中です', 'alert');
+        return;
+      }
+
+      const toast = formatPaperlessUploadToast(result);
+      if (toast) {
+        addToast(toast.message, toast.type);
+      }
+    },
+    [uploadDocuments, addToast],
+  );
 
   const allTasksRef = useRef<Task[]>([]);
   useEffect(() => {
@@ -233,6 +271,7 @@ function HomeContent() {
     fetchNotifications,
     isAuthenticated,
     handleRemoteOpenPieceModal,
+    handleSilentRefreshDocuments,
   );
 
   // ============================================================================
@@ -277,17 +316,36 @@ function HomeContent() {
     }
 
     // 2. バックグラウンド処理中（Paperless アップロード / Atlas 同期）
-    if (isDocumentsUploading) {
+    // Document タブ表示中はオーバーレイと二重表示になるため、他タブ滞在時のみピル表示
+    if (documentsUploadProgress && currentView !== 'documents') {
       list.push({
         id: 'paperless-upload',
         kind: 'processing',
         tone: 'neon',
-        badge: 'UPLOAD',
-        title: 'Paperless アップロード中...',
-        subtitle: '書類を取り込んでいます',
+        badge: `${documentsUploadProgress.completed}/${documentsUploadProgress.total}`,
+        title: 'Paperless アップロード中',
+        subtitle:
+          documentsUploadProgress.currentFileName ?? '書類を取り込んでいます',
+        progress: {
+          current: documentsUploadProgress.completed,
+          total: documentsUploadProgress.total,
+          label: `${documentsUploadProgress.completed} / ${documentsUploadProgress.total} 件完了`,
+        },
         isSpinner: true,
+        primaryAction: {
+          label: 'Document を開く',
+          icon: 'documents',
+          onClick: () => {
+            setCurrentView('documents');
+            setIsMobileMenuOpen(false);
+            setProjectModalConfig({ isOpen: false, parentTask: null });
+            setTaskModalConfig((prev) => ({ ...prev, isOpen: false }));
+          },
+        },
       });
-    } else if (activeRequests > 0) {
+    }
+
+    if (activeRequests > 0) {
       list.push({
         id: 'atlas-sync',
         kind: 'processing',
@@ -354,7 +412,8 @@ function HomeContent() {
     focusSession.toggleRunning,
     focusSession.restoreFocus,
     focusSession.endFocus,
-    isDocumentsUploading,
+    documentsUploadProgress,
+    currentView,
     activeRequests,
     wsStatus,
     reconnectWs,
@@ -842,12 +901,12 @@ function HomeContent() {
               <DocumentsView
                 documents={documents}
                 isLoading={isDocumentsLoading}
-                isUploading={isDocumentsUploading}
+                uploadProgress={documentsUploadProgress}
                 openDocument={openDocument}
                 onOpenDocumentOnPC={
                   hasExtension ? handleOpenDocumentOnPC : undefined
                 }
-                uploadDocuments={uploadDocuments}
+                onUploadDocuments={handleUploadDocuments}
                 openTaskModal={openTaskModal}
               />
             )}

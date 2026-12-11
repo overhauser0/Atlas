@@ -70,3 +70,112 @@ export const extractPaperlessDocumentId = (url: string): number | null => {
   if (!Number.isSafeInteger(paperlessId) || paperlessId <= 0) return null;
   return paperlessId;
 };
+
+export interface PaperlessUploadProgress {
+  total: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  currentFileName: string | null;
+}
+
+export interface PaperlessUploadResult {
+  total: number;
+  succeeded: number;
+  failed: number;
+  succeededFileNames: string[];
+  failedFileNames: string[];
+}
+
+const SUPPORTED_PAPERLESS_EXTENSIONS =
+  /\.(pdf|png|jpe?g|webp|gif|tiff?|bmp|heic|heif)$/i;
+
+export const isSupportedPaperlessFile = (
+  file: Pick<File, 'type' | 'name'>,
+): boolean => {
+  if (file.type === 'application/pdf' || file.type.startsWith('image/')) {
+    return true;
+  }
+  if (!file.type && file.name) {
+    return SUPPORTED_PAPERLESS_EXTENSIONS.test(file.name);
+  }
+  return false;
+};
+
+export const partitionPaperlessUploadFiles = <
+  T extends Pick<File, 'type' | 'name'>,
+>(
+  files: T[],
+): { validFiles: T[]; skippedFiles: T[] } => {
+  const validFiles: T[] = [];
+  const skippedFiles: T[] = [];
+
+  for (const file of files) {
+    if (isSupportedPaperlessFile(file)) {
+      validFiles.push(file);
+    } else {
+      skippedFiles.push(file);
+    }
+  }
+
+  return { validFiles, skippedFiles };
+};
+
+export const hasDraggedFiles = (
+  dataTransfer: Pick<DataTransfer, 'types'> | null | undefined,
+): boolean => {
+  if (!dataTransfer?.types) return false;
+  return Array.from(dataTransfer.types).includes('Files');
+};
+
+export const calculateProgressPercent = (
+  current: number,
+  total: number,
+): number => {
+  if (!Number.isFinite(current) || !Number.isFinite(total) || total <= 0) {
+    return 0;
+  }
+  const ratio = Math.min(1, Math.max(0, current / total));
+  return Math.round(ratio * 100);
+};
+
+export const formatPaperlessUploadToast = (
+  result: PaperlessUploadResult,
+): { message: string; type: 'info' | 'alert' } | null => {
+  if (result.total === 0) return null;
+
+  if (result.failed === 0) {
+    if (result.succeeded === 1 && result.succeededFileNames[0]) {
+      return {
+        message: `📄 「${result.succeededFileNames[0]}」を Paperless に送信しました`,
+        type: 'info',
+      };
+    }
+    return {
+      message: `📄 ${result.succeeded}件の書類を Paperless に送信しました`,
+      type: 'info',
+    };
+  }
+
+  const failedPreview = result.failedFileNames.slice(0, 2).join(', ');
+  const moreSuffix =
+    result.failedFileNames.length > 2
+      ? ` ほか${result.failedFileNames.length - 2}件`
+      : '';
+
+  if (result.succeeded === 0) {
+    return {
+      message: failedPreview
+        ? `⚠️ アップロードに失敗しました（${failedPreview}${moreSuffix}）`
+        : `⚠️ ${result.failed}件のアップロードに失敗しました`,
+      type: 'alert',
+    };
+  }
+
+  return {
+    message: failedPreview
+      ? `⚠️ ${result.succeeded}件送信完了・${result.failed}件失敗（${failedPreview}${moreSuffix}）`
+      : `⚠️ ${result.succeeded}件送信完了・${result.failed}件失敗しました`,
+    type: 'alert',
+  };
+};

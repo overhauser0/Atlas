@@ -1,6 +1,6 @@
 // src/components/views/DocumentsView.tsx
 
-import { useMemo, useState, type DragEvent } from 'react';
+import { useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ExternalLink,
   Plus,
@@ -13,30 +13,42 @@ import {
 import { PaperlessDocument, Task } from '@/types';
 import { getDateFullString } from '@atlas/shared/date';
 import { IconButton } from '@/components/ui/IconButton';
+import ProgressBar from '@/components/ui/ProgressBar';
 import SearchBar from '@/components/ui/SearchBar';
+import {
+  calculateProgressPercent,
+  hasDraggedFiles,
+  type PaperlessUploadProgress,
+} from '@/utils/paperless';
 
 interface Props {
   documents: PaperlessDocument[];
   isLoading: boolean;
-  isUploading: boolean;
+  uploadProgress: PaperlessUploadProgress | null;
   openDocument: (paperlessId: number) => void;
   onOpenDocumentOnPC?: (paperlessId: number) => Promise<boolean> | void;
-  uploadDocuments: (files: File[]) => Promise<boolean>;
+  onUploadDocuments: (files: File[]) => Promise<void>;
   openTaskModal: (task?: Partial<Task>) => void;
 }
 
 export default function DocumentsView({
   documents,
   isLoading,
-  isUploading,
+  uploadProgress,
   openDocument,
   onOpenDocumentOnPC,
-  uploadDocuments,
+  onUploadDocuments,
   openTaskModal,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [sendingDocId, setSendingDocId] = useState<number | null>(null);
+  const dragDepthRef = useRef(0);
+
+  const isUploading = uploadProgress !== null;
+  const uploadPercent = uploadProgress
+    ? calculateProgressPercent(uploadProgress.completed, uploadProgress.total)
+    : 0;
 
   const handleOpenOnPC = async (paperlessId: number) => {
     if (!onOpenDocumentOnPC || sendingDocId !== null) return;
@@ -56,43 +68,47 @@ export default function DocumentsView({
     );
   }, [documents, searchQuery]);
 
-  // D&Dイベントハンドラ
+  // D&Dイベントハンドラ（ファイルドラッグのみに反応し、子要素移動によるチラつきを防ぐ）
   const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-    setIsDragging(true);
+    dragDepthRef.current += 1;
+    if (!isUploading) {
+      setIsDragging(true);
+    }
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-    setIsDragging(true);
+    e.dataTransfer.dropEffect = isUploading ? 'none' : 'copy';
+    if (!isUploading && !isDragging) {
+      setIsDragging(true);
+    }
   };
 
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
       setIsDragging(false);
     }
   };
 
   const handleDrop = async (e: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(e.dataTransfer)) return;
     e.preventDefault();
     e.stopPropagation();
+    dragDepthRef.current = 0;
     setIsDragging(false);
 
     const files = Array.from(e.dataTransfer.files || []);
-
     if (files.length > 0) {
-      // PDFや画像ファイルだけを安全にフィルタリングして送信
-      const validFiles = files.filter(
-        (f) => f.type === 'application/pdf' || f.type.startsWith('image/'),
-      );
-
-      if (validFiles.length > 0) {
-        await uploadDocuments(validFiles);
-      }
+      await onUploadDocuments(files);
     }
   };
 
@@ -106,22 +122,41 @@ export default function DocumentsView({
     >
       {/* ドラッグ中・アップロード中のオーバーレイ */}
       {(isDragging || isUploading) && (
-        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm rounded-2xl border-2 border-dashed border-neon/50">
-          {isUploading ? (
-            <>
+        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm rounded-2xl border-2 border-dashed border-neon/50 px-6">
+          {uploadProgress ? (
+            <div className="w-full max-w-xs flex flex-col items-center text-center">
               <Loader2 className="w-10 h-10 text-neon animate-spin mb-3" />
               <p className="text-sm font-medium text-white">
-                Processing Document...
+                Uploading to Paperless...
               </p>
-              <p className="text-xs text-gray-400 mt-1">
-                Paperless-ngx is working on it
+              {uploadProgress.currentFileName && (
+                <p className="text-xs text-gray-300 mt-1 max-w-full truncate">
+                  {uploadProgress.currentFileName}
+                </p>
+              )}
+              <div className="w-full mt-3 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="text-gray-400">
+                    {uploadProgress.completed} / {uploadProgress.total} 件完了
+                  </span>
+                  <span className="text-neon font-bold">{uploadPercent}%</span>
+                </div>
+                <ProgressBar
+                  percent={uploadPercent}
+                  fromColor="#0070f3"
+                  toColor="#38bdf8"
+                  fillClassName="duration-300"
+                />
+              </div>
+              <p className="text-[11px] text-gray-400 mt-3">
+                別タブへ移動してもアップロードは継続されます
               </p>
-            </>
+            </div>
           ) : (
             <>
               <UploadCloud className="w-10 h-10 text-neon mb-3 animate-bounce" />
               <p className="text-sm font-medium text-white">
-                Drop PDF to Upload
+                Drop PDF / Image to Upload
               </p>
             </>
           )}

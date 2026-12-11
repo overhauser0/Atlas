@@ -1,37 +1,53 @@
 // src/hooks/usePaperless.ts
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { atlasFetch } from '@atlas/shared/api';
 import { PaperlessDocument } from '@/types';
-import { buildPaperlessViewUrl } from '@/utils/paperless';
+import {
+  buildPaperlessViewUrl,
+  type PaperlessUploadProgress,
+  type PaperlessUploadResult,
+} from '@/utils/paperless';
 
 export const usePaperless = () => {
   const [documents, setDocuments] = useState<PaperlessDocument[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] =
+    useState<PaperlessUploadProgress | null>(null);
+  const isUploadingRef = useRef(false);
+
+  const isUploading = uploadProgress !== null;
 
   // 起動時にWorkのドキュメント一覧を一括取得する
-  const fetchDocuments = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.append('correspondent', 'Work');
+  const fetchDocuments = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false;
+      if (!silent) {
+        setIsLoading(true);
+      }
+      try {
+        const params = new URLSearchParams();
+        params.append('correspondent', 'Work');
 
-      const res = await atlasFetch(`/paperless?${params.toString()}`, {
-        method: 'GET',
-      });
+        const res = await atlasFetch(`/paperless?${params.toString()}`, {
+          method: 'GET',
+        });
 
-      if (!res.ok) throw new Error('Failed to fetch documents');
+        if (!res.ok) throw new Error('Failed to fetch documents');
 
-      const data = await res.json();
-      setDocuments(data.documents || []);
-      return true;
-    } catch (e) {
-      console.warn('Fetch Documents Error:', e);
-      return false;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+        const data = await res.json();
+        setDocuments(data.documents || []);
+        return true;
+      } catch (e) {
+        console.warn('Fetch Documents Error:', e);
+        return false;
+      } finally {
+        if (!silent) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [],
+  );
 
   const getDocumentViewUrl = useCallback(
     async (
@@ -67,31 +83,93 @@ export const usePaperless = () => {
     [getDocumentViewUrl],
   );
 
-  // アップロード処理
-  const uploadDocuments = useCallback(async (files: File[]) => {
-    setIsUploading(true);
-    try {
-      await Promise.all(
-        files.map(async (file) => {
-          const formData = new FormData();
-          formData.append('file', file);
+  // アップロード処理（1件ずつ進捗を更新し、部分失敗時も残りのファイルを処理する）
+  const uploadDocuments = useCallback(
+    async (files: File[]): Promise<PaperlessUploadResult | null> => {
+      if (files.length === 0) {
+        return {
+          total: 0,
+          succeeded: 0,
+          failed: 0,
+          succeededFileNames: [],
+          failedFileNames: [],
+        };
+      }
+      if (isUploadingRef.current) {
+        return null;
+      }
 
-          const res = await atlasFetch(`/paperless/upload`, {
-            method: 'POST',
-            body: formData,
-          });
+      isUploadingRef.current = true;
+      let completed = 0;
+      let succeeded = 0;
+      let failed = 0;
+      const succeededFileNames: string[] = [];
+      const failedFileNames: string[] = [];
 
-          if (!res.ok) throw new Error(`Failed to upload ${file.name}`);
-        }),
-      );
-      return true;
-    } catch (e) {
-      console.warn('Upload Documents Error:', e);
-      return false;
-    } finally {
-      setIsUploading(false);
-    }
-  }, []);
+      setUploadProgress({
+        total: files.length,
+        completed: 0,
+        succeeded: 0,
+        failed: 0,
+        currentFileName: files[0]?.name ?? null,
+      });
+
+      try {
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          if (i > 0) {
+            setUploadProgress({
+              total: files.length,
+              completed,
+              succeeded,
+              failed,
+              currentFileName: file.name,
+            });
+          }
+
+          try {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const res = await atlasFetch(`/paperless/upload`, {
+              method: 'POST',
+              body: formData,
+            });
+
+            if (!res.ok) throw new Error(`Failed to upload ${file.name}`);
+
+            succeeded += 1;
+            succeededFileNames.push(file.name);
+          } catch (e) {
+            console.warn(`Upload Document Error (${file.name}):`, e);
+            failed += 1;
+            failedFileNames.push(file.name);
+          } finally {
+            completed += 1;
+            setUploadProgress({
+              total: files.length,
+              completed,
+              succeeded,
+              failed,
+              currentFileName: files[i + 1]?.name ?? file.name,
+            });
+          }
+        }
+
+        return {
+          total: files.length,
+          succeeded,
+          failed,
+          succeededFileNames,
+          failedFileNames,
+        };
+      } finally {
+        isUploadingRef.current = false;
+        setUploadProgress(null);
+      }
+    },
+    [],
+  );
 
   const syncDocuments = useCallback(async () => {
     setIsLoading(true);
@@ -112,6 +190,7 @@ export const usePaperless = () => {
     documents,
     isLoading,
     isUploading,
+    uploadProgress,
     syncDocuments,
     fetchDocuments,
     getDocumentViewUrl,
