@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./api": "./src/api.ts",
     "./device": "./src/device.ts",
+    "./domain": "./src/domain.ts",
     "./date": "./src/date.ts",
     "./markdown": "./src/markdown.ts",
     "./notion": "./src/notion.ts",
@@ -14,6 +14,9 @@
     "./hooks/useConfirm": "./src/hooks/useConfirm.ts",
     "./hooks/useAtlasWebSocket": "./src/hooks/useAtlasWebSocket.ts",
     "./hooks/useVoiceRecognition": "./src/hooks/useVoiceRecognition.ts",
+    "./hooks/usePieceNotionSync": "./src/hooks/usePieceNotionSync.ts",
+    "./hooks/useNotionBlocks": "./src/hooks/useNotionBlocks.ts",
+    "./hooks/useClickOutside": "./src/hooks/useClickOutside.ts",
     "./server/session": "./src/server/session.ts",
     "./server/proxy": "./src/server/proxy.ts"
   },

@@ -1,3 +1,9 @@
+export interface AtlasDevice {
+  deviceId: string;
+  deviceName: string;
+  clientType: string;
+}
+
 // OSからデバイス名を自動推測するヘルパー
 export const getAutoDeviceName = () => {
   if (typeof navigator === 'undefined') return 'Unknown Web';

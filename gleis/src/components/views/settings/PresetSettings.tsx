@@ -13,24 +13,9 @@ import {
 import { atlasFetch } from '@atlas/shared/api';
 import { useToast } from '@/components/ui/Toast';
 import { getStatusColor } from '@/utils/task';
-import type { TaskStatus } from '@/types';
+import type { PresetChild, TaskPreset, TaskStatus } from '@/types';
 
 const PRESET_STATUSES: TaskStatus[] = ['INBOX', 'Waiting', 'Going', 'Done'];
-
-interface PresetChild {
-  id?: string;
-  title_suffix: string;
-  offset_days: number;
-  default_status: TaskStatus | null;
-  sort_order: number;
-}
-
-interface TaskPreset {
-  id: string;
-  label: string;
-  description: string | null;
-  children: PresetChild[];
-}
 
 interface PresetForm {
   label: string;

@@ -29,30 +29,11 @@ export function useAtlasWebSocket(
     [onRefreshPieces, onRefreshDiaries],
   );
 
-  const {
-    wsStatus,
-    connectedDevices,
-    ownDeviceId,
-    hasExtension,
-    otherAppDevices,
-    sendOpenUrlOnPc,
-    sendOpenPieceModal,
-  } = useSharedAtlasWebSocket({
+  return useSharedAtlasWebSocket({
     clientType: 'trails',
     deviceIdStorageKey: 'trails_device_id',
     enabled,
-    initialStatus: 'disconnected',
     onMessage: handleMessage,
     onOpenPieceModal,
   });
-
-  return {
-    wsStatus,
-    connectedDevices,
-    ownDeviceId,
-    hasExtension,
-    otherAppDevices,
-    sendOpenUrlOnPc,
-    sendOpenPieceModal,
-  };
 }

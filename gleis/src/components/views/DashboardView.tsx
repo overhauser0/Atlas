@@ -42,9 +42,12 @@ import {
 import { getDateShortString, toLocalDate } from '@atlas/shared/date';
 import Card from '@/components/ui/Card';
 import ProgressBar from '@/components/ui/ProgressBar';
-import SimpleList from '@/components/ui/SimpleList';
-import TaskBadges from '@/components/ui/TaskBadges';
 import Tooltip from '@/components/ui/Tooltip';
+import {
+  DashboardCompactTaskList,
+  DashboardProjectList,
+  DashboardQueueList,
+} from '@/components/views/dashboard/DashboardLists';
 import {
   TASK_DRAG_MIME,
   useTaskNestDrag,
@@ -674,145 +677,27 @@ export default function DashboardView({
 
           {/* Task List */}
           <div className="flex-1 overflow-y-auto noir-scrollbar pr-1">
-            <SimpleList
+            <DashboardQueueList
               tasks={filteredQueueTasks}
-              onTaskClick={openTaskModal}
-              variant="card"
+              now={now}
+              todayKey={data.todayKey}
+              queueFilter={queueFilter}
+              completingIds={completingIds}
+              subTaskMap={subTaskMap}
               draggingTaskId={draggingTaskId}
-              highlightedTaskId={nestTargetTaskId}
-              getItemDragProps={(task) =>
+              nestTargetTaskId={nestTargetTaskId}
+              getDragProps={(task) =>
                 getDragSourceProps(task.id, task.status !== 'Done')
               }
-              getItemDropProps={(task) =>
+              getDropProps={(task) =>
                 getDropTargetProps(task.id, task.status !== 'Done')
               }
-              getItemTone={(task) => {
-                const isDone = task.status === 'Done';
-                const happeningNow = !isDone && isTaskHappeningNow(task, now);
-                if (happeningNow) return 'emerald';
-                if (isDone) return 'muted';
-                return 'default';
-              }}
-              getTitleClassName={(task) =>
-                task.status === 'Done'
-                  ? 'truncate text-sm font-medium line-through text-gray-400'
-                  : 'truncate text-sm font-medium text-gray-100 group-hover:text-white transition-colors'
+              onTaskClick={openTaskModal}
+              onAddTodayTask={(todayKey) =>
+                openTaskModal({ start_date: todayKey })
               }
-              emptyState={
-                <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 px-4 text-center">
-                  <p className="text-sm text-gray-400">
-                    {queueFilter === 'done'
-                      ? '今日完了したタスクはまだありません'
-                      : 'この条件に一致する今日のタスクはありません'}
-                  </p>
-                  {queueFilter !== 'done' && (
-                    <button
-                      type="button"
-                      onClick={() => openTaskModal({ start_date: data.todayKey })}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 transition-colors hover:border-neon/40 hover:text-white"
-                    >
-                      <Plus className="h-3.5 w-3.5 text-neon" />
-                      <span>今日のタスクを追加</span>
-                    </button>
-                  )}
-                </div>
-              }
-              renderLeading={(task) => {
-                const isDone = task.status === 'Done';
-                const isCompleting = Boolean(completingIds[task.id]);
-                if (isDone) {
-                  return (
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                      <Check className="h-3 w-3" />
-                    </span>
-                  );
-                }
-                return (
-                  <button
-                    type="button"
-                    disabled={isCompleting}
-                    onClick={(e) => void handleCompleteClick(e, task)}
-                    title="完了にする"
-                    aria-label={`${task.title}を完了にする`}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all ${
-                      isCompleting
-                        ? 'border-neon bg-neon/20 text-neon animate-pulse'
-                        : 'border-white/20 bg-white/5 text-transparent hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300'
-                    }`}
-                  >
-                    <Check className="h-3 w-3" />
-                  </button>
-                );
-              }}
-              renderTitleSuffix={(task) =>
-                task.status !== 'Done' && isTaskHappeningNow(task, now) ? (
-                  <span className="shrink-0 rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
-                    NOW
-                  </span>
-                ) : null
-              }
-              renderSubtitle={(task) => {
-                const timeRange = formatTaskTimeRange(
-                  task.start_time,
-                  task.end_time,
-                );
-                const isMeeting = (task.topics || []).includes('Meeting');
-                if (!timeRange && !isMeeting && !(task.topics?.length > 0)) {
-                  return null;
-                }
-                return (
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    {timeRange && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-neon">
-                        <Clock className="h-3 w-3" />
-                        {timeRange}
-                      </span>
-                    )}
-                    {isMeeting && (
-                      <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
-                        <Video className="h-2.5 w-2.5" />
-                        Meeting
-                      </span>
-                    )}
-                    {(task.topics || [])
-                      .filter((topic) => topic !== 'Meeting')
-                      .slice(0, 2)
-                      .map((topic) => (
-                        <span
-                          key={topic}
-                          className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-gray-400"
-                        >
-                          {topic}
-                        </span>
-                      ))}
-                  </div>
-                );
-              }}
-              renderTrailing={(task) => {
-                const isDone = task.status === 'Done';
-                return (
-                  <>
-                    <TaskBadges
-                      hasParent={Boolean(task.parent_id)}
-                      subTaskProgress={subTaskMap[task.id]}
-                    />
-                    {!isDone && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onStartFocus(task);
-                        }}
-                        title="フォーカスモードで開始"
-                        aria-label={`${task.title}でフォーカスを開始`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-gray-400 opacity-75 transition-all hover:border-neon/50 hover:bg-neon/20 hover:text-white group-hover:opacity-100"
-                      >
-                        <Play className="h-3 w-3 fill-current" />
-                      </button>
-                    )}
-                  </>
-                );
-              }}
+              onCompleteClick={(e, task) => void handleCompleteClick(e, task)}
+              onStartFocus={onStartFocus}
             />
           </div>
         </Card>
@@ -921,15 +806,13 @@ export default function DashboardView({
                       </span>
                     </div>
 
-                    <SimpleList
+                    <DashboardCompactTaskList
                       tasks={group.tasks}
                       onTaskClick={openTaskModal}
-                      variant="card"
-                      density="compact"
                       draggingTaskId={draggingTaskId}
-                      highlightedTaskId={nestTargetTaskId}
-                      getItemDragProps={(task) => getDragSourceProps(task.id)}
-                      getItemDropProps={(task) => getDropTargetProps(task.id)}
+                      nestTargetTaskId={nestTargetTaskId}
+                      getDragProps={(task) => getDragSourceProps(task.id)}
+                      getDropProps={(task) => getDropTargetProps(task.id)}
                       renderTrailing={(task) => {
                         const timeRange = formatTaskTimeRange(
                           task.start_time,
@@ -995,20 +878,15 @@ export default function DashboardView({
             ) : (
               <>
                 {overdueTasks.length > 0 && (
-                  <SimpleList
+                  <DashboardCompactTaskList
                     tasks={overdueTasks.slice(0, 6)}
                     onTaskClick={openTaskModal}
-                    variant="card"
-                    density="compact"
+                    tone="amber"
                     listClassName="space-y-2"
                     draggingTaskId={draggingTaskId}
-                    highlightedTaskId={nestTargetTaskId}
-                    getItemDragProps={(task) => getDragSourceProps(task.id)}
-                    getItemDropProps={(task) => getDropTargetProps(task.id)}
-                    getItemTone={() => 'amber'}
-                    getTitleClassName={() =>
-                      'truncate text-xs font-medium text-gray-100'
-                    }
+                    nestTargetTaskId={nestTargetTaskId}
+                    getDragProps={(task) => getDragSourceProps(task.id)}
+                    getDropProps={(task) => getDropTargetProps(task.id)}
                     renderTrailing={(task) => (
                       <span className="font-mono text-[10px] text-amber-300">
                         {getDateShortString(task.start_date)}
@@ -1018,16 +896,14 @@ export default function DashboardView({
                 )}
 
                 {data.unscheduledInboxTasks.length > 0 && (
-                  <SimpleList
+                  <DashboardCompactTaskList
                     tasks={data.unscheduledInboxTasks.slice(0, 5)}
                     onTaskClick={openTaskModal}
-                    variant="card"
-                    density="compact"
                     listClassName="space-y-2"
                     draggingTaskId={draggingTaskId}
-                    highlightedTaskId={nestTargetTaskId}
-                    getItemDragProps={(task) => getDragSourceProps(task.id)}
-                    getItemDropProps={(task) => getDropTargetProps(task.id)}
+                    nestTargetTaskId={nestTargetTaskId}
+                    getDragProps={(task) => getDragSourceProps(task.id)}
+                    getDropProps={(task) => getDropTargetProps(task.id)}
                     renderTrailing={() => (
                       <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gray-400">
                         Inbox
@@ -1058,50 +934,12 @@ export default function DashboardView({
           </div>
 
           <div className="flex-1 overflow-y-auto noir-scrollbar pr-1">
-            <SimpleList
-              tasks={wrapperTasks.slice(0, 6)}
-              onTaskClick={(project) => onOpenProjectModal(project)}
-              variant="card"
-              showStatusDot={false}
-              listClassName="space-y-2.5"
-              highlightedTaskId={nestTargetTaskId}
-              getItemDropProps={(project) => getDropTargetProps(project.id)}
-              getItemClassName={() => 'p-3 hover:border-neon/35'}
-              getTitleClassName={() =>
-                'truncate text-xs font-semibold text-gray-100'
-              }
-              emptyState={
-                <div className="flex h-full min-h-[140px] items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 text-xs text-gray-500">
-                  進行中のプロジェクトはありません
-                </div>
-              }
-              renderTrailing={(project) => {
-                const progress = subTaskMap[project.id];
-                return (
-                  <span className="font-mono text-[10px] text-gray-400">
-                    {progress
-                      ? `${progress.done}/${progress.total}`
-                      : project.start_date
-                        ? getDateShortString(project.start_date)
-                        : '—'}
-                  </span>
-                );
-              }}
-              renderBottom={(project) => {
-                const progress = subTaskMap[project.id];
-                const percent =
-                  progress && progress.total > 0
-                    ? Math.round((progress.done / progress.total) * 100)
-                    : 0;
-                return (
-                  <ProgressBar
-                    percent={percent}
-                    fromColor="#3b82f6"
-                    toColor="#0070f3"
-                    fillClassName="rounded-full shadow-[0_0_6px_rgba(0,112,243,0.45)] duration-500"
-                  />
-                );
-              }}
+            <DashboardProjectList
+              projects={wrapperTasks.slice(0, 6)}
+              subTaskMap={subTaskMap}
+              nestTargetTaskId={nestTargetTaskId}
+              getDropProps={(project) => getDropTargetProps(project.id)}
+              onOpenProject={onOpenProjectModal}
             />
           </div>
         </Card>

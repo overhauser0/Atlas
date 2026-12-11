@@ -45,13 +45,8 @@ export interface VoiceTranscriptUpdate {
 }
 
 export interface UseVoiceRecognitionOptions {
-  lang?: string;
-  continuous?: boolean;
-  interimResults?: boolean;
   onTranscriptChange?: (update: VoiceTranscriptUpdate) => void;
   onError?: (message: string, errorCode: string) => void;
-  onEnd?: () => void;
-  alertOnUnsupported?: boolean;
 }
 
 export const extractTranscriptFromResults = (
@@ -76,19 +71,6 @@ export const extractTranscriptFromResults = (
     interimTranscript,
     transcript: `${finalTranscript}${interimTranscript}`,
   };
-};
-
-export const mergeVoiceTranscript = (
-  baseText: string,
-  dictatedText: string,
-): string => {
-  const spoken = dictatedText.trimStart();
-  if (!spoken) return baseText;
-  if (!baseText) return spoken;
-  if (/[\s、。！？（「『【]$/.test(baseText)) {
-    return `${baseText}${spoken}`;
-  }
-  return `${baseText} ${spoken}`;
 };
 
 export const getSpeechRecognitionErrorMessage = (
@@ -117,28 +99,16 @@ const UNSUPPORTED_MESSAGE =
 export const useVoiceRecognition = (
   options: UseVoiceRecognitionOptions = {},
 ) => {
-  const {
-    lang = 'ja-JP',
-    continuous = true,
-    interimResults = true,
-    onTranscriptChange,
-    onError,
-    onEnd,
-    alertOnUnsupported = false,
-  } = options;
+  const { onTranscriptChange, onError } = options;
 
   const [isSupported, setIsSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [interimTranscript, setInterimTranscript] = useState('');
-  const [error, setError] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const isListeningRef = useRef(false);
   const onTranscriptChangeRef = useRef(onTranscriptChange);
   const onErrorRef = useRef(onError);
-  const onEndRef = useRef(onEnd);
-  const alertOnUnsupportedRef = useRef(alertOnUnsupported);
 
   useEffect(() => {
     onTranscriptChangeRef.current = onTranscriptChange;
@@ -147,14 +117,6 @@ export const useVoiceRecognition = (
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
-
-  useEffect(() => {
-    onEndRef.current = onEnd;
-  }, [onEnd]);
-
-  useEffect(() => {
-    alertOnUnsupportedRef.current = alertOnUnsupported;
-  }, [alertOnUnsupported]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -169,25 +131,21 @@ export const useVoiceRecognition = (
     }
 
     const rec = new SpeechRecognition();
-    rec.continuous = continuous;
-    rec.interimResults = interimResults;
-    rec.lang = lang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = 'ja-JP';
 
     rec.onresult = (event) => {
       const update = extractTranscriptFromResults(event.results);
       setTranscript(update.transcript);
-      setInterimTranscript(update.interimTranscript);
-      setError(null);
       onTranscriptChangeRef.current?.(update);
     };
 
     rec.onerror = (event) => {
       isListeningRef.current = false;
       setIsListening(false);
-      setInterimTranscript('');
       const message = getSpeechRecognitionErrorMessage(event.error);
       if (message) {
-        setError(message);
         onErrorRef.current?.(message, event.error);
       }
     };
@@ -195,8 +153,6 @@ export const useVoiceRecognition = (
     rec.onend = () => {
       isListeningRef.current = false;
       setIsListening(false);
-      setInterimTranscript('');
-      onEndRef.current?.();
     };
 
     recognitionRef.current = rec;
@@ -218,17 +174,12 @@ export const useVoiceRecognition = (
       isListeningRef.current = false;
       recognitionRef.current = null;
     };
-  }, [lang, continuous, interimResults]);
+  }, []);
 
   const startListening = useCallback((): boolean => {
     const rec = recognitionRef.current;
     if (!rec) {
-      setError(UNSUPPORTED_MESSAGE);
-      if (onErrorRef.current) {
-        onErrorRef.current(UNSUPPORTED_MESSAGE, 'unsupported');
-      } else if (alertOnUnsupportedRef.current && typeof window !== 'undefined') {
-        window.alert(UNSUPPORTED_MESSAGE);
-      }
+      onErrorRef.current?.(UNSUPPORTED_MESSAGE, 'unsupported');
       return false;
     }
 
@@ -238,8 +189,6 @@ export const useVoiceRecognition = (
 
     try {
       setTranscript('');
-      setInterimTranscript('');
-      setError(null);
       rec.start();
       isListeningRef.current = true;
       setIsListening(true);
@@ -248,9 +197,7 @@ export const useVoiceRecognition = (
       console.error('Failed to start speech recognition:', startError);
       isListeningRef.current = false;
       setIsListening(false);
-      const message = '音声認識を開始できませんでした';
-      setError(message);
-      onErrorRef.current?.(message, 'start-failed');
+      onErrorRef.current?.('音声認識を開始できませんでした', 'start-failed');
       return false;
     }
   }, []);
@@ -269,32 +216,13 @@ export const useVoiceRecognition = (
     }
     isListeningRef.current = false;
     setIsListening(false);
-    setInterimTranscript('');
-  }, []);
-
-  const toggleListening = useCallback((): boolean => {
-    if (isListeningRef.current) {
-      stopListening();
-      return false;
-    }
-    return startListening();
-  }, [startListening, stopListening]);
-
-  const resetTranscript = useCallback(() => {
-    setTranscript('');
-    setInterimTranscript('');
-    setError(null);
   }, []);
 
   return {
     isSupported,
     isListening,
     transcript,
-    interimTranscript,
-    error,
     startListening,
     stopListening,
-    toggleListening,
-    resetTranscript,
   };
 };

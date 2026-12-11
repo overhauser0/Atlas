@@ -19,7 +19,7 @@ import {
 } from '@atlas/shared/date';
 import CalendarItem from '@/components/ui/CalendarItem';
 import PageHeader from '@/components/ui/PageHeader';
-import { getStatusColor } from '@/utils/piece';
+import { getStatusColor, googleEventToLifeItem } from '@/utils/piece';
 
 interface CalendarTabProps {
   appSettings: TrailsAppSettings;
@@ -68,27 +68,9 @@ export default function CalendarTab({
 
   // ========== 描画用データの内部結合 ==========
   const calendarItems = useMemo(() => {
-    const gcalItems: LifeItem[] = (googleEvents || []).map((ev) => ({
-      id: ev.id,
-      title: ev.title,
-      note: ev.note || '',
-      start_date: ev.start_date,
-      start_time: ev.start_time,
-      end_date: ev.end_date,
-      end_time: ev.end_time,
-      type: 'Event',
-      url: ev.url || '',
-      status: '',
-      area: '',
-      topics: [],
-      flags: [],
-      fkw: [],
-      prefs: [],
-      imageUrl: '',
-      iconType: 'Calendar',
-      category: [],
-      source: 'GCAL',
-    }));
+    const gcalItems: LifeItem[] = (googleEvents || []).map((ev) =>
+      googleEventToLifeItem(ev),
+    );
 
     let combined = [...data];
     if (showTasks && task) combined = [...combined, ...task];

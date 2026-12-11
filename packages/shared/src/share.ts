@@ -1,4 +1,4 @@
-import type { AtlasDevice } from './hooks/useAtlasWebSocket';
+import type { AtlasDevice } from './device';
 import { getNotionLinkById } from './notion';
 
 export type PieceShareAction =

@@ -5,7 +5,7 @@ import type {
   UpdateSparkInput,
 } from '../models/spark.model';
 import * as sparkRepository from '../repositories/spark.repository';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 
 const getSparksSyncWebhookUrl = () => {
   const url = process.env.N8N_SPARKS_SYNC_URL?.trim();
@@ -53,7 +53,7 @@ export const createSpark = async (spark: SparkInput) => {
     target_date: targetDate,
   });
   if (created) {
-    broadcast(JSON.stringify({ type: 'REFRESH_SPARKS' }));
+    broadcastEvent('REFRESH_SPARKS');
   }
   return created;
 };
@@ -67,7 +67,7 @@ export const updateSpark = async (id: string, updates: UpdateSparkInput) => {
 
   const updated = await sparkRepository.updateSpark(id, nextUpdates);
   if (updated) {
-    broadcast(JSON.stringify({ type: 'REFRESH_SPARKS' }));
+    broadcastEvent('REFRESH_SPARKS');
   }
   return updated;
 };
@@ -76,7 +76,7 @@ export const updateSpark = async (id: string, updates: UpdateSparkInput) => {
 export const consumeSpark = async (id: string) => {
   const consumed = await sparkRepository.consumeSpark(id, new Date());
   if (consumed) {
-    broadcast(JSON.stringify({ type: 'REFRESH_SPARKS' }));
+    broadcastEvent('REFRESH_SPARKS');
   }
   return consumed;
 };
@@ -87,7 +87,7 @@ export const consumeSparksBulk = async ({
 }: ConsumeSparksBulkInput) => {
   const consumed = await sparkRepository.consumeSparksBulk(ids, new Date());
   if (consumed.length > 0) {
-    broadcast(JSON.stringify({ type: 'REFRESH_SPARKS' }));
+    broadcastEvent('REFRESH_SPARKS');
   }
   return consumed;
 };
@@ -96,7 +96,7 @@ export const consumeSparksBulk = async ({
 export const deleteSpark = async (id: string) => {
   const deleted = await sparkRepository.deleteSpark(id);
   if (deleted) {
-    broadcast(JSON.stringify({ type: 'REFRESH_SPARKS' }));
+    broadcastEvent('REFRESH_SPARKS');
   }
   return deleted;
 };
@@ -122,7 +122,7 @@ export const syncSparks = async () => {
     webhookResponse = text || null;
   }
 
-  broadcast(JSON.stringify({ type: 'REFRESH_SPARKS' }));
+  broadcastEvent('REFRESH_SPARKS');
 
   return {
     syncedAt: new Date().toISOString(),

@@ -1,12 +1,16 @@
 FROM node:20-slim AS builder
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+COPY atlas-server/package.json atlas-server/package-lock.json ./atlas-server/
+WORKDIR /app/atlas-server
 RUN npm ci
 
-COPY tsconfig.json ./
-COPY src ./src
+WORKDIR /app
+COPY packages/shared/src ./packages/shared/src
+COPY atlas-server/tsconfig.json ./atlas-server/
+COPY atlas-server/src ./atlas-server/src
 
+WORKDIR /app/atlas-server
 RUN npm run typecheck && npm run build
 
 FROM node:20-slim AS runner
@@ -14,10 +18,10 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-COPY package.json package-lock.json ./
+COPY atlas-server/package.json atlas-server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/atlas-server/dist ./dist
 
 USER node
 EXPOSE 5675

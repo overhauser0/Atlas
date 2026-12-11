@@ -11,16 +11,18 @@ import * as pieceRepository from '../repositories/piece.repository';
 import * as personRepository from '../repositories/person.repository';
 import * as notificationService from './notification.service';
 import { syncNotionToLocal } from './sync.service';
+import { getCalendarDateKey } from '@atlas/shared/date';
 import { convertMarkdownToNotionBlocks } from '../utils/markdownToNotionBlocks';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 
-export class PieceServiceError extends Error {
+import { AppError } from '../utils/app-error';
+
+export class PieceServiceError extends AppError {
   constructor(
     public readonly status: 400 | 404,
     message: string,
   ) {
-    super(message);
-    this.name = 'PieceServiceError';
+    super(status, message);
   }
 }
 
@@ -38,12 +40,12 @@ export const createNewPiece = async (piece: Piece) => {
       dbPiece,
       new Date(),
     );
-    broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+    broadcastEvent('REFRESH_PIECES');
     return result;
   } else {
     // ローカル専用タスクとして保存
     const result = await pieceRepository.insertLocalPiece(dbPiece);
-    broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+    broadcastEvent('REFRESH_PIECES');
     return result;
   }
 };
@@ -71,7 +73,7 @@ export const createPiecesBulk = async (pieces: Piece[]) => {
     piecesToCreate as DbPiece[],
   );
 
-  broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+  broadcastEvent('REFRESH_PIECES');
 
   return insertedPieces;
 };
@@ -136,7 +138,7 @@ export const updatePiece = async (id: string, payload: Partial<Piece>) => {
     throw new Error('Source (NOTION or LOCAL) is required to update a piece');
   }
 
-  broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+  broadcastEvent('REFRESH_PIECES');
   return result;
 };
 
@@ -197,7 +199,7 @@ export const deletePiece = async (id: string) => {
     await pieceRepository.deleteLocalPiece(id);
   }
 
-  broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+  broadcastEvent('REFRESH_PIECES');
   return { success: true, id, source: piece.source };
 };
 
@@ -208,14 +210,7 @@ export const getPieceById = async (id: string) => {
 export const rescheduleOverduePiecesToToday = async () => {
   await syncNotionToLocal();
 
-  const todayStr = new Intl.DateTimeFormat('ja-JP', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    timeZone: 'Asia/Tokyo',
-  })
-    .format(new Date())
-    .replace(/\//g, '-');
+  const todayStr = getCalendarDateKey(new Date()) ?? '';
 
   const overduePieces = await pieceRepository.getPieces({
     area: 'Work',
@@ -264,7 +259,7 @@ export const rescheduleOverduePiecesToToday = async () => {
       console.error(`Error updating piece ${piece.id}:`, error);
     }
   }
-  broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+  broadcastEvent('REFRESH_PIECES');
   return updatedPieces;
 };
 
@@ -349,7 +344,7 @@ export async function promoteLocalPiece(localId: string, localPiece: Piece) {
   await deletePiece(localId);
 
   if (migratedPersonLinks.length > 0) {
-    broadcast(JSON.stringify({ type: 'REFRESH_PEOPLE' }));
+    broadcastEvent('REFRESH_PEOPLE');
   }
 
   return notionPiece;

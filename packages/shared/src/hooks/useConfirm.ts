@@ -12,15 +12,7 @@ interface ConfirmState {
   resolve: ((value: boolean) => void) | null;
 }
 
-export interface UseConfirmOptions {
-  defaultConfirmText?: string;
-  defaultCancelText?: string;
-}
-
-export function useConfirm(options: UseConfirmOptions = {}) {
-  const defaultConfirmText = options.defaultConfirmText ?? 'Yes';
-  const defaultCancelText = options.defaultCancelText ?? 'Cancel';
-
+export function useConfirm() {
   const [confirmState, setConfirmState] = useState<ConfirmState>({
     isOpen: false,
     title: '',
@@ -32,8 +24,8 @@ export function useConfirm(options: UseConfirmOptions = {}) {
     (
       title: string,
       message: ReactNode,
-      confirmText = defaultConfirmText,
-      cancelText = defaultCancelText,
+      confirmText?: string,
+      cancelText?: string,
     ): Promise<boolean> =>
       new Promise((resolve) => {
         setConfirmState({
@@ -45,7 +37,7 @@ export function useConfirm(options: UseConfirmOptions = {}) {
           resolve,
         });
       }),
-    [defaultConfirmText, defaultCancelText],
+    [],
   );
 
   const handleConfirm = useCallback(() => {

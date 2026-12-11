@@ -1,32 +1,16 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
-  AlignLeft,
-  ArrowDownToLine,
-  Briefcase,
   Calendar,
-  CheckSquare,
   ChevronDown,
   CornerLeftUp,
   ExternalLink,
-  Eye,
-  FileText,
   FolderKanban,
-  Info,
-  Leaf,
   LinkIcon,
-  ListTodo,
-  Loader2,
-  Minimize2,
   MessageSquare,
   MonitorUp,
-  PenLine,
-  Save,
-  Sparkles,
-  Tag,
   Text,
-  X,
 } from 'lucide-react';
 import type { Task, TaskStatus } from '@/types';
 import ConfirmModal from '@/components/modals/ConfirmModal';
@@ -43,32 +27,27 @@ import {
   normalizeScheduleForApi,
 } from '@atlas/shared/date';
 import { atlasFetch } from '@atlas/shared/api';
-import { toggleChecklistLine } from '@atlas/shared/markdown';
 import {
   PIECE_NOTE_MAX_LENGTH,
   appendPieceMarkdownBlocks,
-  fetchPieceBlocks,
-  type NotionBlock,
 } from '@atlas/shared/notion';
-import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
+import type { AtlasDevice } from '@atlas/shared/device';
 import { buildPieceShareActions } from '@atlas/shared/share';
+import { useClickOutside } from '@atlas/shared/hooks/useClickOutside';
+import { useNotionBlocks } from '@atlas/shared/hooks/useNotionBlocks';
 import { triggerHaptics } from '@/lib/haptics';
-import { formatMarkdown } from '@/utils/formatMarkdown';
+import { useMarkdownEditor } from '@/hooks/useMarkdownEditor';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import ApplyTaskPresetModal from '@/components/modals/ApplyTaskPresetModal';
-import MarkdownPreview from '@/components/ui/MarkdownPreview';
-import NotionBodyViewer from './task-modal/NotionBodyViewer';
 import ParentTaskPickerModal from './task-modal/ParentTaskPickerModal';
-import ShareMenuButton from './task-modal/ShareMenuButton';
+import TaskDetailView, {
+  type TaskEditFormState,
+} from './task-modal/TaskDetailView';
 import TaskModalHeader from './task-modal/TaskModalHeader';
-import TaskMoreMenuButton from './task-modal/TaskMoreMenuButton';
-import TaskScheduleSection from './task-modal/TaskScheduleSection';
 
 const TASK_STATUSES = ['INBOX', 'Waiting', 'Going', 'Wrapper', 'Done'] as const;
-const PIECE_AREAS = ['Work', 'Life'] as const;
-const PIECE_TYPES = ['Task', 'Event', 'Note', 'Memo'] as const;
 
-type PieceArea = (typeof PIECE_AREAS)[number];
+type PieceArea = 'Work' | 'Life';
 
 export interface TaskSavePayload {
   title: string;
@@ -138,23 +117,7 @@ export default function TaskModal({
   const { addToast } = useToast();
   const { confirm, confirmProps } = useConfirm();
 
-  const [editForm, setEditForm] = useState<{
-    title: string;
-    note: string;
-    area: PieceArea;
-    status: TaskStatus;
-    start_date: string | null;
-    start_time: string | null;
-    end_date: string | null;
-    end_time: string | null;
-    source: string;
-    id: string;
-    url: string;
-    topics: string[];
-    type: string;
-    fkw: string[];
-    parent_id: string | null;
-  }>({
+  const [editForm, setEditForm] = useState<TaskEditFormState>({
     title: '',
     note: '',
     area: 'Work',
@@ -171,7 +134,6 @@ export default function TaskModal({
     fkw: [],
     parent_id: null,
   });
-  const [isSaving] = useState(false);
   const [internalMode, setInternalMode] = useState(mode);
   const [isDetailMode, setIsDetailMode] = useState(false);
   const [isUrlInputOpen, setIsUrlInputOpen] = useState(false);
@@ -194,31 +156,45 @@ export default function TaskModal({
     }, 100);
   };
 
-  // Notion Body Blocks state (詳細編集モード用：最大2階層一括取得、3階層以降はボタン取得)
-  const [notionBlocks, setNotionBlocks] = useState<NotionBlock[] | null>(null);
-  const [isLoadingBlocks, setIsLoadingBlocks] = useState(false);
-  const [blocksError, setBlocksError] = useState('');
   const [isMovingNoteToBody, setIsMovingNoteToBody] = useState(false);
-  const [noteEditorMode, setNoteEditorMode] = useState<'edit' | 'preview'>(
-    'edit',
+
+  const isExistingNotionPiece = Boolean(
+    internalMode === 'edit' &&
+      task?.id &&
+      editForm.id &&
+      editForm.source === 'NOTION',
   );
-  const [isFormattingNote, setIsFormattingNote] = useState(false);
-  const loadedBlocksPieceIdRef = useRef<string | null>(null);
-  const detailNoteTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const isFormattingNoteRef = useRef(false);
-  const isMountedRef = useRef(true);
-  const noteValueRef = useRef(editForm.note);
-  const noteEditorModeRef = useRef(noteEditorMode);
 
-  noteValueRef.current = editForm.note;
-  noteEditorModeRef.current = noteEditorMode;
+  const {
+    blocks: notionBlocks,
+    isLoading: isLoadingBlocks,
+    error: blocksError,
+    loadBlocks: loadNotionBlocks,
+    resetBlocks: resetNotionBlocks,
+  } = useNotionBlocks({
+    pieceId: editForm.id,
+    enabled: isOpen && isDetailMode && isExistingNotionPiece,
+  });
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
+  const {
+    editorMode: noteEditorMode,
+    setEditorMode: setNoteEditorMode,
+    isFormatting: isFormattingNote,
+    textareaRef: detailNoteTextareaRef,
+    handleFormatMarkdown: handleFormatDetailNote,
+    handleSwitchToPreview: handleSwitchDetailNoteToPreview,
+    handleToggleChecklist: handleToggleDetailNoteChecklist,
+    handleInsertChecklist: handleInsertDetailNoteChecklist,
+    resetEditor: resetNoteEditor,
+  } = useMarkdownEditor({
+    value: editForm.note,
+    onChange: (nextNote) => setEditForm((prev) => ({ ...prev, note: nextNote })),
+    onChangeFromSnapshot: (snapshot, formatted) =>
+      setEditForm((prev) =>
+        prev.note === snapshot ? { ...prev, note: formatted } : prev,
+      ),
+    addToast,
+  });
 
   useEffect(() => {
     if (isOpen) {
@@ -253,22 +229,10 @@ export default function TaskModal({
     setIsStatusMenuOpen(false);
     if (!isOpen) setIsTaskPresetModalOpen(false);
     setIsParentSelectorOpen(false);
-    setNotionBlocks(null);
-    setBlocksError('');
-    setIsLoadingBlocks(false);
     setIsMovingNoteToBody(false);
-    setNoteEditorMode('edit');
-    setIsFormattingNote(false);
-    isFormattingNoteRef.current = false;
-    loadedBlocksPieceIdRef.current = null;
-  }, [isOpen, mode, task]);
-
-  const isExistingNotionPiece = Boolean(
-    internalMode === 'edit' &&
-      task?.id &&
-      editForm.id &&
-      editForm.source === 'NOTION',
-  );
+    resetNotionBlocks();
+    resetNoteEditor('edit');
+  }, [isOpen, mode, task, resetNotionBlocks, resetNoteEditor]);
 
   const shareActions = buildPieceShareActions({
     pieceId: internalMode === 'edit' ? task?.id || editForm.id : null,
@@ -277,73 +241,11 @@ export default function TaskModal({
     otherDevices,
   });
 
-  const loadNotionBlocks = useCallback(
-    async (pieceId: string, signal?: AbortSignal) => {
-      setIsLoadingBlocks(true);
-      setBlocksError('');
-      try {
-        const blocks = await fetchPieceBlocks(pieceId, { depth: 2, signal });
-        if (signal?.aborted) return;
-        setNotionBlocks(blocks);
-        loadedBlocksPieceIdRef.current = pieceId;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-        console.error('Failed to load Notion blocks:', error);
-        setBlocksError('Notion 本文の取得に失敗しました');
-      } finally {
-        if (!signal?.aborted) {
-          setIsLoadingBlocks(false);
-        }
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!isOpen || !isDetailMode || !isExistingNotionPiece) return;
-    if (loadedBlocksPieceIdRef.current === editForm.id) return;
-
-    const controller = new AbortController();
-    void loadNotionBlocks(editForm.id, controller.signal);
-    return () => controller.abort();
-  }, [
-    isOpen,
-    isDetailMode,
-    isExistingNotionPiece,
-    editForm.id,
-    loadNotionBlocks,
+  useClickOutside([
+    { ref: shareMenuRef, onOutside: () => setIsShareMenuOpen(false) },
+    { ref: moreMenuRef, onOutside: () => setIsMoreMenuOpen(false) },
+    { ref: statusMenuRef, onOutside: () => setIsStatusMenuOpen(false) },
   ]);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        shareMenuRef.current &&
-        !shareMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsShareMenuOpen(false);
-      }
-      if (
-        moreMenuRef.current &&
-        !moreMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsMoreMenuOpen(false);
-      }
-      if (
-        statusMenuRef.current &&
-        !statusMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsStatusMenuOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
 
   const { isInvalid: hasInvalidSchedule } = getScheduleRangeValidation({
     start_date: editForm.start_date,
@@ -459,115 +361,6 @@ export default function TaskModal({
     }
   };
 
-  const handleFormatDetailNote = useCallback(async () => {
-    if (isFormattingNoteRef.current) return;
-    const snapshot = noteValueRef.current;
-    if (!snapshot.trim()) return;
-
-    isFormattingNoteRef.current = true;
-    setIsFormattingNote(true);
-    try {
-      const el = detailNoteTextareaRef.current;
-      const cursorOffset = el?.selectionStart ?? undefined;
-      const result = await formatMarkdown(snapshot, { cursorOffset });
-
-      if (!isMountedRef.current) return;
-
-      if (result.changed) {
-        if (noteValueRef.current !== snapshot) return;
-        setEditForm((prev) =>
-          prev.note === snapshot ? { ...prev, note: result.formatted } : prev,
-        );
-        triggerHaptics(8);
-        addToast('Markdown を整形しました', 'info');
-
-        if (el && typeof result.cursorOffset === 'number') {
-          const nextCursor = result.cursorOffset;
-          requestAnimationFrame(() => {
-            if (isMountedRef.current && noteEditorModeRef.current === 'edit') {
-              el.focus();
-              el.setSelectionRange(nextCursor, nextCursor);
-            }
-          });
-        }
-      } else {
-        addToast('すでに整形済みです', 'info');
-      }
-    } catch (error) {
-      console.error('Detail note Markdown format failed:', error);
-      if (isMountedRef.current) {
-        addToast('Markdown の整形に失敗しました', 'alert');
-      }
-    } finally {
-      isFormattingNoteRef.current = false;
-      if (isMountedRef.current) {
-        setIsFormattingNote(false);
-      }
-    }
-  }, [addToast]);
-
-  const handleSwitchDetailNoteToPreview = useCallback(async () => {
-    if (noteEditorModeRef.current === 'preview' || isFormattingNoteRef.current)
-      return;
-
-    const snapshot = noteValueRef.current;
-    if (!snapshot.trim()) {
-      setNoteEditorMode('preview');
-      return;
-    }
-
-    isFormattingNoteRef.current = true;
-    setIsFormattingNote(true);
-    try {
-      const result = await formatMarkdown(snapshot);
-      if (!isMountedRef.current) return;
-      if (result.changed) {
-        setEditForm((prev) =>
-          prev.note === snapshot ? { ...prev, note: result.formatted } : prev,
-        );
-      }
-    } catch (error) {
-      console.error('Detail note auto-format on preview failed:', error);
-    } finally {
-      isFormattingNoteRef.current = false;
-      if (isMountedRef.current) {
-        setIsFormattingNote(false);
-        setNoteEditorMode('preview');
-      }
-    }
-  }, []);
-
-  const handleToggleDetailNoteChecklist = useCallback((lineIndex: number) => {
-    setEditForm((prev) => {
-      const nextNote = toggleChecklistLine(prev.note, lineIndex);
-      if (nextNote === prev.note) return prev;
-      return { ...prev, note: nextNote };
-    });
-  }, []);
-
-  const handleInsertDetailNoteChecklist = useCallback(() => {
-    const el = detailNoteTextareaRef.current;
-    const currentNote = noteValueRef.current;
-    if (!el) {
-      setEditForm((prev) => ({
-        ...prev,
-        note: prev.note ? `${prev.note.trimEnd()}\n- [ ] ` : '- [ ] ',
-      }));
-      return;
-    }
-    const start = el.selectionStart ?? currentNote.length;
-    const end = el.selectionEnd ?? currentNote.length;
-    const prefix =
-      start > 0 && currentNote[start - 1] !== '\n' ? '\n- [ ] ' : '- [ ] ';
-    const next = `${currentNote.slice(0, start)}${prefix}${currentNote.slice(end)}`;
-    setEditForm((prev) => ({ ...prev, note: next }));
-    requestAnimationFrame(() => {
-      el.focus();
-      const cursor = start + prefix.length;
-      el.setSelectionRange(cursor, cursor);
-    });
-  }, []);
-
   const handleDelete = async () => {
     if (!task?.id) return;
     if (
@@ -642,9 +435,7 @@ export default function TaskModal({
       ...prev,
       id: '',
     }));
-    setNotionBlocks(null);
-    setBlocksError('');
-    loadedBlocksPieceIdRef.current = null;
+    resetNotionBlocks();
     addToast('タスクを複製しました。編集して保存してください。', 'info');
   };
 
@@ -858,447 +649,57 @@ export default function TaskModal({
   // Detail Edit Mode (Fullscreen)
   // ============================================================================
   if (isDetailMode) {
-    const detailIcon =
-      editForm.type === 'Event' ? (
-        <Calendar className="w-5 h-5" />
-      ) : editForm.type === 'Note' || editForm.type === 'Memo' ? (
-        <FileText className="w-5 h-5" />
-      ) : (
-        <CheckSquare className="w-5 h-5" />
-      );
-
     return (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="task-detail-modal-title"
-        className="fixed inset-0 z-50 flex flex-col bg-black/95 backdrop-blur-xl text-white"
-      >
-        <div className="mx-auto flex h-full w-full max-w-7xl flex-col overflow-hidden px-4 pt-3.5 md:px-8 md:pt-6 md:pb-6">
-          {/* Header */}
-          <header className="mb-4 flex items-center justify-between gap-3 border-b border-white/10 pb-3.5 shrink-0">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <div className="rounded-xl border border-neon/25 bg-neon/10 p-2 text-neon shrink-0">
-                {detailIcon}
-              </div>
-              <div className="min-w-0">
-                <h2
-                  id="task-detail-modal-title"
-                  className="truncate text-base md:text-lg font-bold text-white"
-                >
-                  {editForm.title ||
-                    (internalMode === 'edit' ? '詳細編集' : '新規作成')}
-                </h2>
-                <p className="text-[11px] font-medium text-gray-500">
-                  {editForm.source === 'NOTION'
-                    ? 'Notion Piece'
-                    : 'Local Piece'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsShareMenuOpen(false);
-                  setIsMoreMenuOpen(false);
-                  setIsStatusMenuOpen(false);
-                  setIsDetailMode(false);
-                }}
-                aria-label="コンパクト表示に戻す"
-                title="コンパクト表示に戻す"
-                className="noir-icon-btn"
-              >
-                <Minimize2 className="h-4 w-4" />
-              </button>
-
-              <ShareMenuButton
-                actions={shareActions}
-                isOpen={isShareMenuOpen}
-                menuRef={shareMenuRef}
-                onToggle={() => {
-                  setIsMoreMenuOpen(false);
-                  setIsStatusMenuOpen(false);
-                  setIsShareMenuOpen((prev) => !prev);
-                }}
-                onCloseMenu={() => setIsShareMenuOpen(false)}
-                onSendToPC={onSendToPC}
-                onSendToDevice={onSendToDevice}
-                onAfterSendToPC={onClose}
-                iconClassName="h-4 w-4"
-              />
-
-              {internalMode === 'edit' && task?.id && (
-                <TaskMoreMenuButton
-                  source={editForm.source}
-                  isOpen={isMoreMenuOpen}
-                  menuRef={moreMenuRef}
-                  onToggle={() => {
-                    setIsShareMenuOpen(false);
-                    setIsStatusMenuOpen(false);
-                    setIsMoreMenuOpen((prev) => !prev);
-                  }}
-                  onCloseMenu={() => setIsMoreMenuOpen(false)}
-                  onOpenFocus={() => onOpenFocusModal(task)}
-                  onDuplicate={handleDuplicate}
-                  onOpenParentSelector={() => setIsParentSelectorOpen(true)}
-                  onOpenPresetModal={() => setIsTaskPresetModalOpen(true)}
-                  onPromote={() => void handlePromote()}
-                  onDelete={() => void handleDelete()}
-                  iconClassName="h-4 w-4"
-                />
-              )}
-
-              <button
-                type="button"
-                onClick={() => void handleSave()}
-                disabled={
-                  isSaving ||
-                  isMovingNoteToBody ||
-                  isFormattingNote ||
-                  hasInvalidSchedule ||
-                  isNoteTooLong
-                }
-                title="Save Task (Ctrl+Enter)"
-                className="bg-neon text-white font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-xs md:text-sm shadow-[0_0_15px_rgba(0,112,243,0.3)] hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
-              >
-                <Save className="h-4 w-4" />
-                <span className="hidden sm:inline">Save</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="noir-icon-btn"
-                title="閉じる (Esc)"
-                aria-label="閉じる"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </header>
-
-          {/* Body: 2-pane responsive grid */}
-          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto noir-scrollbar md:overflow-hidden">
-            <div className="grid w-full flex-1 grid-cols-1 gap-4 pb-10 md:h-full md:grid-cols-12 md:gap-5 md:overflow-hidden md:pb-0">
-              {/* Left Pane: Basic Info (Title / Area / Status / Type) & Schedule */}
-              <div className="md:col-span-5 lg:col-span-4 space-y-4 md:overflow-y-auto noir-scrollbar md:pr-1">
-                <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-4">
-                  <span className="noir-label block">Basic Info</span>
-
-                  <input
-                    type="text"
-                    value={editForm.title}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, title: e.target.value })
-                    }
-                    placeholder="Task title..."
-                    aria-label="Title"
-                    className="w-full bg-transparent font-bold text-xl text-white placeholder:text-gray-600 focus:outline-none border-b border-white/10 focus:border-neon pb-2 transition-colors"
-                  />
-
-                  {internalMode === 'create' && (
-                    <div className="flex gap-2 p-1 bg-black/50 rounded-xl border border-white/10">
-                      {(['LOCAL', 'NOTION'] as const).map((src) => (
-                        <button
-                          key={src}
-                          type="button"
-                          onClick={() =>
-                            setEditForm({ ...editForm, source: src })
-                          }
-                          className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold tracking-[0.2em] transition-all ${
-                            editForm.source === src
-                              ? 'bg-white/10 text-white shadow-sm'
-                              : 'text-gray-500 hover:text-gray-300'
-                          }`}
-                        >
-                          {src}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Area */}
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-semibold text-gray-400">
-                      Area
-                    </span>
-                    <div
-                      role="group"
-                      aria-label="Area"
-                      className="grid grid-cols-2 gap-1.5 p-1 bg-black/50 rounded-xl border border-white/10"
-                    >
-                      {PIECE_AREAS.map((area) => {
-                        const isSelected = editForm.area === area;
-                        return (
-                          <button
-                            key={area}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => setEditForm({ ...editForm, area })}
-                            className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
-                              isSelected
-                                ? 'bg-white/12 text-white shadow-sm'
-                                : 'text-gray-500 hover:text-gray-300'
-                            }`}
-                          >
-                            {area === 'Work' ? (
-                              <Briefcase className="w-3.5 h-3.5 text-sky-400" />
-                            ) : (
-                              <Leaf className="w-3.5 h-3.5 text-emerald-400" />
-                            )}
-                            {area}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Status & Type */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1.5 min-w-0">
-                      <span className="text-[11px] font-semibold text-gray-400">
-                        Status
-                      </span>
-                      {renderStatusSelect()}
-                    </div>
-
-                    <div className="space-y-1.5 min-w-0">
-                      <label
-                        htmlFor="gleis-detail-type-select"
-                        className="block text-[11px] font-semibold text-gray-400"
-                      >
-                        Type
-                      </label>
-                      <div className="relative">
-                        <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                        <select
-                          id="gleis-detail-type-select"
-                          aria-label="Type"
-                          value={editForm.type || 'Task'}
-                          onChange={(e) =>
-                            setEditForm({ ...editForm, type: e.target.value })
-                          }
-                          className="w-full appearance-none rounded-xl border border-white/10 bg-black/50 py-3 pl-9 pr-8 text-sm font-medium text-white scheme-dark transition-colors hover:border-white/30 focus:border-neon focus:outline-none"
-                        >
-                          {PIECE_TYPES.map((pieceType) => (
-                            <option
-                              key={pieceType}
-                              value={pieceType}
-                              className="bg-zinc-900 text-white"
-                            >
-                              {pieceType}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Schedule */}
-                <TaskScheduleSection
-                  startDate={editForm.start_date}
-                  startTime={editForm.start_time}
-                  endDate={editForm.end_date}
-                  endTime={editForm.end_time}
-                  onChange={(updates) =>
-                    setEditForm((prev) => ({ ...prev, ...updates }))
-                  }
-                />
-              </div>
-
-              {/* Right Pane: Note & Notion Body */}
-              <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto noir-scrollbar md:pr-1">
-                {/* Note Card */}
-                <section
-                  className={`rounded-2xl border border-white/10 bg-white/[0.04] p-5 md:p-6 flex flex-col gap-3 ${
-                    isExistingNotionPiece ? '' : 'flex-1'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-2">
-                      <AlignLeft className="w-3.5 h-3.5 text-neon" />
-                      <label
-                        htmlFor="gleis-detail-note-textarea"
-                        className="noir-label"
-                      >
-                        Note
-                      </label>
-                      <span
-                        className={`font-mono text-[11px] ${
-                          isNoteTooLong
-                            ? 'text-red-400 font-bold'
-                            : noteLength >= 800
-                              ? 'text-amber-400'
-                              : 'text-gray-500'
-                        }`}
-                      >
-                        {noteLength} / {PIECE_NOTE_MAX_LENGTH}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {/* Edit / Preview 切替 */}
-                      <div className="flex items-center bg-black/40 p-0.5 rounded-xl border border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => setNoteEditorMode('edit')}
-                          disabled={isFormattingNote}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                            noteEditorMode === 'edit'
-                              ? 'bg-white/15 text-white'
-                              : 'text-gray-400 hover:text-gray-200'
-                          }`}
-                          title="編集モード"
-                        >
-                          <PenLine className="w-3 h-3" />
-                          <span className="hidden sm:inline">Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleSwitchDetailNoteToPreview()}
-                          disabled={isFormattingNote}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                            noteEditorMode === 'preview'
-                              ? 'bg-neon/20 text-neon'
-                              : 'text-gray-400 hover:text-gray-200'
-                          }`}
-                          title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span className="hidden sm:inline">Preview</span>
-                        </button>
-                      </div>
-
-                      {noteEditorMode === 'edit' && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={handleInsertDetailNoteChecklist}
-                            className="p-1.5 text-gray-400 hover:text-neon hover:bg-white/5 rounded-lg transition-colors"
-                            title="チェックリスト行を挿入 (- [ ])"
-                            aria-label="チェックリスト行を挿入"
-                          >
-                            <ListTodo className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleFormatDetailNote()}
-                            disabled={
-                              isFormattingNote ||
-                              isMovingNoteToBody ||
-                              !editForm.note.trim()
-                            }
-                            className="p-1.5 text-gray-400 hover:text-neon hover:bg-white/5 rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
-                            title="Markdown を整形 (Prettier)"
-                            aria-label="Markdown を整形"
-                          >
-                            <Sparkles
-                              className={`w-3.5 h-3.5 ${
-                                isFormattingNote
-                                  ? 'animate-pulse text-neon'
-                                  : ''
-                              }`}
-                            />
-                          </button>
-                        </>
-                      )}
-
-                      {isExistingNotionPiece && editForm.note.trim() && (
-                        <button
-                          type="button"
-                          onClick={() => void handleMoveNoteToBody()}
-                          disabled={isMovingNoteToBody || isFormattingNote}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-neon/20 disabled:opacity-50 transition-colors"
-                          title="Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします"
-                        >
-                          {isMovingNoteToBody ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <ArrowDownToLine className="w-3.5 h-3.5" />
-                          )}
-                          <span>Bodyへ移動</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {noteEditorMode === 'edit' ? (
-                    <textarea
-                      ref={detailNoteTextareaRef}
-                      id="gleis-detail-note-textarea"
-                      value={editForm.note}
-                      onChange={(e) =>
-                        setEditForm({ ...editForm, note: e.target.value })
-                      }
-                      placeholder="Add a note... (- [ ] でチェックリスト作成)"
-                      className={`w-full rounded-xl border bg-black/40 p-3.5 text-sm md:text-base leading-relaxed text-gray-100 placeholder:text-gray-600 focus:outline-none noir-scrollbar ${
-                        isNoteTooLong
-                          ? 'border-red-500/60 focus:border-red-400'
-                          : 'border-white/10 focus:border-neon'
-                      } ${
-                        isExistingNotionPiece
-                          ? 'min-h-[160px] resize-y'
-                          : 'flex-1 min-h-[300px] resize-y md:resize-none'
-                      }`}
-                    />
-                  ) : (
-                    <div
-                      className={`w-full rounded-xl border bg-black/40 p-3.5 overflow-y-auto noir-scrollbar ${
-                        isNoteTooLong
-                          ? 'border-red-500/60'
-                          : 'border-white/10'
-                      } ${
-                        isExistingNotionPiece
-                          ? 'min-h-[160px] max-h-[360px]'
-                          : 'flex-1 min-h-[300px]'
-                      }`}
-                    >
-                      <MarkdownPreview
-                        content={editForm.note}
-                        onToggleChecklist={handleToggleDetailNoteChecklist}
-                      />
-                    </div>
-                  )}
-                  {isNoteTooLong && (
-                    <p role="alert" className="text-xs text-red-400">
-                      メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
-                      {isExistingNotionPiece
-                        ? '「Bodyへ移動」で Notion 本文へ退避できます。'
-                        : ''}
-                    </p>
-                  )}
-                </section>
-
-                {/* Notion Body (最大2階層一括取得、3階層以降は + NESTED ボタンで都度取得) */}
-                {isExistingNotionPiece && (
-                  <NotionBodyViewer
-                    blocks={notionBlocks}
-                    isLoading={isLoadingBlocks}
-                    error={blocksError}
-                    onRefresh={() => void loadNotionBlocks(editForm.id)}
-                    onFetchChildren={(blockId) =>
-                      fetchPieceBlocks(blockId, { depth: 1 })
-                    }
-                  />
-                )}
-
-                {internalMode === 'create' && editForm.source === 'NOTION' && (
-                  <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-gray-400">
-                    <Info className="w-4 h-4 shrink-0 text-neon" />
-                    <span>
-                      保存後に Notion 本文の閲覧が利用できるようになります。
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </main>
-        </div>
-
-        {sharedSubModals}
-      </div>
+      <TaskDetailView
+        internalMode={internalMode}
+        task={task}
+        editForm={editForm}
+        setEditForm={setEditForm}
+        isExistingNotionPiece={isExistingNotionPiece}
+        noteLength={noteLength}
+        isNoteTooLong={isNoteTooLong}
+        hasInvalidSchedule={hasInvalidSchedule}
+        isMovingNoteToBody={isMovingNoteToBody}
+        noteEditorMode={noteEditorMode}
+        setNoteEditorMode={setNoteEditorMode}
+        isFormattingNote={isFormattingNote}
+        detailNoteTextareaRef={detailNoteTextareaRef}
+        handleFormatDetailNote={handleFormatDetailNote}
+        handleSwitchDetailNoteToPreview={handleSwitchDetailNoteToPreview}
+        handleToggleDetailNoteChecklist={handleToggleDetailNoteChecklist}
+        handleInsertDetailNoteChecklist={handleInsertDetailNoteChecklist}
+        handleMoveNoteToBody={handleMoveNoteToBody}
+        notionBlocks={notionBlocks}
+        isLoadingBlocks={isLoadingBlocks}
+        blocksError={blocksError}
+        onRefreshBlocks={() => void loadNotionBlocks(editForm.id)}
+        shareActions={shareActions}
+        isShareMenuOpen={isShareMenuOpen}
+        setIsShareMenuOpen={setIsShareMenuOpen}
+        shareMenuRef={shareMenuRef}
+        isMoreMenuOpen={isMoreMenuOpen}
+        setIsMoreMenuOpen={setIsMoreMenuOpen}
+        moreMenuRef={moreMenuRef}
+        setIsStatusMenuOpen={setIsStatusMenuOpen}
+        onExitDetailMode={() => {
+          setIsShareMenuOpen(false);
+          setIsMoreMenuOpen(false);
+          setIsStatusMenuOpen(false);
+          setIsDetailMode(false);
+        }}
+        onSave={handleSave}
+        onClose={onClose}
+        onSendToPC={onSendToPC}
+        onSendToDevice={onSendToDevice}
+        onOpenFocusModal={onOpenFocusModal}
+        onDuplicate={handleDuplicate}
+        onOpenParentSelector={() => setIsParentSelectorOpen(true)}
+        onOpenPresetModal={() => setIsTaskPresetModalOpen(true)}
+        onPromote={handlePromote}
+        onDelete={handleDelete}
+        renderStatusSelect={renderStatusSelect}
+        sharedSubModals={sharedSubModals}
+      />
     );
   }
 
@@ -1599,15 +1000,12 @@ export default function TaskModal({
           type="button"
           onClick={() => void handleSave()}
           disabled={
-            isSaving ||
-            isMovingNoteToBody ||
-            hasInvalidSchedule ||
-            isNoteTooLong
+            isMovingNoteToBody || hasInvalidSchedule || isNoteTooLong
           }
           title="Save Task (Ctrl+Enter)"
           className="w-full bg-neon text-white font-bold py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
         >
-          {isSaving ? 'Saving...' : 'Save Task'}
+          Save Task
         </button>
       </div>
 

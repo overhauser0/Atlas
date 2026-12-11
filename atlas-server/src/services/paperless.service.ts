@@ -2,7 +2,7 @@
 
 import * as paperlessRepository from '../repositories/paperless.repository';
 import { PaperlessDocumentInput } from '../models/paperless.model';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 import axios, { AxiosResponse } from 'axios';
 
 // Paperless-ngxへのアクセス設定（.envに追記が必要です）
@@ -115,7 +115,7 @@ export const handleWebhookUpsert = async (payload: PaperlessWebhookPayload) => {
     await paperlessRepository.upsertPaperlessDocument(documentInput);
 
   // Gleisの「Documents View」を開いているブラウザがあれば即座にリロードさせる
-  broadcast(JSON.stringify({ type: 'REFRESH_DOCUMENTS' }));
+  broadcastEvent('REFRESH_DOCUMENTS');
 
   return result;
 };
@@ -126,7 +126,7 @@ export const handleWebhookUpsert = async (payload: PaperlessWebhookPayload) => {
  */
 export const handleWebhookDelete = async (paperlessId: number) => {
   const result = await paperlessRepository.deletePaperlessDocument(paperlessId);
-  broadcast(JSON.stringify({ type: 'REFRESH_DOCUMENTS' }));
+  broadcastEvent('REFRESH_DOCUMENTS');
   return result;
 };
 
@@ -206,7 +206,7 @@ export const syncAllDocuments = async () => {
     console.log(
       `✅ 同期完了: ${totalSynced} 件のドキュメントをキャッシュしました。`,
     );
-    broadcast(JSON.stringify({ type: 'REFRESH_DOCUMENTS' }));
+    broadcastEvent('REFRESH_DOCUMENTS');
 
     return { success: true, totalSynced };
   } catch (error) {

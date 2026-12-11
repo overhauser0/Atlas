@@ -6,8 +6,8 @@ import {
   addCalendarDays,
   getCalendarDateKey,
   getThisWeekMondayDateKey,
-  isOverdue,
 } from '@atlas/shared/date';
+import { isOverdue } from '@/utils/date';
 import { atlasFetch } from '@atlas/shared/api';
 import {
   COLUMNS,

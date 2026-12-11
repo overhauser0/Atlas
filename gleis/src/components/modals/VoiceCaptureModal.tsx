@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { Mic } from 'lucide-react';
-import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
+import { useVoiceRecognition } from '@atlas/shared/hooks/useVoiceRecognition';
 import { Task } from '@/types';
 
 interface Props {
@@ -17,7 +17,13 @@ export default function VoiceCaptureModal({
   onCapture,
 }: Props) {
   const { isListening, transcript, startListening, stopListening } =
-    useVoiceRecognition();
+    useVoiceRecognition({
+      onError: (message, code) => {
+        if (code === 'unsupported' && typeof window !== 'undefined') {
+          window.alert(message);
+        }
+      },
+    });
 
   // モーダルの開閉に合わせてマイクを自動制御
   useEffect(() => {

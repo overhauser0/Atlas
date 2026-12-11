@@ -36,8 +36,14 @@ export const getDocuments = async (c: Context) => {
 // ==========================================
 // 2. プロキシ中継 (PDFストリーミング)
 // ==========================================
-// ワンタイム閲覧チケットを保持するインメモリキャッシュ（60秒で失効）
-const ticketCache = new Map<string, number>();
+import { createOneTimeTicketStore } from '../utils/ticket-store';
+
+// ワンタイム閲覧チケットを保持するインメモリキャッシュ（60秒で失効・上限1000件）
+const paperlessTicketStore = createOneTimeTicketStore<number>({
+  ttlMs: 60 * 1000,
+  maxTickets: 1000,
+  generateId: () => crypto.randomUUID(),
+});
 
 /**
  * チケット発行エンドポイント（X-API-KEY 必須）
@@ -49,13 +55,7 @@ export const generateViewTicket = async (c: Context) => {
     return c.json({ message: 'Invalid document ID' }, 400);
   }
 
-  const ticket = crypto.randomUUID();
-  ticketCache.set(ticket, paperlessId);
-
-  setTimeout(() => {
-    ticketCache.delete(ticket);
-  }, 60 * 1000);
-
+  const ticket = paperlessTicketStore.issue(paperlessId);
   return c.json({ ticket }, 200);
 };
 
@@ -65,13 +65,11 @@ export const generateViewTicket = async (c: Context) => {
  */
 export const viewDocumentWithTicket = async (c: Context) => {
   const ticket = c.req.query('ticket');
+  const paperlessId = paperlessTicketStore.consume(ticket);
 
-  if (!ticket || !ticketCache.has(ticket)) {
+  if (paperlessId === null) {
     return c.text('Forbidden: Invalid or expired ticket', 403);
   }
-
-  const paperlessId = ticketCache.get(ticket)!;
-  ticketCache.delete(ticket);
 
   const result = await paperlessService.getDocumentStream(
     paperlessId,

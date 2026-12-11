@@ -19,28 +19,18 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { DiaryItem, LifeItem } from '@/types';
+import { DiaryItem, LifeItem, SparkItem } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
-import {
-  formatJaDateWithWeekday,
-  formatTimeFromIso,
-  getDateFullString,
-  shiftDateKey,
-} from '@atlas/shared/date';
+import { addCalendarDays, getDateFullString } from '@atlas/shared/date';
+import { formatJaDateWithWeekday, formatTimeFromIso } from '@/utils/date';
 import { getChecklistStats, toggleChecklistLine } from '@atlas/shared/markdown';
+import { useClickOutside } from '@atlas/shared/hooks/useClickOutside';
 import AssetGrid, { Asset } from '@/components/ui/AssetGrid';
 import PageHeader from '@/components/ui/PageHeader';
 import ListItem from '@/components/ui/ListItem';
 import MarkdownPreview from '@/components/ui/MarkdownPreview';
 
-export interface SparkItem {
-  id: string;
-  content: string;
-  recorded_at: string;
-  target_date: string;
-  discord_message_id?: string | null;
-  consumed_at?: string | null;
-}
+export type { SparkItem };
 
 interface DiaryModalProps {
   isOpen: boolean;
@@ -262,19 +252,9 @@ export default function DiaryModal({
     };
   }, [isOpen, formData.date]);
 
-  // Rateドロップダウンの外側クリックで閉じる
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        rateMenuRef.current &&
-        !rateMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsRateMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  useClickOutside([
+    { ref: rateMenuRef, onOutside: () => setIsRateMenuOpen(false) },
+  ]);
 
   const handleClose = useCallback(async () => {
     if (saveTimerRef.current) {
@@ -313,7 +293,7 @@ export default function DiaryModal({
   const handleNavigateDate = useCallback(
     (days: number) => {
       if (!formData.date) return;
-      void handleSelectDate(shiftDateKey(formData.date, days));
+      void handleSelectDate(addCalendarDays(formData.date, days));
     },
     [formData.date, handleSelectDate],
   );

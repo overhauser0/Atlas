@@ -11,11 +11,8 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { DiaryItem } from '@/types';
-import {
-  JA_WEEKDAYS,
-  getDateFullString,
-  toDateKey,
-} from '@atlas/shared/date';
+import { getDateFullString, toDateKey } from '@atlas/shared/date';
+import { JA_WEEKDAYS } from '@/utils/date';
 import PageHeader from '@/components/ui/PageHeader';
 
 interface DiaryTabProps {

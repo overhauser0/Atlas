@@ -5,6 +5,7 @@ import { ChevronRight, Search, UsersRound, X } from 'lucide-react';
 import { LifeItem, Person } from '@/types';
 import { GoogleEvent } from '@/hooks/useGoogleCalendar';
 import { formatPersonName, formatPersonRuby } from '@/utils/person';
+import { googleEventToLifeItem } from '@/utils/piece';
 import ListItem from '@/components/ui/ListItem';
 
 interface SearchModalProps {
@@ -41,27 +42,9 @@ export default function SearchModal({
 
   // ====== データの統合 ======
   const allItems = useMemo(() => {
-    const gcalMapped: LifeItem[] = (googleEvents || []).map((ev) => ({
-      id: ev.id,
-      title: ev.title,
-      note: ev.note || '',
-      start_date: ev.start_date,
-      start_time: ev.start_time,
-      end_date: ev.end_date,
-      end_time: ev.end_time,
-      type: 'Event',
-      source: 'GCAL',
-      iconType: 'Calendar',
-      url: ev.url || '',
-      status: 'Done',
-      area: '',
-      topics: [],
-      flags: [],
-      fkw: [],
-      prefs: [],
-      imageUrl: '',
-      category: [],
-    }));
+    const gcalMapped: LifeItem[] = (googleEvents || []).map((ev) =>
+      googleEventToLifeItem(ev, { status: 'Done' }),
+    );
 
     return [...items, ...gcalMapped];
   }, [items, googleEvents]);

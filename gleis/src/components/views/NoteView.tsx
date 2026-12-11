@@ -18,10 +18,9 @@ import {
 } from 'lucide-react';
 import type { LocalNote } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
-import { getChecklistStats, toggleChecklistLine } from '@atlas/shared/markdown';
+import { getChecklistStats } from '@atlas/shared/markdown';
 import { appendPieceMarkdownBlocks } from '@atlas/shared/notion';
-import { triggerHaptics } from '@/lib/haptics';
-import { formatMarkdown } from '@/utils/formatMarkdown';
+import { useMarkdownEditor } from '@/hooks/useMarkdownEditor';
 import { useToast } from '@/components/ui/Toast';
 import { IconButton } from '@/components/ui/IconButton';
 import FAB from '@/components/ui/FAB';
@@ -239,25 +238,6 @@ function EditorView({
   const [content, setContent] = useState(note.content);
   const [url, setUrl] = useState(note.url);
   const [isPinned, setIsPinned] = useState(note.is_pinned);
-  const [editorMode, setEditorMode] = useState<'edit' | 'preview'>(() =>
-    getChecklistStats(note.content) ? 'preview' : 'edit',
-  );
-  const [isFormatting, setIsFormatting] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const isFormattingRef = useRef(false);
-  const isMountedRef = useRef(true);
-  const contentRef = useRef(content);
-  const editorModeRef = useRef(editorMode);
-
-  contentRef.current = content;
-  editorModeRef.current = editorMode;
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
 
   const checklistStats = useMemo(() => getChecklistStats(content), [content]);
 
@@ -401,133 +381,33 @@ function EditorView({
     }
   };
 
-  const handleFormatMarkdown = useCallback(async () => {
-    if (isFormattingRef.current) return;
-    const snapshot = contentRef.current;
-    if (!snapshot.trim()) return;
-
-    isFormattingRef.current = true;
-    setIsFormatting(true);
-    try {
-      const el = textareaRef.current;
-      const cursorOffset = el?.selectionStart ?? undefined;
-      const result = await formatMarkdown(snapshot, { cursorOffset });
-
-      if (!isMountedRef.current) return;
-
-      if (result.changed) {
-        // 整形中にユーザー入力が入った場合は上書きしない
-        if (contentRef.current !== snapshot) return;
-        setContent(result.formatted);
-        triggerHaptics(8);
-        addToast('Markdown を整形しました', 'info');
-
-        if (el && typeof result.cursorOffset === 'number') {
-          const nextCursor = result.cursorOffset;
-          requestAnimationFrame(() => {
-            if (isMountedRef.current && editorModeRef.current === 'edit') {
-              el.focus();
-              el.setSelectionRange(nextCursor, nextCursor);
-            }
-          });
-        }
-      } else {
-        addToast('すでに整形済みです', 'info');
-      }
-    } catch (error) {
-      console.error('Markdown format failed:', error);
-      if (isMountedRef.current) {
-        addToast('Markdown の整形に失敗しました', 'alert');
-      }
-    } finally {
-      isFormattingRef.current = false;
-      if (isMountedRef.current) {
-        setIsFormatting(false);
-      }
-    }
-  }, [addToast]);
-
-  const handleSwitchToPreview = useCallback(async () => {
-    if (editorModeRef.current === 'preview' || isFormattingRef.current) return;
-
-    const snapshot = contentRef.current;
-    if (!snapshot.trim()) {
-      setEditorMode('preview');
-      return;
-    }
-
-    isFormattingRef.current = true;
-    setIsFormatting(true);
-    try {
-      const result = await formatMarkdown(snapshot);
-      if (!isMountedRef.current) return;
-      if (result.changed) {
-        setContent((prev) => (prev === snapshot ? result.formatted : prev));
-      }
-    } catch (error) {
-      console.error('Markdown auto-format on preview failed:', error);
-    } finally {
-      isFormattingRef.current = false;
-      if (isMountedRef.current) {
-        setIsFormatting(false);
-        setEditorMode('preview');
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
-        e.preventDefault();
-        if (editorModeRef.current === 'edit') {
-          void handleSwitchToPreview();
-        } else {
-          setEditorMode('edit');
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSwitchToPreview]);
-
-  const handleToggleChecklist = useCallback(
-    (lineIndex: number) => {
-      setContent((prev) => {
-        const nextContent = toggleChecklistLine(prev, lineIndex);
-        if (nextContent !== prev) {
-          if (timeoutRef.current) clearTimeout(timeoutRef.current);
-          void triggerSave({
-            title,
-            content: nextContent,
-            url,
-            is_pinned: isPinned,
-          });
-        }
-        return nextContent;
+  const {
+    editorMode,
+    setEditorMode,
+    isFormatting,
+    textareaRef,
+    handleFormatMarkdown,
+    handleSwitchToPreview,
+    handleToggleChecklist,
+    handleInsertChecklist,
+  } = useMarkdownEditor({
+    value: content,
+    onChange: setContent,
+    onChangeFromSnapshot: (snapshot, formatted) =>
+      setContent((prev) => (prev === snapshot ? formatted : prev)),
+    onToggleChecklistAfter: (nextContent) => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      void triggerSave({
+        title,
+        content: nextContent,
+        url,
+        is_pinned: isPinned,
       });
     },
-    [title, url, isPinned, triggerSave],
-  );
-
-  const handleInsertChecklist = useCallback(() => {
-    const el = textareaRef.current;
-    if (!el) {
-      setContent((prev) =>
-        prev ? `${prev.trimEnd()}\n- [ ] ` : '- [ ] ',
-      );
-      return;
-    }
-    const start = el.selectionStart ?? content.length;
-    const end = el.selectionEnd ?? content.length;
-    const prefix = start > 0 && content[start - 1] !== '\n' ? '\n- [ ] ' : '- [ ] ';
-    const next = `${content.slice(0, start)}${prefix}${content.slice(end)}`;
-    setContent(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      const cursor = start + prefix.length;
-      el.setSelectionRange(cursor, cursor);
-    });
-  }, [content]);
+    initialMode: () => (getChecklistStats(note.content) ? 'preview' : 'edit'),
+    enableShortcut: true,
+    addToast,
+  });
 
   return (
     <div className="flex flex-col h-full bg-black animate-slide-in-right relative">

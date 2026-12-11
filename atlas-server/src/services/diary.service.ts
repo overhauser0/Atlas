@@ -6,16 +6,12 @@ import {
   UpdateDiaryInput,
 } from '../models/diary.model';
 import * as diaryRepo from '../repositories/diary.repository';
-import { broadcast } from '../utils/websocket';
+import { getCalendarDateKey } from '@atlas/shared/date';
+import { broadcastEvent } from '../utils/ws-events';
 
 /** JST 基準の今日の日付（YYYY-MM-DD）を取得する。 */
 export const getTodayJstDateKey = (now: Date = new Date()): string =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
+  getCalendarDateKey(now) ?? '';
 
 /** ローカルDBに保存されている日記一覧を取得する。 */
 export const getDiaries = async (range: DiaryRangeQuery) => {
@@ -42,7 +38,7 @@ export const getDiaryByDate = async (date: string) => {
 /** 日記を日付で作成または上書きする。 */
 export const upsertDiary = async (payload: CreateDiaryInput) => {
   const diary = await diaryRepo.upsertDiary(payload);
-  broadcast(JSON.stringify({ type: 'REFRESH_DIARIES' }));
+  broadcastEvent('REFRESH_DIARIES');
   return diary;
 };
 
@@ -53,7 +49,7 @@ export const updateDiaryByDate = async (
 ) => {
   const diary = await diaryRepo.updateDiaryByDate(date, payload);
   if (diary) {
-    broadcast(JSON.stringify({ type: 'REFRESH_DIARIES' }));
+    broadcastEvent('REFRESH_DIARIES');
   }
   return diary;
 };

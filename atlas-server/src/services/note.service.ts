@@ -1,7 +1,7 @@
 // atlas-server/src/services/note.service.ts
 
 import * as noteRepo from '../repositories/note.repository';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 
 /**
  * ノート一覧を取得する。
@@ -20,7 +20,7 @@ export const createNote = async (data: {
 }) => {
   const result = await noteRepo.createLocalNote(data);
 
-  broadcast(JSON.stringify({ type: 'REFRESH_NOTES' }));
+  broadcastEvent('REFRESH_NOTES');
 
   return result;
 };
@@ -39,7 +39,7 @@ export const updateNote = async (
 ) => {
   const result = await noteRepo.updateLocalNote(id, data);
 
-  broadcast(JSON.stringify({ type: 'REFRESH_NOTES' }));
+  broadcastEvent('REFRESH_NOTES');
 
   return result;
 };
@@ -50,7 +50,7 @@ export const updateNote = async (
 export const deleteNote = async (id: string) => {
   const result = await noteRepo.deleteLocalNote(id);
 
-  broadcast(JSON.stringify({ type: 'REFRESH_NOTES' }));
+  broadcastEvent('REFRESH_NOTES');
 
   return result;
 };

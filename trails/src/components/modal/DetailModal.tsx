@@ -9,45 +9,36 @@ import {
   Trash2,
   Calendar,
   AlignLeft,
-  ArrowDownToLine,
   ChevronDown,
   Tag,
   Link as LinkIcon,
   Search,
   UserRoundPlus,
   Maximize2,
-  Minimize2,
-  Info,
-  CheckSquare,
-  FileText,
   Clock,
   UsersRound,
 } from 'lucide-react';
 import { LifeItem, Person } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import {
+  getScheduleRangeValidation,
+  normalizeScheduleForApi,
+  normalizeTimeForInput,
+} from '@atlas/shared/date';
+import {
   PIECE_NOTE_MAX_LENGTH,
   appendPieceMarkdownBlocks,
-  fetchPieceBlocks,
-  type NotionBlock,
 } from '@atlas/shared/notion';
-import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
+import type { AtlasDevice } from '@atlas/shared/device';
 import { buildPieceShareActions } from '@atlas/shared/share';
+import { useClickOutside } from '@atlas/shared/hooks/useClickOutside';
+import { useNotionBlocks } from '@atlas/shared/hooks/useNotionBlocks';
 import { formatPersonName } from '@/utils/person';
 import { getStatusColor } from '@/utils/piece';
 import { normalizePref } from '@/utils/prefecture';
-import PageHeader from '@/components/ui/PageHeader';
 import ShareMenuButton from '@/components/ui/ShareMenuButton';
 import { useToast } from '@/components/ui/Toast';
-import DetailDateTimeSection from './detail-modal/DetailDateTimeSection';
-import DetailTagsSection from './detail-modal/DetailTagsSection';
-import DetailImmichSection from './detail-modal/DetailImmichSection';
-import DetailSparksSection from './detail-modal/DetailSparksSection';
-import NotionBodyViewer from './detail-modal/NotionBodyViewer';
-import {
-  normalizeTimeForApi,
-  normalizeTimeForInput,
-} from './detail-modal/sparkUtils';
+import DetailFullscreenView from './detail-modal/DetailFullscreenView';
 
 const STATUSES = ['INBOX', 'Waiting', 'Going', 'Done'];
 type LinkedPerson = Pick<Person, 'id' | 'family_name' | 'given_name'>;
@@ -124,12 +115,23 @@ export default function DetailModal({
   const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
-  // Notion Body Blocks state
-  const [notionBlocks, setNotionBlocks] = useState<NotionBlock[] | null>(null);
-  const [isLoadingBlocks, setIsLoadingBlocks] = useState(false);
-  const [blocksError, setBlocksError] = useState('');
   const [isMovingNoteToBody, setIsMovingNoteToBody] = useState(false);
-  const loadedBlocksPieceIdRef = useRef<string | null>(null);
+
+  const isExistingNotionPiece = Boolean(
+    item?.id && formData.id && formData.source === 'NOTION',
+  );
+
+  const {
+    blocks: notionBlocks,
+    isLoading: isLoadingBlocks,
+    error: blocksError,
+    loadBlocks: loadNotionBlocks,
+    appendBlocks: handleBlocksAppended,
+    resetBlocks: resetNotionBlocks,
+  } = useNotionBlocks({
+    pieceId: formData.id,
+    enabled: isOpen && isFullscreen && isExistingNotionPiece,
+  });
 
   // アニメーション制御用のState
   const [isRendered, setIsRendered] = useState(false);
@@ -165,12 +167,10 @@ export default function DetailModal({
       setIsStatusMenuOpen(false);
       setIsShareMenuOpen(false);
       setIsMoreMenuOpen(false);
-      setNotionBlocks(null);
-      setBlocksError('');
       setIsMovingNoteToBody(false);
-      loadedBlocksPieceIdRef.current = null;
+      resetNotionBlocks();
     }
-  }, [isOpen, item, initialValues]);
+  }, [isOpen, item, initialValues, resetNotionBlocks]);
 
   useEffect(() => {
     const pieceId = item?.id;
@@ -217,60 +217,12 @@ export default function DetailModal({
     };
   }, [isOpen, item?.id, item?.source]);
 
-  const isExistingNotionPiece = Boolean(
-    item?.id && formData.id && formData.source === 'NOTION',
-  );
-
   const shareActions = buildPieceShareActions({
     pieceId: item?.id ? formData.id || item.id : null,
     source: formData.source,
     hasExtension: Boolean(hasExtension && onSendToPC),
     otherDevices,
   });
-
-  const loadNotionBlocks = useCallback(
-    async (pieceId: string, signal?: AbortSignal) => {
-      setIsLoadingBlocks(true);
-      setBlocksError('');
-      try {
-        const blocks = await fetchPieceBlocks(pieceId, { depth: 2, signal });
-        if (signal?.aborted) return;
-        setNotionBlocks(blocks);
-        loadedBlocksPieceIdRef.current = pieceId;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-        console.error('Failed to load Notion blocks:', error);
-        setBlocksError('Notion 本文の取得に失敗しました');
-      } finally {
-        if (!signal?.aborted) {
-          setIsLoadingBlocks(false);
-        }
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!isOpen || !isFullscreen || !isExistingNotionPiece) return;
-    if (loadedBlocksPieceIdRef.current === formData.id) return;
-
-    const controller = new AbortController();
-    void loadNotionBlocks(formData.id, controller.signal);
-    return () => controller.abort();
-  }, [
-    isOpen,
-    isFullscreen,
-    isExistingNotionPiece,
-    formData.id,
-    loadNotionBlocks,
-  ]);
-
-  const handleBlocksAppended = useCallback((newBlocks: NotionBlock[]) => {
-    if (newBlocks.length === 0) return;
-    setNotionBlocks((prev) => [...(prev ?? []), ...newBlocks]);
-  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -286,45 +238,20 @@ export default function DetailModal({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        statusMenuRef.current &&
-        !statusMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsStatusMenuOpen(false);
-      }
-      if (
-        shareMenuRef.current &&
-        !shareMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsShareMenuOpen(false);
-      }
-      if (
-        moreMenuRef.current &&
-        !moreMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsMoreMenuOpen(false);
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  useClickOutside([
+    { ref: statusMenuRef, onOutside: () => setIsStatusMenuOpen(false) },
+    { ref: shareMenuRef, onOutside: () => setIsShareMenuOpen(false) },
+    { ref: moreMenuRef, onOutside: () => setIsMoreMenuOpen(false) },
+  ]);
 
   const startDateKey = formData.start_date?.slice(0, 10) || null;
-  const endDateKey = formData.end_date?.slice(0, 10) || null;
   const startTimeInput = normalizeTimeForInput(formData.start_time);
-  const endTimeInput = normalizeTimeForInput(formData.end_time);
-
-  const hasInvalidSchedule = Boolean(
-    (startDateKey && endDateKey && endDateKey < startDateKey) ||
-      (startDateKey &&
-        (!endDateKey || endDateKey === startDateKey) &&
-        startTimeInput &&
-        endTimeInput &&
-        endTimeInput < startTimeInput),
-  );
+  const { isInvalid: hasInvalidSchedule } = getScheduleRangeValidation({
+    start_date: formData.start_date,
+    start_time: formData.start_time,
+    end_date: formData.end_date,
+    end_time: formData.end_time,
+  });
 
   const isPiece = formData.source === 'NOTION' || formData.source === 'LOCAL';
   const isSaveBtnNeeds = !item || (isPiece && Boolean(formData.id));
@@ -353,25 +280,17 @@ export default function DetailModal({
     const url = isEditing ? `/pieces/${formData.id}` : '/pieces';
     const method = isEditing ? 'PATCH' : 'POST';
 
-    const normalizedStartDate = formData.start_date?.slice(0, 10) || null;
-    const normalizedStartTime = normalizedStartDate
-      ? normalizeTimeForApi(formData.start_time)
-      : null;
-    const normalizedEndTime = normalizedStartDate
-      ? normalizeTimeForApi(formData.end_time)
-      : null;
-    const normalizedEndDate = normalizedStartDate
-      ? formData.end_date?.slice(0, 10) ||
-        (normalizedEndTime ? normalizedStartDate : null)
-      : null;
+    const normalizedSchedule = normalizeScheduleForApi({
+      start_date: formData.start_date,
+      start_time: formData.start_time,
+      end_date: formData.end_date,
+      end_time: formData.end_time,
+    });
 
     const payload = {
       title: formData.title || 'No Title',
       status: formData.status || 'INBOX',
-      start_date: normalizedStartDate,
-      start_time: normalizedStartTime,
-      end_date: normalizedEndDate,
-      end_time: normalizedEndTime,
+      ...normalizedSchedule,
       area: formData.area,
       type: formData.type || 'Note',
       topics: formData.topics || [],
@@ -947,331 +866,52 @@ export default function DetailModal({
   // Fullscreen View
   // ============================================================================
   if (isFullscreen) {
-    const fullscreenIcon =
-      formData.type === 'Task' ? (
-        <CheckSquare />
-      ) : formData.type === 'Note' ? (
-        <FileText />
-      ) : (
-        <Calendar />
-      );
-
     return (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="detail-modal-title"
-        className={`fixed inset-0 z-[60] bg-gray-100 transition-opacity duration-200 ${
-          isVisible ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        <div className="mx-auto flex h-full w-full max-w-7xl flex-col overflow-hidden px-4 pt-3.5 md:px-8 md:pt-8 md:pb-6">
-          <PageHeader
-            icon={fullscreenIcon}
-            title={formData.title || (item ? '詳細編集' : '新規作成')}
-            titleId="detail-modal-title"
-            subtitle={
-              formData.source === 'NOTION'
-                ? 'Notion Piece'
-                : formData.source === 'LOCAL'
-                  ? 'Local Piece'
-                  : undefined
-            }
-            onBack={onClose}
-            backLabel="閉じる"
-            nowrap
-            className="mb-3 md:mb-5"
-            actions={
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsShareMenuOpen(false);
-                    setIsMoreMenuOpen(false);
-                    setIsFullscreen(false);
-                  }}
-                  aria-label="コンパクト表示に戻す"
-                  title="コンパクト表示に戻す"
-                  className="trails-nav-icon-btn"
-                >
-                  <Minimize2 className="h-4 w-4" />
-                </button>
-
-                <ShareMenuButton
-                  actions={shareActions}
-                  isOpen={isShareMenuOpen}
-                  menuRef={shareMenuRef}
-                  buttonClassName="trails-nav-icon-btn hover:text-primary-600"
-                  onToggle={() => {
-                    setIsMoreMenuOpen(false);
-                    setIsStatusMenuOpen(false);
-                    setIsShareMenuOpen((open) => !open);
-                  }}
-                  onCloseMenu={() => setIsShareMenuOpen(false)}
-                  onSendToPC={onSendToPC}
-                  onSendToDevice={onSendToDevice}
-                  onAfterSendToPC={onClose}
-                  iconClassName="h-4 w-4"
-                />
-
-                {renderMoreMenu('trails-nav-icon-btn')}
-
-                {isSaveBtnNeeds && (
-                  <button
-                    type="button"
-                    onClick={() => void handleSave()}
-                    disabled={
-                      isSaving ||
-                      isDeleting ||
-                      isMovingNoteToBody ||
-                      hasInvalidSchedule ||
-                      isNoteTooLong
-                    }
-                    className="trails-btn-primary px-3.5 py-2 text-xs md:text-sm"
-                  >
-                    {isSaving ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <Save className="h-4 w-4" />
-                        <span className="hidden sm:inline">Save</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </>
-            }
-          />
-
-          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
-            <div className="grid w-full flex-1 grid-cols-1 gap-4 pb-10 md:h-full md:grid-cols-12 md:gap-5 md:overflow-hidden md:pb-0">
-            {/* 左ペイン：基本情報・日時・タグ・URL・人物 */}
-            <div className="md:col-span-5 lg:col-span-4 space-y-4 md:overflow-y-auto no-scrollbar md:pr-1">
-              {formData.imageUrl && (
-                <div className="h-44 overflow-hidden rounded-3xl border border-gray-100 bg-gray-200 shadow-sm">
-                  <img
-                    src={formData.imageUrl}
-                    alt="Cover"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              )}
-
-              {/* 基本情報 Card */}
-              <section className="bg-white rounded-3xl border border-gray-100 p-5 shadow-sm space-y-3.5">
-                <span className="trails-section-label block">Basic Info</span>
-
-                <input
-                  value={formData.title}
-                  onChange={(e) =>
-                    setFormData({ ...formData, title: e.target.value })
-                  }
-                  placeholder="Title"
-                  className="w-full font-bold text-xl text-gray-900 placeholder-gray-400 focus:outline-none border-b border-gray-100 pb-2"
-                />
-
-                {renderSourceToggle()}
-
-                {isPiece && (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {renderStatusSelect()}
-                    <div className="relative flex-1 min-w-0">
-                      <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                      <select
-                        aria-label="Type"
-                        value={formData.type || 'Event'}
-                        onChange={(e) =>
-                          setFormData({ ...formData, type: e.target.value })
-                        }
-                        className="w-full bg-gray-50 py-3 pl-9 pr-3 rounded-xl text-sm text-gray-700 font-medium focus:outline-none border border-gray-100 appearance-none"
-                      >
-                        <option value="Task">Task</option>
-                        <option value="Event">Event</option>
-                        <option value="Note">Note</option>
-                      </select>
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {/* 日時 Card */}
-              <DetailDateTimeSection
-                startDate={formData.start_date}
-                startTime={formData.start_time ?? null}
-                endDate={formData.end_date ?? null}
-                endTime={formData.end_time ?? null}
-                onChange={(updates) =>
-                  setFormData((prev) => ({ ...prev, ...updates }))
-                }
-              />
-
-              {/* タグ・分類 Card */}
-              {isPiece && (
-                <DetailTagsSection
-                  topics={formData.topics || []}
-                  flags={formData.flags || []}
-                  fkw={formData.fkw || []}
-                  prefs={formData.prefs || []}
-                  onChange={(updates) =>
-                    setFormData((prev) => ({ ...prev, ...updates }))
-                  }
-                />
-              )}
-
-              {/* URL & People Card */}
-              <section className="bg-white rounded-3xl border border-gray-100 p-5 shadow-sm space-y-3.5">
-                <span className="trails-section-label block">
-                  Links &amp; People
-                </span>
-                <div className="flex flex-col gap-3">
-                  {renderUrlField()}
-                  {renderPeopleSection()}
-                </div>
-              </section>
-            </div>
-
-            {/* 右ペイン：Note・Immich 写真・未消化 Spark・Notion 本文 */}
-            <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto trails-scrollbar md:pr-1">
-              {(() => {
-                const isSavedPiece = Boolean(
-                  item?.id &&
-                    (formData.source === 'NOTION' ||
-                      formData.source === 'LOCAL'),
-                );
-                const hasFullscreenSubSections =
-                  isExistingNotionPiece ||
-                  isSavedPiece ||
-                  Boolean(startDateKey && !hasInvalidSchedule);
-                return (
-                  <section
-                    className={`bg-white rounded-3xl border border-gray-100 p-5 md:p-6 shadow-sm flex flex-col gap-3 ${
-                      hasFullscreenSubSections ? '' : 'flex-1'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 shrink-0">
-                      <div className="flex items-center gap-1.5">
-                        <AlignLeft className="w-3.5 h-3.5 text-primary-500" />
-                        <label
-                          htmlFor="detail-note-textarea"
-                          className="trails-section-label"
-                        >
-                          Note
-                        </label>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        {isPiece && (
-                          <span
-                            className={`font-mono text-[11px] ${
-                              isNoteTooLong
-                                ? 'text-red-500 font-bold'
-                                : noteLength >= 800
-                                  ? 'text-amber-600'
-                                  : 'text-gray-400'
-                            }`}
-                          >
-                            {noteLength} / {PIECE_NOTE_MAX_LENGTH}
-                          </span>
-                        )}
-                        {isExistingNotionPiece &&
-                          (formData.note || '').trim() && (
-                            <button
-                              type="button"
-                              onClick={() => void handleMoveNoteToBody()}
-                              disabled={isMovingNoteToBody}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-50 transition-colors"
-                              title="Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします"
-                            >
-                              {isMovingNoteToBody ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <ArrowDownToLine className="w-3.5 h-3.5" />
-                              )}
-                              <span>Bodyへ移動</span>
-                            </button>
-                          )}
-                      </div>
-                    </div>
-                    <textarea
-                      id="detail-note-textarea"
-                      value={formData.note || ''}
-                      onChange={(e) =>
-                        setFormData({ ...formData, note: e.target.value })
-                      }
-                      placeholder="Add a note..."
-                      className={`w-full rounded-2xl border bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:bg-white focus:outline-none trails-scrollbar ${
-                        isNoteTooLong
-                          ? 'border-red-300 focus:border-red-400'
-                          : 'border-gray-100 focus:border-primary-300'
-                      } ${
-                        hasFullscreenSubSections
-                          ? 'min-h-[160px] resize-y'
-                          : 'flex-1 min-h-[300px] resize-y md:resize-none'
-                      }`}
-                    />
-                    {isNoteTooLong && (
-                      <p role="alert" className="text-xs text-red-500">
-                        メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
-                        {isExistingNotionPiece
-                          ? '「Bodyへ移動」で Notion 本文へ退避できます。'
-                          : ''}
-                      </p>
-                    )}
-                  </section>
-                );
-              })()}
-
-              {/* Immich 期間写真・アルバム・人物/都道府県提案（詳細ビュー限定） */}
-              <DetailImmichSection
-                pieceId={item?.id ?? null}
-                pieceSource={formData.source}
-                pieceTitle={formData.title}
-                startDate={formData.start_date}
-                startTime={formData.start_time ?? null}
-                endDate={formData.end_date ?? null}
-                endTime={formData.end_time ?? null}
-                hasInvalidSchedule={hasInvalidSchedule}
-                isPiece={isPiece}
-                currentPrefs={formData.prefs || []}
-                linkedPeople={linkedPeople}
-                onLinkPerson={linkPersonToPiece}
-                onAddPrefs={handleAddSuggestedPrefs}
-              />
-
-              {/* Notion由来かつ保存済み：未消化 Spark ＋ Notion 本文 */}
-              {isExistingNotionPiece && (
-                <>
-                  <DetailSparksSection
-                    pieceId={formData.id}
-                    startDate={formData.start_date}
-                    endDate={formData.end_date ?? null}
-                    onBlocksAppended={handleBlocksAppended}
-                  />
-                  <NotionBodyViewer
-                    blocks={notionBlocks}
-                    isLoading={isLoadingBlocks}
-                    error={blocksError}
-                    onRefresh={() => void loadNotionBlocks(formData.id)}
-                    onFetchChildren={(blockId) =>
-                      fetchPieceBlocks(blockId, { depth: 1 })
-                    }
-                  />
-                </>
-              )}
-
-              {/* 新規作成かつ Notion 選択時の案内 */}
-              {!item && formData.source === 'NOTION' && (
-                <div className="flex items-center gap-2.5 rounded-2xl border border-gray-200/80 bg-white/80 px-4 py-3 text-xs text-gray-500">
-                  <Info className="w-4 h-4 shrink-0 text-primary-500" />
-                  <span>
-                    保存後に Notion 本文の閲覧と未消化 Spark の追記が利用できるようになります。
-                  </span>
-                </div>
-              )}
-            </div>
-            </div>
-          </main>
-        </div>
-      </div>
+      <DetailFullscreenView
+        isVisible={isVisible}
+        item={item}
+        formData={formData}
+        setFormData={setFormData}
+        isPiece={isPiece}
+        isSaveBtnNeeds={isSaveBtnNeeds}
+        isSaving={isSaving}
+        isDeleting={isDeleting}
+        isExistingNotionPiece={isExistingNotionPiece}
+        isMovingNoteToBody={isMovingNoteToBody}
+        hasInvalidSchedule={hasInvalidSchedule}
+        noteLength={noteLength}
+        isNoteTooLong={isNoteTooLong}
+        startDateKey={startDateKey}
+        shareActions={shareActions}
+        isShareMenuOpen={isShareMenuOpen}
+        setIsShareMenuOpen={setIsShareMenuOpen}
+        shareMenuRef={shareMenuRef}
+        setIsMoreMenuOpen={setIsMoreMenuOpen}
+        setIsStatusMenuOpen={setIsStatusMenuOpen}
+        onExitFullscreen={() => {
+          setIsShareMenuOpen(false);
+          setIsMoreMenuOpen(false);
+          setIsFullscreen(false);
+        }}
+        onClose={onClose}
+        onSave={handleSave}
+        onSendToPC={onSendToPC}
+        onSendToDevice={onSendToDevice}
+        onMoveNoteToBody={handleMoveNoteToBody}
+        linkedPeople={linkedPeople}
+        onLinkPerson={linkPersonToPiece}
+        onAddSuggestedPrefs={handleAddSuggestedPrefs}
+        notionBlocks={notionBlocks}
+        isLoadingBlocks={isLoadingBlocks}
+        blocksError={blocksError}
+        onRefreshBlocks={() => void loadNotionBlocks(formData.id)}
+        onBlocksAppended={handleBlocksAppended}
+        renderMoreMenu={renderMoreMenu}
+        renderSourceToggle={renderSourceToggle}
+        renderStatusSelect={renderStatusSelect}
+        renderUrlField={renderUrlField}
+        renderPeopleSection={renderPeopleSection}
+      />
     );
   }
 

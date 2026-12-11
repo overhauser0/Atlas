@@ -1,11 +1,5 @@
-export interface SparkItem {
-  id: string;
-  content: string;
-  recorded_at: string;
-  target_date: string;
-  discord_message_id?: string | null;
-  consumed_at?: string | null;
-}
+import type { SparkItem } from '@/types';
+export type { SparkItem };
 
 export type SparkFilterMode = 'range' | 'all';
 
@@ -67,22 +61,6 @@ export const formatSparkTimestampForBody = (
 
   if (!year || !month || !day || !hour || !minute) return undefined;
   return `${year}-${month}-${day} ${hour}:${minute}`;
-};
-
-/** `<input type="time">` 向けに `HH:mm` へ正規化する。 */
-export const normalizeTimeForInput = (time?: string | null): string => {
-  if (!time) return '';
-  const match = time.match(/^(\d{2}:\d{2})/);
-  return match ? match[1] : '';
-};
-
-/** API 送信用に `HH:mm:ss` へ正規化する（空なら null）。 */
-export const normalizeTimeForApi = (time?: string | null): string | null => {
-  if (!time) return null;
-  const trimmed = time.trim();
-  if (/^\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
-  if (/^\d{2}:\d{2}:\d{2}/.test(trimmed)) return trimmed.slice(0, 8);
-  return null;
 };
 
 /** 範囲表示用の短い日付ラベル（例: 11/24 または 11/20〜11/22）を生成する。 */

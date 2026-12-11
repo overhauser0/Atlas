@@ -20,13 +20,14 @@ import type { SparkItem } from '@/types';
 import AuthTab from '@/components/tabs/AuthTab';
 import { useToast } from '@/components/ui/Toast';
 import { ATLAS_UNAUTHORIZED_EVENT, atlasFetch } from '@atlas/shared/api';
-import { formatTimeFromIso } from '@atlas/shared/date';
-import {
-  mergeVoiceTranscript,
-  useVoiceRecognition,
-} from '@atlas/shared/hooks/useVoiceRecognition';
+import { useVoiceRecognition } from '@atlas/shared/hooks/useVoiceRecognition';
+import { formatTimeFromIso } from '@/utils/date';
 import { useSparkOfflineQueue } from '@/hooks/useSparkOfflineQueue';
-import { getNowDateAndTime, toLocalIsoWithOffset } from '@/utils/spark';
+import {
+  getNowDateAndTime,
+  mergeVoiceTranscript,
+  toLocalIsoWithOffset,
+} from '@/utils/spark';
 import {
   SPARK_SESSION_TIMEOUT_MS,
   getHadSparkSession,

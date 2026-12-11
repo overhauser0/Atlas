@@ -7,6 +7,8 @@ import {
   SystemAgent,
 } from '../models/agent.model';
 
+import { AppError } from '../utils/app-error';
+
 /**
  * すべてのAIエージェントを取得する（sort_order順）
  */
@@ -20,7 +22,7 @@ export const getAllAgents = async () => {
 export const getAgentById = async (id: string) => {
   const agent = await agentRepo.getAgentById(id);
   if (!agent) {
-    throw new Error('Agent not found');
+    throw new AppError(404, 'Agent not found');
   }
   return agent;
 };
@@ -39,7 +41,7 @@ export const createAgent = async (data: CreateAiAgentInput) => {
 export const updateAgent = async (id: string, data: UpdateAiAgentInput) => {
   const updatedAgent = await agentRepo.updateAgent(id, data);
   if (!updatedAgent) {
-    throw new Error('Agent not found or update failed');
+    throw new AppError(404, 'Agent not found or update failed');
   }
   return updatedAgent;
 };
@@ -50,7 +52,7 @@ export const updateAgent = async (id: string, data: UpdateAiAgentInput) => {
 export const deleteAgent = async (id: string) => {
   const deletedAgent = await agentRepo.deleteAgent(id);
   if (!deletedAgent) {
-    throw new Error('Agent not found or already deleted');
+    throw new AppError(404, 'Agent not found or already deleted');
   }
   return deletedAgent;
 };

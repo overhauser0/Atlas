@@ -4,8 +4,9 @@ import * as notionRepo from '../repositories/notion.repository';
 import * as pieceRepo from '../repositories/piece.repository';
 import * as metadataRepo from '../repositories/metadata.repository';
 import { extractParentIdFromNotionUrl } from '../utils/utils';
+import { PIECE_STATUSES } from '@atlas/shared/domain';
 import { DbPiece } from '../models/piece.model';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 
 interface NotionTextToken {
   plain_text?: string;
@@ -34,14 +35,7 @@ export interface NotionPiecePage {
   };
 }
 
-const VALID_STATUSES: ReadonlySet<DbPiece['status']> = new Set([
-  'INBOX',
-  'Waiting',
-  'Going',
-  'Wrapper',
-  'Canceled',
-  'Done',
-]);
+const VALID_STATUSES: ReadonlySet<DbPiece['status']> = new Set(PIECE_STATUSES);
 
 const VALID_AREAS: ReadonlySet<DbPiece['area']> = new Set(['Work', 'Life']);
 
@@ -154,7 +148,7 @@ export const syncNotionToLocal = async () => {
     new Date().toISOString(),
   );
 
-  broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+  broadcastEvent('REFRESH_PIECES');
 
   return {
     status: 'SUCCESS',

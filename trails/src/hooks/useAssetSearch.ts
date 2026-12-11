@@ -2,7 +2,7 @@ import useSWR from 'swr';
 import { atlasFetch } from '@atlas/shared/api';
 import { Asset } from '@/components/ui/AssetGrid';
 
-interface AssetSearchFilters {
+export interface AssetSearchFilters {
   date?: string;
   personId?: string;
 }

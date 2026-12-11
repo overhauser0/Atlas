@@ -1,4 +1,25 @@
-import { LifeItem } from '@/types';
+import type { LifeItem } from '@/types';
+import type { GoogleEvent } from '@/hooks/useGoogleCalendar';
+
+export interface RawApiPiece {
+  id: string;
+  title: string;
+  status?: string | null;
+  start_date?: string | null;
+  start_time?: string | null;
+  end_date?: string | null;
+  end_time?: string | null;
+  area?: string | null;
+  type?: string | null;
+  topics?: string[] | null;
+  flags?: string[] | null;
+  fkw?: string[] | null;
+  note?: string | null;
+  url?: string | null;
+  prefs?: string[] | null;
+  imageUrl?: string | null;
+  source?: string | null;
+}
 
 export const sortByStartDate = <T extends { start_date?: string | null }>(
   items: T[],
@@ -57,6 +78,64 @@ export const judgeDefaultIcon = (item: LifeItem): string => {
 
   return 'Leaf';
 };
+
+/** Atlas API の Piece レスポンスを Trails の LifeItem へ変換する */
+export const mapApiPieceToLifeItem = (
+  piece: RawApiPiece,
+  fallback?: { area?: string | null; source?: string },
+): LifeItem => {
+  const baseItem: LifeItem = {
+    id: piece.id,
+    title: piece.title,
+    status: piece.status || 'INBOX',
+    start_date: piece.start_date ?? null,
+    start_time: piece.start_time ?? null,
+    end_date: piece.end_date ?? null,
+    end_time: piece.end_time ?? null,
+    area: piece.area ?? fallback?.area ?? null,
+    type: piece.type ?? null,
+    topics: piece.topics || [],
+    flags: piece.flags || [],
+    fkw: piece.fkw || [],
+    note: piece.note || '',
+    url: piece.url || '',
+    prefs: piece.prefs || [],
+    imageUrl: piece.imageUrl || '',
+    iconType: '',
+    source: piece.source || fallback?.source || 'NOTION',
+  };
+  return {
+    ...baseItem,
+    iconType: judgeDefaultIcon(baseItem),
+    category: markCategory(baseItem),
+  };
+};
+
+/** Google Calendar イベントを Trails の読み取り専用 LifeItem へ変換する */
+export const googleEventToLifeItem = (
+  event: GoogleEvent,
+  options?: { status?: string },
+): LifeItem => ({
+  id: event.id,
+  title: event.title,
+  note: event.note || '',
+  start_date: event.start_date,
+  start_time: event.start_time,
+  end_date: event.end_date,
+  end_time: event.end_time,
+  type: 'Event',
+  url: event.url || '',
+  status: options?.status ?? '',
+  area: null,
+  topics: [],
+  flags: [],
+  fkw: [],
+  prefs: [],
+  imageUrl: '',
+  iconType: 'Calendar',
+  category: [],
+  source: 'GCAL',
+});
 
 export const getStatusColor = (status: string): string => {
   if (status === 'INBOX') return 'bg-red-500';

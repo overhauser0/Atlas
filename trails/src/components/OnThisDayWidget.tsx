@@ -10,7 +10,7 @@ import {
   Notebook,
   PenLine,
 } from 'lucide-react';
-import { formatJaDateWithWeekday } from '@atlas/shared/date';
+import { formatJaDateWithWeekday } from '@/utils/date';
 import type { DiaryItem, LifeItem } from '@/types';
 import { useOnThisDay } from '@/hooks/useOnThisDay';
 import { buildOnThisDayEntries } from '@/utils/onThisDay';

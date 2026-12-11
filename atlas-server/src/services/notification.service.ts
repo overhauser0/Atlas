@@ -4,7 +4,8 @@ import { PushNotificationInput } from '../models/push.model';
 import { Piece, PieceSchema } from '../models/piece.model';
 import * as notificationRepo from '../repositories/notification.repository';
 import * as pieceService from './piece.service';
-import { broadcast } from '../utils/websocket';
+import { getCalendarDateKey } from '@atlas/shared/date';
+import { broadcastEvent } from '../utils/ws-events';
 
 export interface GetNotificationHistoryParams {
   limit: number;
@@ -14,7 +15,7 @@ export interface GetNotificationHistoryParams {
 
 /** 外部通知を保存し、必要に応じて Piece も作成する。 */
 export const handleExternalPush = async (data: PushNotificationInput) => {
-  const todayDate = new Date().toLocaleDateString('sv-SE');
+  const todayDate = getCalendarDateKey(new Date()) ?? '';
   const archived = await notificationRepo.insertNotification(data);
 
   let pieceResult = null;
@@ -33,7 +34,7 @@ export const handleExternalPush = async (data: PushNotificationInput) => {
     pieceResult = await pieceService.createNewPiece(pieceData);
   }
 
-  broadcast(JSON.stringify({ type: 'REFRESH_NOTIFICATIONS' }));
+  broadcastEvent('REFRESH_NOTIFICATIONS');
 
   return { archived, pieceResult };
 };
@@ -49,14 +50,16 @@ export const getNotificationHistory = async (
 
 /** 指定した通知を既読にする。 */
 export const markNotificationAsRead = async (id: string) => {
-  broadcast(JSON.stringify({ type: 'REFRESH_NOTIFICATIONS' }));
-  return await notificationRepo.markNotificationAsRead(id);
+  const result = await notificationRepo.markNotificationAsRead(id);
+  broadcastEvent('REFRESH_NOTIFICATIONS');
+  return result;
 };
 
 /** 未読通知をすべて既読にする。 */
 export const markAllNotificationsAsRead = async () => {
-  broadcast(JSON.stringify({ type: 'REFRESH_NOTIFICATIONS' }));
-  return await notificationRepo.markAllNotificationsAsRead();
+  const result = await notificationRepo.markAllNotificationsAsRead();
+  broadcastEvent('REFRESH_NOTIFICATIONS');
+  return result;
 };
 
 /** サーバーエラーを通知履歴に保存する。 */

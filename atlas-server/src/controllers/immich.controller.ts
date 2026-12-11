@@ -1,7 +1,6 @@
 // atlas-server/src/controllers/immich.controller.ts
 
 import { Context } from 'hono';
-import { ZodError } from 'zod';
 import {
   AddImmichAlbumAssetsSchema,
   CreateImmichAlbumSchema,
@@ -10,28 +9,40 @@ import {
   ImmichUnnamedPeopleQuerySchema,
   LinkPieceImmichAlbumSchema,
   MergeImmichPeopleSchema,
-  PieceSourceSchema,
 } from '../models/immich.model';
+import { PieceSourceSchema } from '../models/piece.model';
 import * as immichService from '../services/immich.service';
 
-const handleImmichError = (error: unknown, c: Context) => {
-  if (error instanceof immichService.ImmichServiceError) {
-    return c.json(
-      { success: false, message: error.message },
-      error.status,
-    );
+const THUMBNAIL_CACHE_CONTROL =
+  'public, max-age=86400, stale-while-revalidate=3600';
+
+const proxyImmichThumbnail = async (
+  c: Context,
+  idLabel: string,
+  fallbackContentType: string,
+  fetchThumbnail: (id: string) => Promise<Response>,
+) => {
+  const id = c.req.param('id');
+  if (!id) {
+    return c.text(`${idLabel} is required`, 400);
   }
-  if (error instanceof ZodError || error instanceof SyntaxError) {
-    return c.json(
-      {
-        success: false,
-        message: 'Invalid request payload',
-        ...(error instanceof ZodError ? { errors: error.flatten() } : {}),
+
+  try {
+    const res = await fetchThumbnail(id);
+    if (!res.ok) {
+      return c.text('Thumbnail not found', 404);
+    }
+    const contentType = res.headers.get('content-type') || fallbackContentType;
+
+    return new Response(res.body, {
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': THUMBNAIL_CACHE_CONTROL,
       },
-      400,
-    );
+    });
+  } catch {
+    return c.text('Thumbnail not found', 404);
   }
-  throw error;
 };
 
 export const getImmichStats = async (c: Context) => {
@@ -68,90 +79,58 @@ export const updateMissingDates = async (c: Context) => {
 };
 
 export const searchAssets = async (c: Context) => {
-  try {
-    const rawBody = await c.req.json().catch(() => ({}));
-    const filters = ImmichSearchRequestSchema.parse(rawBody);
-    const assets = await immichService.searchMyAssets(filters);
+  const rawBody = await c.req.json().catch(() => ({}));
+  const filters = ImmichSearchRequestSchema.parse(rawBody);
+  const assets = await immichService.searchMyAssets(filters);
 
-    if (filters.withPeople) {
-      const matchedPeople =
-        await immichService.matchImmichPeopleToAtlas(assets);
-      return c.json({ success: true, data: assets, matchedPeople }, 200);
-    }
-
-    return c.json({ success: true, data: assets }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
+  if (filters.withPeople) {
+    const matchedPeople = await immichService.matchImmichPeopleToAtlas(assets);
+    return c.json({ success: true, data: assets, matchedPeople }, 200);
   }
+
+  return c.json({ success: true, data: assets }, 200);
 };
 
 export const listAlbums = async (c: Context) => {
-  try {
-    const albums = await immichService.listImmichAlbums();
-    return c.json({ success: true, data: albums }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const albums = await immichService.listImmichAlbums();
+  return c.json({ success: true, data: albums }, 200);
 };
 
 export const createAlbum = async (c: Context) => {
-  try {
-    const rawBody = await c.req.json();
-    const input = CreateImmichAlbumSchema.parse(rawBody);
-    const album = await immichService.createImmichAlbum(input);
-    return c.json({ success: true, data: album }, 201);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const input = CreateImmichAlbumSchema.parse(await c.req.json());
+  const album = await immichService.createImmichAlbum(input);
+  return c.json({ success: true, data: album }, 201);
 };
 
 export const addAlbumAssets = async (c: Context) => {
-  try {
-    const albumId = c.req.param('id') || '';
-    const rawBody = await c.req.json();
-    const input = AddImmichAlbumAssetsSchema.parse(rawBody);
-    const result = await immichService.addAssetsToImmichAlbum(
-      albumId,
-      input.assetIds,
-    );
-    return c.json({ success: true, data: result }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const albumId = c.req.param('id') || '';
+  const input = AddImmichAlbumAssetsSchema.parse(await c.req.json());
+  const result = await immichService.addAssetsToImmichAlbum(
+    albumId,
+    input.assetIds,
+  );
+  return c.json({ success: true, data: result }, 200);
 };
 
 export const getPieceAlbum = async (c: Context) => {
-  try {
-    const pieceId = c.req.param('id') || '';
-    const source = PieceSourceSchema.parse(c.req.query('source'));
-    const data = await immichService.getPieceImmichAlbum(pieceId, source);
-    return c.json({ success: true, data }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const pieceId = c.req.param('id') || '';
+  const source = PieceSourceSchema.parse(c.req.query('source'));
+  const data = await immichService.getPieceImmichAlbum(pieceId, source);
+  return c.json({ success: true, data }, 200);
 };
 
 export const linkPieceAlbum = async (c: Context) => {
-  try {
-    const pieceId = c.req.param('id') || '';
-    const rawBody = await c.req.json();
-    const input = LinkPieceImmichAlbumSchema.parse(rawBody);
-    const data = await immichService.linkPieceImmichAlbum(pieceId, input);
-    return c.json({ success: true, data }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const pieceId = c.req.param('id') || '';
+  const input = LinkPieceImmichAlbumSchema.parse(await c.req.json());
+  const data = await immichService.linkPieceImmichAlbum(pieceId, input);
+  return c.json({ success: true, data }, 200);
 };
 
 export const unlinkPieceAlbum = async (c: Context) => {
-  try {
-    const pieceId = c.req.param('id') || '';
-    const source = PieceSourceSchema.parse(c.req.query('source'));
-    const deleted = await immichService.unlinkPieceImmichAlbum(pieceId, source);
-    return c.json({ success: true, deleted }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const pieceId = c.req.param('id') || '';
+  const source = PieceSourceSchema.parse(c.req.query('source'));
+  const deleted = await immichService.unlinkPieceImmichAlbum(pieceId, source);
+  return c.json({ success: true, deleted }, 200);
 };
 
 export const searchPeopleByName = async (c: Context) => {
@@ -168,100 +147,47 @@ export const searchPeopleByName = async (c: Context) => {
 };
 
 export const getUnnamedPeople = async (c: Context) => {
-  try {
-    const query = ImmichUnnamedPeopleQuerySchema.parse({
-      page: c.req.query('page'),
-      size: c.req.query('size'),
-    });
-    const data = await immichService.getUnnamedImmichPeople(query);
-    return c.json({ success: true, data }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const query = ImmichUnnamedPeopleQuerySchema.parse({
+    page: c.req.query('page'),
+    size: c.req.query('size'),
+  });
+  const data = await immichService.getUnnamedImmichPeople(query);
+  return c.json({ success: true, data }, 200);
 };
 
 export const getSimilarPeople = async (c: Context) => {
-  try {
-    const personId = c.req.param('id') || '';
-    const people = await immichService.getSimilarAtlasPeople(personId);
-    return c.json({ success: true, data: people }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const personId = c.req.param('id') || '';
+  const people = await immichService.getSimilarAtlasPeople(personId);
+  return c.json({ success: true, data: people }, 200);
 };
 
 export const hidePeople = async (c: Context) => {
-  try {
-    const rawBody = await c.req.json();
-    const input = HideImmichPeopleSchema.parse(rawBody);
-    const result = await immichService.hideImmichPeople(input.personIds);
-    return c.json({ success: true, data: result }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const input = HideImmichPeopleSchema.parse(await c.req.json());
+  const result = await immichService.hideImmichPeople(input.personIds);
+  return c.json({ success: true, data: result }, 200);
 };
 
 export const mergePeople = async (c: Context) => {
-  try {
-    const rawBody = await c.req.json();
-    const input = MergeImmichPeopleSchema.parse(rawBody);
-    const result = await immichService.mergeImmichPeople(
-      input.targetPersonId,
-      input.sourcePersonIds,
-    );
-    return c.json({ success: true, data: result }, 200);
-  } catch (error) {
-    return handleImmichError(error, c);
-  }
+  const input = MergeImmichPeopleSchema.parse(await c.req.json());
+  const result = await immichService.mergeImmichPeople(
+    input.targetPersonId,
+    input.sourcePersonIds,
+  );
+  return c.json({ success: true, data: result }, 200);
 };
 
-export const getPersonThumbnail = async (c: Context) => {
-  const id = c.req.param('id');
+export const getPersonThumbnail = async (c: Context) =>
+  proxyImmichThumbnail(
+    c,
+    'Person ID',
+    'image/jpeg',
+    immichService.getPersonThumbnailProxy,
+  );
 
-  if (!id) {
-    return c.text('Person ID is required', 400);
-  }
-
-  try {
-    const res = await immichService.getPersonThumbnailProxy(id);
-    if (!res.ok) {
-      return c.text('Thumbnail not found', 404);
-    }
-    const contentType = res.headers.get('content-type') || 'image/jpeg';
-
-    return new Response(res.body, {
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=3600',
-      },
-    });
-  } catch {
-    return c.text('Thumbnail not found', 404);
-  }
-};
-
-export const getThumbnail = async (c: Context) => {
-  const id = c.req.param('id');
-
-  if (!id) {
-    return c.text('Asset ID is required', 400);
-  }
-
-  try {
-    const res = await immichService.getThumbnailProxy(id);
-    if (!res.ok) {
-      return c.text('Thumbnail not found', 404);
-    }
-    const contentType = res.headers.get('content-type') || 'image/webp';
-
-    // ブラウザに「1日間（86400秒）キャッシュしてOK」と伝える
-    return new Response(res.body, {
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=3600',
-      },
-    });
-  } catch {
-    return c.text('Thumbnail not found', 404);
-  }
-};
+export const getThumbnail = async (c: Context) =>
+  proxyImmichThumbnail(
+    c,
+    'Asset ID',
+    'image/webp',
+    immichService.getThumbnailProxy,
+  );

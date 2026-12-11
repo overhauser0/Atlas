@@ -2,14 +2,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Edit2, RefreshCw } from 'lucide-react';
 import { atlasFetch } from '@atlas/shared/api';
+import { toDateKey } from '@atlas/shared/date';
 import EditReviewModal from '@/components/modals/EditReviewModal';
 import MonthSelector from '@/components/ui/MonthSelector';
 
 const formatYearMonth = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-
-const formatLocalDate = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 const formatWeekTitle = (weekKey: string): string =>
   weekKey.split('-')[1] ?? weekKey;
@@ -89,7 +87,7 @@ export default function ReviewView({
     [targetDate],
   );
 
-  const todayStr = formatLocalDate(new Date());
+  const todayStr = toDateKey(new Date());
 
   const isCurrentWeek = (startDate: string, endDate: string) =>
     todayStr >= startDate && todayStr <= endDate;

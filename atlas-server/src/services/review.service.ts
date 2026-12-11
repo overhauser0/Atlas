@@ -13,7 +13,7 @@ import {
   WeeklyReviewRow,
 } from '../models/review.model';
 import * as reviewRepo from '../repositories/review.repository';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 
 const formatUpdatedAt = (value?: Date | string | null): string | null => {
   if (!value) return null;
@@ -87,7 +87,7 @@ export const upsertMonthlyReview = async (
     startDate,
     updates,
   );
-  broadcast(JSON.stringify({ type: 'REFRESH_REVIEWS' }));
+  broadcastEvent('REFRESH_REVIEWS');
   return toMonthlyResponse(yearMonth, row);
 };
 
@@ -102,6 +102,6 @@ export const upsertWeeklyReview = async (
     startDate,
     updates.summary,
   );
-  broadcast(JSON.stringify({ type: 'REFRESH_REVIEWS' }));
+  broadcastEvent('REFRESH_REVIEWS');
   return toWeeklyResponse(weekKey, startDate, endDate, row);
 };

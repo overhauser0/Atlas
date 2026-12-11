@@ -62,25 +62,6 @@ export interface PersonTimelinePiece {
   source: 'NOTION' | 'LOCAL';
 }
 
-export interface Piece {
-  id: string;
-  title: string;
-  status: string;
-  start_date: string | null;
-  start_time?: string | null;
-  end_date?: string | null;
-  end_time?: string | null;
-  area: string | null;
-  type: string | null;
-  topics: string[];
-  flags: string[];
-  note: string;
-  url: string;
-  fkw: string[];
-  imageUrl: string;
-  source: string;
-}
-
 export interface LifeItem {
   id: string;
   title: string;
@@ -101,12 +82,6 @@ export interface LifeItem {
   iconType: string;
   category?: string[];
   source: string;
-}
-
-export interface DiaryEntry {
-  id: string;
-  date: string;
-  content: string;
 }
 
 export interface DiaryItem {

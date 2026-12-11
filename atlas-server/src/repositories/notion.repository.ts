@@ -6,13 +6,15 @@ import {
   DbPiece,
   UpdatePieceInput,
 } from '../models/piece.model';
+import { splitTextChunks } from '../utils/markdownToNotionBlocks';
+
+export { splitTextChunks };
 
 // Notion API configuration
 
 const notionClient = new Client({ auth: process.env.NOTION_API_KEY });
 const NOTION_PIECE_DS_ID = process.env.NOTION_PIECE_DS_ID!;
 
-const NOTION_RICH_TEXT_CHUNK_LIMIT = 2000;
 const NOTION_BLOCK_FETCH_CONCURRENCY = 3;
 const NOTION_APPEND_BLOCKS_CHUNK_LIMIT = 100;
 
@@ -73,19 +75,6 @@ export type NotionBlockWithChildren = NotionBlockItem & {
 type AppendBlockChild = Parameters<
   typeof notionClient.blocks.children.append
 >[0]['children'][number];
-
-/** Notion の 1 rich_text あたり 2,000 文字上限に合わせて文字列を分割する。 */
-export const splitTextChunks = (
-  text: string,
-  maxLength = NOTION_RICH_TEXT_CHUNK_LIMIT,
-): string[] => {
-  if (!text) return [];
-  const chunks: string[] = [];
-  for (let i = 0; i < text.length; i += maxLength) {
-    chunks.push(text.slice(i, i + maxLength));
-  }
-  return chunks;
-};
 
 /** タイムスタンプ付きの通常段落ブロック（paragraph）を構築する。 */
 export const buildParagraphBlock = (
@@ -165,51 +154,85 @@ export const getPiecePages = async (): Promise<NotionDataSourcePage[]> => {
   return allPages;
 };
 
-/** Notionに Piece ページを作成する。 */
-export const insertPiecePage = async (piece: DbPiece) => {
-  const properties: CreatePageProperties = {
-    Name: { title: [{ text: { content: piece.title } }] },
-    State: { status: { name: piece.status || 'INBOX' } },
-    _Area: { select: { name: piece.area || 'Work' } },
-    _Type: { select: { name: piece.type || 'Task' } },
-  };
+const buildNotionPieceProperties = (
+  piece: Partial<DbPiece>,
+  mode: 'create' | 'update',
+): CreatePageProperties & UpdatePageProperties => {
+  const properties: CreatePageProperties & UpdatePageProperties = {};
+
+  if (mode === 'create') {
+    properties.Name = { title: [{ text: { content: piece.title ?? '' } }] };
+    properties.State = { status: { name: piece.status || 'INBOX' } };
+    properties._Area = { select: { name: piece.area || 'Work' } };
+    properties._Type = { select: { name: piece.type || 'Task' } };
+  } else {
+    if (piece.title)
+      properties.Name = { title: [{ text: { content: piece.title } }] };
+    if (piece.status) properties.State = { status: { name: piece.status } };
+    if (piece.area) properties._Area = { select: { name: piece.area } };
+    if (piece.type) properties._Type = { select: { name: piece.type } };
+  }
 
   if (hasPieceDateFields(piece)) {
     properties.Date = toNotionDateRange(piece);
   }
-  if (Array.isArray(piece?.topics)) {
+  if (Array.isArray(piece.topics)) {
     properties._Topics = {
       multi_select: piece.topics.map((t) => ({ name: t })),
     };
   }
-  if (Array.isArray(piece?.flags)) {
+  if (Array.isArray(piece.flags)) {
     properties._Flags = { multi_select: piece.flags.map((f) => ({ name: f })) };
   }
-  if (piece.note) {
-    properties.Note = { rich_text: [{ text: { content: piece.note } }] };
-  }
-  if (piece.url) {
-    properties.URL = { url: piece.url };
-  }
-  if (Array.isArray(piece?.fkw)) {
+  if (Array.isArray(piece.fkw)) {
     properties.FreeKeyWord = {
       multi_select: piece.fkw.map((f) => ({ name: f })),
     };
   }
-  if (Array.isArray(piece?.prefs)) {
+  if (Array.isArray(piece.prefs)) {
     properties.prefs = {
       multi_select: piece.prefs.map((p) => ({ name: p })),
     };
   }
-  if (piece.parent_id) {
-    properties.parent_id = {
-      rich_text: [{ text: { content: piece.parent_id } }],
-    };
+
+  if (mode === 'create') {
+    if (piece.note) {
+      properties.Note = { rich_text: [{ text: { content: piece.note } }] };
+    }
+    if (piece.url) {
+      properties.URL = { url: piece.url };
+    }
+    if (piece.parent_id) {
+      properties.parent_id = {
+        rich_text: [{ text: { content: piece.parent_id } }],
+      };
+    }
+  } else {
+    if (piece.note !== undefined) {
+      properties.Note = {
+        rich_text: piece.note ? [{ text: { content: piece.note } }] : [],
+      };
+    }
+    if (piece.url !== undefined) {
+      properties.URL = { url: piece.url };
+    }
+    if (piece.parent_id !== undefined) {
+      properties.parent_id = {
+        rich_text: piece.parent_id
+          ? [{ text: { content: piece.parent_id } }]
+          : [],
+      };
+    }
   }
 
+  return properties;
+};
+
+/** Notionに Piece ページを作成する。 */
+export const insertPiecePage = async (piece: DbPiece) => {
   return await notionClient.pages.create({
     parent: { data_source_id: NOTION_PIECE_DS_ID },
-    properties,
+    properties: buildNotionPieceProperties(piece, 'create'),
   });
 };
 
@@ -218,54 +241,9 @@ export const updatePiecePage = async (
   pageId: string,
   piece: UpdatePieceInput,
 ) => {
-  const properties: UpdatePageProperties = {};
-
-  if (piece.title)
-    properties.Name = { title: [{ text: { content: piece.title } }] };
-  if (piece.status) properties.State = { status: { name: piece.status } };
-  if (piece.area) properties._Area = { select: { name: piece.area } };
-  if (piece.type) properties._Type = { select: { name: piece.type } };
-
-  if (piece.topics !== undefined) {
-    properties._Topics = {
-      multi_select: piece.topics.map((t) => ({ name: t })),
-    };
-  }
-  if (piece.flags !== undefined) {
-    properties._Flags = { multi_select: piece.flags.map((f) => ({ name: f })) };
-  }
-  if (piece.note !== undefined) {
-    properties.Note = {
-      rich_text: piece.note ? [{ text: { content: piece.note } }] : [],
-    };
-  }
-  if (hasPieceDateFields(piece)) {
-    properties.Date = toNotionDateRange(piece);
-  }
-  if (piece.url !== undefined) {
-    properties.URL = { url: piece.url };
-  }
-  if (piece.fkw !== undefined) {
-    properties.FreeKeyWord = {
-      multi_select: piece.fkw.map((f) => ({ name: f })),
-    };
-  }
-  if (piece.prefs !== undefined) {
-    properties.prefs = {
-      multi_select: piece.prefs.map((p) => ({ name: p })),
-    };
-  }
-  if (piece.parent_id !== undefined) {
-    properties.parent_id = {
-      rich_text: piece.parent_id
-        ? [{ text: { content: piece.parent_id } }]
-        : [],
-    };
-  }
-
   return await notionClient.pages.update({
     page_id: pageId,
-    properties,
+    properties: buildNotionPieceProperties(piece, 'update'),
   });
 };
 

@@ -1,19 +1,11 @@
 import { Generated, Insertable, Selectable, Updateable } from 'kysely';
 import { z } from 'zod';
-
-const TaskStatusSchema = z.enum([
-  'INBOX',
-  'Waiting',
-  'Going',
-  'Wrapper',
-  'Canceled',
-  'Done',
-]);
+import { PieceStatusSchema } from './piece.model';
 
 const TaskPresetChildInputSchema = z.object({
   title_suffix: z.string().min(1),
   offset_days: z.number().int().min(-2147483648).max(2147483647),
-  default_status: TaskStatusSchema.nullable().optional(),
+  default_status: PieceStatusSchema.nullable().optional(),
   sort_order: z.number().int().optional(),
 });
 

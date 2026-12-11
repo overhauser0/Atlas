@@ -2,9 +2,10 @@
 import { useState, useCallback } from 'react';
 import { Task } from '@/types';
 import type { TaskSavePayload } from '@/components/modals/TaskModal';
-import { isPastDate } from '@atlas/shared/date';
+import { isPastDate } from '@/utils/date';
 import { getPieceDateRangeUpdate, sortByStartDate } from '@/utils/task';
 import { atlasFetch } from '@atlas/shared/api';
+import { usePieceNotionSync } from '@atlas/shared/hooks/usePieceNotionSync';
 
 export const useTaskSync = (
   isAuthenticated: boolean,
@@ -18,30 +19,18 @@ export const useTaskSync = (
   const [overdueTasks, setOverdueTasks] = useState<Task[]>([]);
   const [meetingTasks, setMeetingTasks] = useState<Task[]>([]);
   const [isTasksLoading, setIsTasksLoading] = useState(true);
-  const [lastSyncTime, setLastSyncTime] = useState<number | null>(null);
 
-  const fetchLastSyncTime = useCallback(async () => {
-    try {
-      const res = await atlasFetch('/pieces/sync', {
-        method: 'GET',
-      });
-      if (!res.ok) return null;
-      const syncInfo = await res.json();
-      const time = new Date(syncInfo.lastSyncTime).getTime();
-      setLastSyncTime(time);
-      return time;
-    } catch (e) {
-      console.warn(e);
-      return null;
-    }
-  }, []);
+  const { lastSyncTime, fetchLastSyncTime, handleNotionSync } =
+    usePieceNotionSync({
+      syncIntervalMinutes: syncInterval,
+      onSyncStart,
+      onSyncEnd,
+    });
 
   const fetchTasks = useCallback(
     async (isSilent = false) => {
       if (!isAuthenticated) return;
       if (!isSilent) setIsTasksLoading(true);
-
-      // onSyncStart();
 
       try {
         await fetchLastSyncTime();
@@ -85,29 +74,9 @@ export const useTaskSync = (
         );
       } finally {
         setIsTasksLoading(false);
-        // onSyncEnd();
       }
     },
     [isAuthenticated, fetchLastSyncTime],
-  );
-
-  const handleNotionSync = useCallback(
-    async (force = false) => {
-      onSyncStart();
-      try {
-        const last = (await fetchLastSyncTime()) || 0;
-        if (force || new Date().getTime() - last >= syncInterval * 60 * 1000) {
-          await atlasFetch('/pieces/sync', {
-            method: 'POST',
-          });
-        }
-      } catch (e) {
-        console.warn(e);
-      } finally {
-        onSyncEnd();
-      }
-    },
-    [fetchTasks, onSyncStart, onSyncEnd, syncInterval],
   );
 
   const handleRescheduleOverdue = useCallback(async () => {

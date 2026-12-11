@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { atlasFetch } from '@atlas/shared/api';
 import type { LifeItem, Person } from '@/types';
-import { useConfirm } from '@/hooks/useConfirm';
+import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import ConfirmModal from '@/components/modal/ConfirmModal';
 import AuthImage from '@/components/ui/AuthImage';
 import { useToast } from '@/components/ui/Toast';

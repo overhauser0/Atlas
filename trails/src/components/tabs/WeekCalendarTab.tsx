@@ -4,7 +4,9 @@ import { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { LifeItem } from '@/types';
 import { GoogleEvent } from '@/hooks/useGoogleCalendar';
-import { addDays, toDateKey, toLocalDate } from '@atlas/shared/date';
+import { toDateKey, toLocalDate } from '@atlas/shared/date';
+import { addDays } from '@/utils/date';
+import { googleEventToLifeItem } from '@/utils/piece';
 import PageHeader from '@/components/ui/PageHeader';
 
 interface Props {
@@ -143,26 +145,7 @@ export default function WeekCalendarTab({
 
     if (showGoogleEvents) {
       googleEvents.forEach((event) => {
-        const item: LifeItem = {
-          id: event.id,
-          title: event.title,
-          status: '',
-          start_date: event.start_date,
-          start_time: event.start_time,
-          end_date: event.end_date,
-          end_time: event.end_time,
-          area: null,
-          type: 'Event',
-          topics: [],
-          flags: [],
-          note: event.note || '',
-          url: event.url || '',
-          fkw: [],
-          prefs: [],
-          imageUrl: '',
-          iconType: 'Calendar',
-          source: 'GCAL',
-        };
+        const item = googleEventToLifeItem(event);
         calendarItems.push({
           item,
           startDate: event.start_date.slice(0, 10),

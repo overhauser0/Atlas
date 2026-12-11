@@ -16,7 +16,9 @@ services:
     networks:
       - atlas-net
   atlas-server:
-    build: ./atlas-server
+    build:
+      context: .
+      dockerfile: ./atlas-server/Dockerfile
     container_name: atlas-server
     restart: always
     environment:

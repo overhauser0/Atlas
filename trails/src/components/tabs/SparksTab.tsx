@@ -21,21 +21,19 @@ import {
 } from 'lucide-react';
 import type { DiaryItem, LifeItem, SparkItem } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
-import {
-  formatJaDateWithWeekday,
-  formatTimeFromIso,
-  getDateFullString,
-} from '@atlas/shared/date';
-import {
-  mergeVoiceTranscript,
-  useVoiceRecognition,
-} from '@atlas/shared/hooks/useVoiceRecognition';
-import { appendPieceBlocks } from '@atlas/shared/notion';
+import { getDateFullString } from '@atlas/shared/date';
+import { useVoiceRecognition } from '@atlas/shared/hooks/useVoiceRecognition';
+import { formatJaDateWithWeekday, formatTimeFromIso } from '@/utils/date';
 import PageHeader from '@/components/ui/PageHeader';
 import { useToast } from '@/components/ui/Toast';
 import { formatSparkTimestampForBody } from '@/components/modal/detail-modal/sparkUtils';
 import { useSparkOfflineQueue } from '@/hooks/useSparkOfflineQueue';
-import { getNowDateAndTime, toLocalIsoWithOffset } from '@/utils/spark';
+import {
+  appendPieceBlocks,
+  getNowDateAndTime,
+  mergeVoiceTranscript,
+  toLocalIsoWithOffset,
+} from '@/utils/spark';
 import type { QueuedSpark, SyncedSparkResult } from '@/utils/sparkQueue';
 
 interface SparksTabProps {

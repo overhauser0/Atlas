@@ -10,9 +10,9 @@ import {
   Calendar,
   CalendarClock,
   FolderKanban,
-  Search,
 } from 'lucide-react';
 import ToggleSwitch from '@/components/ui/ToggleSwitch';
+import ParentTaskPickerModal from '@/components/modals/task-modal/ParentTaskPickerModal';
 import { atlasFetch } from '@atlas/shared/api';
 import { useToast } from '@/components/ui/Toast';
 import { Task } from '@/types';
@@ -763,82 +763,14 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
           Parent Project Selector Modal
       ========================================= */}
       {isParentSelectorOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-          onClick={() => setIsParentSelectorOpen(false)}
-        >
-          <div
-            className="noir-glass w-full max-w-md rounded-2xl flex flex-col overflow-hidden border border-white/10 shadow-2xl animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-4 border-b border-white/10 flex items-center gap-3 bg-black/50">
-              <Search className="w-5 h-5 text-zinc-400 shrink-0" />
-              <input
-                autoFocus
-                type="text"
-                value={parentSearchQuery}
-                onChange={(e) => setParentSearchQuery(e.target.value)}
-                placeholder="プロジェクトを検索..."
-                className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder:text-zinc-600"
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setIsParentSelectorOpen(false);
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setIsParentSelectorOpen(false)}
-                className="text-zinc-500 hover:text-white transition-colors shrink-0 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="max-h-75 overflow-y-auto p-2 noir-scrollbar bg-black/20">
-              {editData.parent_id && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditData({ ...editData, parent_id: null });
-                    setIsParentSelectorOpen(false);
-                  }}
-                  className="w-full text-left p-3 text-sm text-red-400 hover:bg-red-500/10 rounded-lg flex items-center gap-3 transition-colors mb-2"
-                >
-                  <Trash2 className="w-4 h-4 shrink-0" />
-                  プロジェクト設定を解除する
-                </button>
-              )}
-
-              {filteredPossibleParents.length === 0 ? (
-                <div className="p-6 text-center text-sm text-zinc-500">
-                  タスクが見つかりません
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {filteredPossibleParents.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        setEditData({ ...editData, parent_id: t.id });
-                        setIsParentSelectorOpen(false);
-                      }}
-                      className="w-full text-left p-3 text-sm text-zinc-300 hover:text-white hover:bg-white/10 rounded-lg flex items-center gap-3 transition-colors group"
-                    >
-                      <FolderKanban
-                        className={`w-4 h-4 shrink-0 ${
-                          editData.parent_id === t.id
-                            ? 'text-emerald-400'
-                            : 'text-violet-500/50 group-hover:text-violet-400'
-                        }`}
-                      />
-                      <span className="truncate flex-1">{t.title}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <ParentTaskPickerModal
+          searchQuery={parentSearchQuery}
+          onChangeSearchQuery={setParentSearchQuery}
+          currentParentId={editData.parent_id ?? null}
+          candidates={filteredPossibleParents}
+          onSelectParent={(parentId) => setEditData({ ...editData, parent_id: parentId })}
+          onClose={() => setIsParentSelectorOpen(false)}
+        />
       )}
       <div className="text-sm font-medium text-gray-500 px-1">
         Tasks are generated every Monday at 9:00 AM.

@@ -1,15 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { getAutoDeviceName } from '../device';
+import { getAutoDeviceName, type AtlasDevice } from '../device';
 import { ATLAS_UNAUTHORIZED_EVENT } from '../api';
 import { getOtherAppDevices } from '../share';
 
-export interface AtlasDevice {
-  deviceId: string;
-  deviceName: string;
-  clientType: string;
-}
+export type { AtlasDevice };
 
 export interface OpenPieceModalPayload {
   pieceId: string;
@@ -31,7 +27,6 @@ export interface UseAtlasWebSocketOptions {
   clientType: 'gleis' | 'trails';
   deviceIdStorageKey: string;
   enabled?: boolean;
-  initialStatus?: AtlasWsStatus;
   onMessage?: (data: AtlasWsMessage) => void;
   onOpenPieceModal?: (payload: OpenPieceModalPayload) => void;
 }
@@ -40,13 +35,10 @@ export function useAtlasWebSocket({
   clientType,
   deviceIdStorageKey,
   enabled = true,
-  initialStatus = 'connecting',
   onMessage,
   onOpenPieceModal,
 }: UseAtlasWebSocketOptions) {
-  const [wsStatus, setWsStatus] = useState<AtlasWsStatus>(
-    enabled ? initialStatus : 'disconnected',
-  );
+  const [wsStatus, setWsStatus] = useState<AtlasWsStatus>('disconnected');
   const [connectedDevices, setConnectedDevices] = useState<AtlasDevice[]>([]);
   const [ownDeviceId, setOwnDeviceId] = useState('');
 
@@ -315,7 +307,6 @@ export function useAtlasWebSocket({
   );
 
   return {
-    wsRef,
     wsStatus,
     connectedDevices,
     ownDeviceId,

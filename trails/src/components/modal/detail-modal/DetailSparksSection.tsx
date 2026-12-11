@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { atlasFetch } from '@atlas/shared/api';
-import { appendPieceBlocks, type NotionBlock } from '@atlas/shared/notion';
+import type { NotionBlock } from '@atlas/shared/notion';
+import { appendPieceBlocks, extractSparks } from '@/utils/spark';
 import { useToast } from '@/components/ui/Toast';
 import {
   filterSparksForItem,
@@ -19,19 +20,6 @@ interface DetailSparksSectionProps {
   endDate: string | null;
   onBlocksAppended: (newBlocks: NotionBlock[]) => void;
 }
-
-const extractSparks = (json: unknown): SparkItem[] => {
-  if (Array.isArray(json)) return json as SparkItem[];
-  if (
-    json &&
-    typeof json === 'object' &&
-    'data' in json &&
-    Array.isArray((json as { data?: unknown }).data)
-  ) {
-    return (json as { data: SparkItem[] }).data;
-  }
-  return [];
-};
 
 export default function DetailSparksSection({
   pieceId,

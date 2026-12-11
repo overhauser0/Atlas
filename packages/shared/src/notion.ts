@@ -1,6 +1,5 @@
 import { atlasFetch } from './api';
-
-export const PIECE_NOTE_MAX_LENGTH = 1000;
+export { PIECE_NOTE_MAX_LENGTH } from './domain';
 
 export const getNotionLinkById = (
   id: string,
@@ -36,11 +35,6 @@ export interface NotionBlock {
   [blockType: string]: unknown;
 }
 
-export interface AppendPieceParagraphInput {
-  timestamp?: string;
-  content: string;
-}
-
 /** ブロック種別に対応する中身オブジェクトを型安全に取り出す。 */
 export const getNotionBlockContent = (
   block: NotionBlock,
@@ -71,31 +65,6 @@ export const fetchPieceBlocks = async (
   );
   if (!response.ok) {
     throw new Error(`Failed to fetch Notion blocks (${response.status})`);
-  }
-  const data = (await response.json()) as { blocks?: NotionBlock[] };
-  return Array.isArray(data.blocks) ? data.blocks : [];
-};
-
-/** Notion Piece 本文末尾にタイムスタンプ付き段落ブロックを追記する。 */
-export const appendPieceBlocks = async (
-  pieceId: string,
-  paragraphs: AppendPieceParagraphInput[],
-): Promise<NotionBlock[]> => {
-  const response = await atlasFetch(
-    `/pieces/${encodeURIComponent(pieceId)}/blocks`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ paragraphs }),
-    },
-  );
-  if (!response.ok) {
-    const errorBody = (await response.json().catch(() => null)) as {
-      message?: string;
-    } | null;
-    throw new Error(
-      errorBody?.message ||
-        `Failed to append Notion blocks (${response.status})`,
-    );
   }
   const data = (await response.json()) as { blocks?: NotionBlock[] };
   return Array.isArray(data.blocks) ? data.blocks : [];

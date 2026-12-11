@@ -2,38 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   extractTranscriptFromResults,
   getSpeechRecognitionErrorMessage,
-  mergeVoiceTranscript,
 } from '../src/hooks/useVoiceRecognition';
 
 describe('useVoiceRecognition helpers', () => {
-  describe('mergeVoiceTranscript', () => {
-    it('returns spoken text when base is empty', () => {
-      expect(mergeVoiceTranscript('', '牛乳を買う')).toBe('牛乳を買う');
-      expect(mergeVoiceTranscript('', '  牛乳を買う')).toBe('牛乳を買う');
-    });
-
-    it('keeps base text when dictated text is empty', () => {
-      expect(mergeVoiceTranscript('メモ', '')).toBe('メモ');
-      expect(mergeVoiceTranscript('メモ', '   ')).toBe('メモ');
-    });
-
-    it('separates existing text and dictated text with a space when needed', () => {
-      expect(mergeVoiceTranscript('駅前のカフェ', 'すごく良かった')).toBe(
-        '駅前のカフェ すごく良かった',
-      );
-    });
-
-    it('appends directly after whitespace or Japanese punctuation', () => {
-      expect(mergeVoiceTranscript('買い物\n', '牛乳')).toBe('買い物\n牛乳');
-      expect(mergeVoiceTranscript('駅前のカフェ、', 'すごく良かった')).toBe(
-        '駅前のカフェ、すごく良かった',
-      );
-      expect(mergeVoiceTranscript('メモ。', '次回の宿題')).toBe(
-        'メモ。次回の宿題',
-      );
-    });
-  });
-
   describe('extractTranscriptFromResults', () => {
     it('combines final and interim speech results cleanly', () => {
       const result = extractTranscriptFromResults([

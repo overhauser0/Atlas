@@ -2,7 +2,7 @@
 
 import { Tags } from 'lucide-react';
 import type { DiaryItem, Views } from '@/types';
-import { formatJaDateWithWeekday } from '@atlas/shared/date';
+import { formatJaDateWithWeekday } from '@/utils/date';
 import type {
   YearDiarySummary,
   YearPhotoSummary,

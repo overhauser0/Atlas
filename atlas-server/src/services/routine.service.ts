@@ -3,7 +3,7 @@
 import * as routineRepository from '../repositories/routine.repository';
 import * as pieceRepository from '../repositories/piece.repository';
 import * as notionRepository from '../repositories/notion.repository';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 import {
   createRoutineSchema,
   updateRoutineSchema,
@@ -185,7 +185,7 @@ export const generateRoutineTasks = async () => {
   }
 
   if (generatedTasks.length > 0) {
-    broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+    broadcastEvent('REFRESH_PIECES');
   }
 
   return {

@@ -2,7 +2,7 @@
 
 import { Context } from 'hono';
 import * as calendarRepo from '../repositories/calendar.repository';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 import { GoogleEventSchema } from '../models/calendar.model';
 
 // ==========================================
@@ -34,7 +34,7 @@ export const receiveCalendarSync = async (c: Context) => {
   }
 
   await calendarRepo.syncGoogleEvents(validation.data);
-  broadcast(JSON.stringify({ type: 'REFRESH_CALENDAR' }));
+  broadcastEvent('REFRESH_CALENDAR');
 
   console.log(
     `✅ Synced ${validation.data.length} Google Calendar events from n8n.`,

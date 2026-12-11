@@ -10,7 +10,6 @@ vi.mock('../src/api', () => ({
 
 import {
   PIECE_NOTE_MAX_LENGTH,
-  appendPieceBlocks,
   appendPieceMarkdownBlocks,
   fetchPieceBlocks,
   getNotionBlockContent,
@@ -87,42 +86,6 @@ describe('@atlas/shared/notion', () => {
       await expect(fetchPieceBlocks('page-1')).rejects.toThrow(
         'Failed to fetch Notion blocks (500)',
       );
-    });
-  });
-
-  describe('appendPieceBlocks', () => {
-    it('posts paragraphs and returns created blocks', async () => {
-      const created = [{ id: 'new-1', type: 'paragraph' }];
-      atlasFetchMock.mockResolvedValue(
-        new Response(JSON.stringify({ blocks: created }), { status: 201 }),
-      );
-
-      const result = await appendPieceBlocks('page-1', [
-        { timestamp: '2026-11-24 14:30', content: 'Spark memo' },
-      ]);
-
-      expect(result).toEqual(created);
-      expect(atlasFetchMock).toHaveBeenCalledWith('/pieces/page-1/blocks', {
-        method: 'POST',
-        body: JSON.stringify({
-          paragraphs: [
-            { timestamp: '2026-11-24 14:30', content: 'Spark memo' },
-          ],
-        }),
-      });
-    });
-
-    it('surfaces server error message on failure', async () => {
-      atlasFetchMock.mockResolvedValue(
-        new Response(
-          JSON.stringify({ message: 'Only Notion pieces support body blocks' }),
-          { status: 400 },
-        ),
-      );
-
-      await expect(
-        appendPieceBlocks('local-1', [{ content: 'Spark' }]),
-      ).rejects.toThrow('Only Notion pieces support body blocks');
     });
   });
 

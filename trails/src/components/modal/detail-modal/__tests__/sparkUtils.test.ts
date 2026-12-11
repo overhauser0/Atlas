@@ -3,8 +3,6 @@ import {
   filterSparksForItem,
   formatDateRangeChipLabel,
   formatSparkTimestampForBody,
-  normalizeTimeForApi,
-  normalizeTimeForInput,
   type SparkItem,
 } from '../sparkUtils';
 
@@ -97,17 +95,7 @@ describe('DetailModal sparkUtils', () => {
     });
   });
 
-  describe('time normalization & range label', () => {
-    it('normalizes time strings for input and API', () => {
-      expect(normalizeTimeForInput('14:30:00')).toBe('14:30');
-      expect(normalizeTimeForInput('09:05')).toBe('09:05');
-      expect(normalizeTimeForInput(null)).toBe('');
-
-      expect(normalizeTimeForApi('14:30')).toBe('14:30:00');
-      expect(normalizeTimeForApi('14:30:45')).toBe('14:30:45');
-      expect(normalizeTimeForApi('')).toBeNull();
-    });
-
+  describe('range label', () => {
     it('formats single-day and multi-day range chip labels', () => {
       expect(formatDateRangeChipLabel('2026-11-24', null)).toBe('11/24');
       expect(formatDateRangeChipLabel('2026-11-24', '2026-11-24')).toBe(

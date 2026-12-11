@@ -1,5 +1,6 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import { IncomingMessage, Server } from 'http';
+import { PIECE_SOURCES } from '@atlas/shared/domain';
 import { timingSafeCompare } from './utils';
 import { consumeWsTicket } from './ws-ticket';
 
@@ -15,7 +16,7 @@ interface ClientInfo {
 
 const WS_AUTH_TIMEOUT_MS = 5000;
 const HTTP_URL_REGEX = /^https?:\/\//i;
-const VALID_PIECE_SOURCES = new Set(['NOTION', 'LOCAL']);
+const VALID_PIECE_SOURCES = new Set<string>(PIECE_SOURCES);
 const MAX_ID_LENGTH = 255;
 
 // 接続中の全クライアントを保持するセット

@@ -6,7 +6,7 @@ import type { LifeItem, Person } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { formatPersonName, formatPersonRuby } from '@/utils/person';
 import ConfirmModal from '@/components/modal/ConfirmModal';
-import { useConfirm } from '@/hooks/useConfirm';
+import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import PersonPhotoModal from '@/components/modal/PersonPhotoModal';
 import PageHeader from '@/components/ui/PageHeader';
 import {
@@ -499,30 +499,29 @@ export default function PersonEditor({
             />
           )}
 
-          <PersonFormFields
-            person={person}
-            form={form}
-            isReadOnly={isReadOnly}
-            isSaving={isSaving}
-            isDeletingPerson={isDeletingPerson}
-            error={error}
-            onUpdateField={(field, value) =>
-              setForm((current) => ({ ...current, [field]: value }))
-            }
-            onSave={() => void handleSave()}
-            onDelete={() => void handleDeletePerson()}
-            onCancelEdit={() => {
-              if (person) {
-                setForm(toPersonForm(person));
-                setIsEditing(false);
-                setError(null);
-              } else {
-                onClose();
+          {!isReadOnly && (
+            <PersonFormFields
+              person={person}
+              form={form}
+              isSaving={isSaving}
+              isDeletingPerson={isDeletingPerson}
+              error={error}
+              onUpdateField={(field, value) =>
+                setForm((current) => ({ ...current, [field]: value }))
               }
-            }}
-            onStartEdit={() => setIsEditing(true)}
-            onClose={onClose}
-          />
+              onSave={() => void handleSave()}
+              onDelete={() => void handleDeletePerson()}
+              onCancelEdit={() => {
+                if (person) {
+                  setForm(toPersonForm(person));
+                  setIsEditing(false);
+                  setError(null);
+                } else {
+                  onClose();
+                }
+              }}
+            />
+          )}
         </div>
       </div>
 

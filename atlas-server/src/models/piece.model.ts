@@ -2,6 +2,19 @@
 
 import { z } from 'zod';
 import { ColumnType, Generated } from 'kysely';
+import {
+  PIECE_NOTE_MAX_LENGTH,
+  PIECE_SOURCES,
+  PIECE_STATUSES,
+  type PieceSource,
+  type PieceStatus,
+} from '@atlas/shared/domain';
+
+export { PIECE_NOTE_MAX_LENGTH, PIECE_SOURCES, PIECE_STATUSES };
+export type { PieceSource, PieceStatus };
+
+export const PieceStatusSchema = z.enum(PIECE_STATUSES);
+export const PieceSourceSchema = z.enum(PIECE_SOURCES);
 
 // ==========================================
 // 1. Zod Schemas (APIバリデーション用)
@@ -23,8 +36,6 @@ const pieceDateSchema = z.preprocess(
     .optional(),
 );
 
-export const PIECE_NOTE_MAX_LENGTH = 1000;
-
 // 基本となるPieceスキーマ
 export const PieceSchema = z.object({
   id: z.string().optional(),
@@ -38,15 +49,11 @@ export const PieceSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => v ?? ''),
-  status: z
-    .enum(['INBOX', 'Waiting', 'Going', 'Wrapper', 'Canceled', 'Done'])
-    .or(z.literal(''))
+  status: PieceStatusSchema.or(z.literal(''))
     .nullable()
     .optional()
     .transform((v) => (!v ? 'INBOX' : v)),
-  source: z
-    .enum(['NOTION', 'LOCAL'])
-    .or(z.literal(''))
+  source: PieceSourceSchema.or(z.literal(''))
     .nullable()
     .transform((v) => (!v ? 'LOCAL' : v)),
   start_date: pieceDateSchema,
@@ -155,8 +162,7 @@ export type AppendPieceBlocksInput = z.infer<typeof AppendPieceBlocksSchema>;
 // 3. Database Table Interfaces (Kysely用)
 // ==========================================
 
-export interface LocalPiecesTable {
-  id: Generated<string>;
+export interface BasePiecesTable {
   title: string;
   note: string;
   status: string;
@@ -180,34 +186,15 @@ export interface LocalPiecesTable {
   end_date: ColumnType<string | null, string | null | undefined, string | null>;
   end_time: ColumnType<string | null, string | null | undefined, string | null>;
   parent_id: string | null;
+}
+
+export interface LocalPiecesTable extends BasePiecesTable {
+  id: Generated<string>;
   created_at: Generated<Date>;
 }
 
-export interface NotionPiecesCacheTable {
+export interface NotionPiecesCacheTable extends BasePiecesTable {
   id: string; // NotionのIDを指定するためGenerated不要
-  title: string;
-  note: string;
-  status: string;
-  area: string;
-  type: string;
-  topics: string[];
-  flags: string[];
-  fkw: string[];
-  prefs: string[];
-  start_date: ColumnType<
-    string | null,
-    string | null | undefined,
-    string | null
-  >;
-  start_time: ColumnType<
-    string | null,
-    string | null | undefined,
-    string | null
-  >;
-  end_date: ColumnType<string | null, string | null | undefined, string | null>;
-  end_time: ColumnType<string | null, string | null | undefined, string | null>;
-  url: string | null;
-  parent_id: string | null;
   last_edited_time: Date;
   synced_at: Generated<Date>;
 }

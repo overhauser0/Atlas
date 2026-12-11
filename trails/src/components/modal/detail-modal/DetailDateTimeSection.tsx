@@ -1,7 +1,10 @@
 'use client';
 
 import { Calendar, Clock, X } from 'lucide-react';
-import { normalizeTimeForInput } from './sparkUtils';
+import {
+  getScheduleRangeValidation,
+  normalizeTimeForInput,
+} from '@atlas/shared/date';
 
 interface DetailDateTimeSectionProps {
   startDate: string | null;
@@ -28,15 +31,13 @@ export default function DetailDateTimeSection({
   const startTimeValue = normalizeTimeForInput(startTime);
   const endTimeValue = normalizeTimeForInput(endTime);
 
-  const isDateRangeInvalid = Boolean(
-    startDateValue && endDateValue && endDateValue < startDateValue,
-  );
-  const isTimeRangeInvalid = Boolean(
-    startDateValue &&
-      (!endDateValue || endDateValue === startDateValue) &&
-      startTimeValue &&
-      endTimeValue &&
-      endTimeValue < startTimeValue,
+  const { isDateRangeInvalid, isTimeRangeInvalid } = getScheduleRangeValidation(
+    {
+      start_date: startDateValue || null,
+      start_time: startTimeValue || null,
+      end_date: endDateValue || null,
+      end_time: endTimeValue || null,
+    },
   );
 
   const handleStartDateChange = (nextStart: string) => {

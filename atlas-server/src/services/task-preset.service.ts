@@ -6,16 +6,17 @@ import {
   CreateTaskPresetSchema,
   UpdateTaskPresetSchema,
 } from '../models/task-preset.model';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 
-export class TaskPresetError extends Error {
+import { AppError } from '../utils/app-error';
+
+export class TaskPresetError extends AppError {
   constructor(
     public readonly code: string,
     public readonly status: 400 | 404,
     message: string,
   ) {
-    super(message);
-    this.name = 'TaskPresetError';
+    super(status, message, code);
   }
 }
 
@@ -169,6 +170,6 @@ export const applyTaskPreset = async (parentId: string, input: unknown) => {
   });
 
   const createdPieces = await taskPresetRepository.insertPresetPieces(pieces);
-  broadcast(JSON.stringify({ type: 'REFRESH_PIECES' }));
+  broadcastEvent('REFRESH_PIECES');
   return { created_count: createdPieces.length, created_tasks: createdPieces };
 };

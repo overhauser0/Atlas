@@ -42,9 +42,10 @@ import SearchModal from '@/components/modal/SearchModal';
 import DailyPhotoModal from '@/components/modal/DailyPhotoModal';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { ATLAS_UNAUTHORIZED_EVENT, atlasFetch } from '@atlas/shared/api';
-import { formatTimeFromIso, getDateFullString } from '@atlas/shared/date';
+import { getDateFullString } from '@atlas/shared/date';
+import { formatTimeFromIso } from '@/utils/date';
 import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocket';
-import { judgeDefaultIcon, markCategory } from '@/utils/piece';
+import { mapApiPieceToLifeItem, type RawApiPiece } from '@/utils/piece';
 import { setHadSparkSession } from '@/utils/sparkQueue';
 
 const DEFAULT_ITEM_TAB_VIEWS: Record<ItemTabPreset, ItemView> = {
@@ -182,36 +183,13 @@ function AppMain() {
               { method: 'GET' },
             );
             if (res.ok) {
-              const json = (await res.json()) as {
-                piece?: Partial<LifeItem> & { id: string; title: string };
-              };
+              const json = (await res.json()) as { piece?: RawApiPiece };
               const piece = json.piece;
               if (piece) {
-                const baseItem: LifeItem = {
-                  id: piece.id,
-                  title: piece.title,
-                  status: piece.status || 'INBOX',
-                  start_date: piece.start_date ?? null,
-                  start_time: piece.start_time ?? null,
-                  end_date: piece.end_date ?? null,
-                  end_time: piece.end_time ?? null,
-                  area: piece.area || 'Life',
-                  type: piece.type ?? null,
-                  topics: piece.topics || [],
-                  flags: piece.flags || [],
-                  fkw: piece.fkw || [],
-                  note: piece.note || '',
-                  url: piece.url || '',
-                  prefs: piece.prefs || [],
-                  imageUrl: piece.imageUrl || '',
-                  iconType: '',
-                  source: piece.source || payload.source || 'NOTION',
-                };
-                targetItem = {
-                  ...baseItem,
-                  iconType: judgeDefaultIcon(baseItem),
-                  category: markCategory(baseItem),
-                };
+                targetItem = mapApiPieceToLifeItem(piece, {
+                  area: 'Life',
+                  source: payload.source || 'NOTION',
+                });
               }
             }
           } catch (e) {

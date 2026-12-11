@@ -9,15 +9,11 @@ import {
   Smartphone,
 } from 'lucide-react';
 
-export interface DeviceInfo {
-  deviceId: string;
-  deviceName: string;
-  clientType: 'extension' | 'gleis' | string;
-}
+import type { AtlasDevice } from '@atlas/shared/device';
 
 interface Props {
   wsStatus?: 'connected' | 'connecting' | 'disconnected';
-  connectedDevices?: DeviceInfo[];
+  connectedDevices?: AtlasDevice[];
   ownDeviceId?: string;
 }
 

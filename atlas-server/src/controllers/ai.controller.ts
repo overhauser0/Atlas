@@ -10,17 +10,10 @@ export const execute = async (c: Context) => {
     return c.json({ error: 'Prompt is required' }, 400);
   }
 
-  try {
-    const result = await aiService.executeAiTask({
-      prompt,
-      agentId: typeof agentId === 'string' ? agentId : undefined,
-      isChargedModel: Boolean(is_charged_model),
-    });
-    return c.json(result.data);
-  } catch (error) {
-    if (error instanceof aiService.AiServiceError && error.status < 500) {
-      return c.json({ error: error.message }, error.status);
-    }
-    throw error;
-  }
+  const result = await aiService.executeAiTask({
+    prompt,
+    agentId: typeof agentId === 'string' ? agentId : undefined,
+    isChargedModel: Boolean(is_charged_model),
+  });
+  return c.json(result.data);
 };

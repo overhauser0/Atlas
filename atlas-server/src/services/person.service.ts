@@ -6,16 +6,17 @@ import {
 } from '../models/person.model';
 import * as personRepository from '../repositories/person.repository';
 import * as immichService from './immich.service';
-import { broadcast } from '../utils/websocket';
+import { broadcastEvent } from '../utils/ws-events';
 
-export class PersonServiceError extends Error {
+import { AppError } from '../utils/app-error';
+
+export class PersonServiceError extends AppError {
   constructor(
     public readonly code: string,
     public readonly status: 400 | 404 | 502,
     message: string,
   ) {
-    super(message);
-    this.name = 'PersonServiceError';
+    super(status, message, code);
   }
 }
 
@@ -66,7 +67,7 @@ export const getPersonById = async (id: string) => {
 export const createPerson = async (input: unknown) => {
   const data = PersonInputSchema.parse(input);
   const person = await personRepository.createPerson(data);
-  broadcast(JSON.stringify({ type: 'REFRESH_PEOPLE' }));
+  broadcastEvent('REFRESH_PEOPLE');
   await syncPersonToImmich(person);
   return person;
 };
@@ -87,7 +88,7 @@ export const updatePerson = async (id: string, input: unknown) => {
   if (!person) {
     throw new PersonServiceError('PERSON_NOT_FOUND', 404, 'Person not found.');
   }
-  broadcast(JSON.stringify({ type: 'REFRESH_PEOPLE' }));
+  broadcastEvent('REFRESH_PEOPLE');
   const shouldSyncImmich =
     person.immich_person_id !== currentPerson.immich_person_id ||
     person.family_name !== currentPerson.family_name ||
@@ -121,7 +122,7 @@ export const deletePerson = async (id: string) => {
   if (!deleted) {
     throw new PersonServiceError('PERSON_NOT_FOUND', 404, 'Person not found.');
   }
-  broadcast(JSON.stringify({ type: 'REFRESH_PEOPLE' }));
+  broadcastEvent('REFRESH_PEOPLE');
 };
 
 export const getPersonPieces = async (personId: string) => {
@@ -144,7 +145,7 @@ export const createPersonPiece = async (personId: string, input: unknown) => {
     person_id: id,
   };
   const personPiece = await personRepository.createPersonPiece(data);
-  broadcast(JSON.stringify({ type: 'REFRESH_PEOPLE' }));
+  broadcastEvent('REFRESH_PEOPLE');
   return personPiece;
 };
 
@@ -187,7 +188,7 @@ export const updatePersonPiece = async (
       'Person-piece relation not found.',
     );
   }
-  broadcast(JSON.stringify({ type: 'REFRESH_PEOPLE' }));
+  broadcastEvent('REFRESH_PEOPLE');
   return personPiece;
 };
 
@@ -207,5 +208,5 @@ export const deletePersonPiece = async (
       'Person-piece relation not found.',
     );
   }
-  broadcast(JSON.stringify({ type: 'REFRESH_PEOPLE' }));
+  broadcastEvent('REFRESH_PEOPLE');
 };

@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { atlasFetch } from '@atlas/shared/api';
 import type { TrailsAppSettings } from '@/types';
+import { extractSparks } from '@/utils/spark';
 import { useToast } from '@/components/ui/Toast';
 import PageHeader from '@/components/ui/PageHeader';
 import packageJson from '../../../package.json';
@@ -118,11 +119,8 @@ export default function ConfigTab({
       const sparksRes = await atlasFetch('/sparks', { method: 'GET' });
       if (sparksRes.ok) {
         const sparksJson = await sparksRes.json().catch(() => null);
-        const list = Array.isArray(sparksJson)
-          ? sparksJson
-          : (sparksJson?.data ?? null);
-        if (Array.isArray(list)) {
-          unconsumedCount = list.length;
+        if (sparksJson !== null) {
+          unconsumedCount = extractSparks(sparksJson).length;
         }
       }
 

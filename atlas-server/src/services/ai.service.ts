@@ -4,13 +4,14 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import * as agentService from './agent.service';
 import { SYSTEM_AGENTS } from './agent.service';
 
-export class AiServiceError extends Error {
+import { AppError } from '../utils/app-error';
+
+export class AiServiceError extends AppError {
   constructor(
     public readonly status: 400 | 404 | 500,
     message: string,
   ) {
-    super(message);
-    this.name = 'AiServiceError';
+    super(status, message);
   }
 }
 

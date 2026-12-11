@@ -35,7 +35,6 @@ export function useAtlasWebSocket(
     clientType: 'gleis',
     deviceIdStorageKey: 'gleis_device_id',
     enabled,
-    initialStatus: 'connecting',
     onMessage: handleMessage,
     onOpenPieceModal,
   });

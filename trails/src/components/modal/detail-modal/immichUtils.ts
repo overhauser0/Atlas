@@ -3,7 +3,8 @@ import {
   normalizePref,
   resolvePrefectureFromExifState,
 } from '../../../utils/prefecture';
-import { formatDateRangeChipLabel, normalizeTimeForInput } from './sparkUtils';
+import { normalizeTimeForInput } from '@atlas/shared/date';
+import { formatDateRangeChipLabel } from './sparkUtils';
 
 export interface ImmichMatchedPerson {
   id: string;

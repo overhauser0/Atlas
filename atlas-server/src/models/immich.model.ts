@@ -92,9 +92,10 @@ export const AddImmichAlbumAssetsSchema = z.object({
     .min(1, 'At least one assetId is required'),
 });
 
-// Piece ↔ Immichアルバム紐づけリクエストのスキーマ
-export const PieceSourceSchema = z.enum(['NOTION', 'LOCAL']);
+import { PieceSourceSchema, type PieceSource } from './piece.model';
+export { PieceSourceSchema, type PieceSource };
 
+// Piece ↔ Immichアルバム紐づけリクエストのスキーマ
 export const LinkPieceImmichAlbumSchema = z.object({
   source: PieceSourceSchema,
   immich_album_id: z.string().trim().min(1, 'immich_album_id is required').max(255),
@@ -134,7 +135,6 @@ export type CreateImmichAlbumInput = z.infer<typeof CreateImmichAlbumSchema>;
 export type AddImmichAlbumAssetsInput = z.infer<
   typeof AddImmichAlbumAssetsSchema
 >;
-export type PieceSource = z.infer<typeof PieceSourceSchema>;
 export type LinkPieceImmichAlbumInput = z.infer<
   typeof LinkPieceImmichAlbumSchema
 >;

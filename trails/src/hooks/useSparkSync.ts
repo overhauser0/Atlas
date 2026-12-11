@@ -3,20 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SparkItem } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
+import { extractSparks } from '@/utils/spark';
 import { flushSparkQueue, loadSparkQueue } from '@/utils/sparkQueue';
-
-const extractSparks = (json: unknown): SparkItem[] => {
-  if (Array.isArray(json)) return json as SparkItem[];
-  if (
-    json &&
-    typeof json === 'object' &&
-    'data' in json &&
-    Array.isArray((json as { data?: unknown }).data)
-  ) {
-    return (json as { data: SparkItem[] }).data;
-  }
-  return [];
-};
 
 export function useSparkSync(isAuthenticated: boolean) {
   const [sparks, setSparks] = useState<SparkItem[]>([]);

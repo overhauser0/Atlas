@@ -1,10 +1,6 @@
-export type TaskStatus =
-  | 'INBOX'
-  | 'Waiting'
-  | 'Going'
-  | 'Done'
-  | 'Wrapper'
-  | 'Canceled';
+import type { PieceSource, PieceStatus } from '@atlas/shared/domain';
+
+export type TaskStatus = PieceStatus;
 
 export interface Task {
   id: string;
@@ -15,7 +11,7 @@ export interface Task {
   start_time?: string | null;
   end_date?: string | null;
   end_time?: string | null;
-  source: 'NOTION' | 'LOCAL';
+  source: PieceSource;
   area: string | null;
   type: string | null;
   topics: string[];
@@ -65,11 +61,9 @@ export const isViewType = (view: string): view is ViewType => {
   return (VALID_VIEWS as readonly string[]).includes(view);
 };
 
-export interface DeviceInfo {
-  deviceId: string;
-  deviceName: string;
-  clientType: 'extension' | 'gleis' | string;
-}
+import type { AtlasDevice } from '@atlas/shared/device';
+
+export type DeviceInfo = AtlasDevice;
 
 export interface AppSettings {
   shrinkEmptyPastDays: boolean;
@@ -104,4 +98,19 @@ export interface AppNotification {
   note?: string | null;
   content?: string | null;
   url?: string | null;
+}
+
+export interface PresetChild {
+  id?: string;
+  title_suffix: string;
+  offset_days: number;
+  default_status: TaskStatus | null;
+  sort_order: number;
+}
+
+export interface TaskPreset {
+  id: string;
+  label: string;
+  description: string | null;
+  children: PresetChild[];
 }

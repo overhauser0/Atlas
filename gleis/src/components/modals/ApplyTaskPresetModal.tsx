@@ -3,22 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calendar, ClipboardList, LoaderCircle, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { Task } from '@/types';
+import { Task, TaskPreset } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
+import { addCalendarDays } from '@atlas/shared/date';
 import { useToast } from '@/components/ui/Toast';
-
-interface PresetChild {
-  id: string;
-  title_suffix: string;
-  offset_days: number;
-}
-
-interface TaskPreset {
-  id: string;
-  label: string;
-  description: string | null;
-  children: PresetChild[];
-}
 
 interface Props {
   isOpen: boolean;
@@ -36,13 +24,8 @@ const formatDate = (value: string) => {
   return `${year}/${month}/${day}`;
 };
 
-const addDays = (baseDate: string, offsetDays: number) => {
-  if (!baseDate) return '';
-  const date = new Date(`${baseDate}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) return '';
-  date.setUTCDate(date.getUTCDate() + offsetDays);
-  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
-};
+const addDays = (baseDate: string, offsetDays: number) =>
+  baseDate ? addCalendarDays(baseDate, offsetDays) : '';
 
 export default function ApplyTaskPresetModal({
   isOpen,

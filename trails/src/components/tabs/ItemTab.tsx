@@ -19,8 +19,9 @@ import {
   Repeat2,
   Wine,
 } from 'lucide-react';
-import { ItemTabPreset, LifeItem } from '@/types';
-import { JA_WEEKDAYS, toDateKey, toLocalDate } from '@atlas/shared/date';
+import { ItemTabPreset, ItemViewMode, LifeItem } from '@/types';
+import { toDateKey, toLocalDate } from '@atlas/shared/date';
+import { JA_WEEKDAYS } from '@/utils/date';
 import { groupItemsByYear } from '@/utils/piece';
 import ListItem from '@/components/ui/ListItem';
 import PageHeader from '@/components/ui/PageHeader';
@@ -56,7 +57,7 @@ const PRESET_HEADER_ICONS: Record<ItemTabPreset, React.ReactNode> = {
   Liqueur: <Wine />,
 };
 
-export type ItemView = 'List' | 'Cal' | 'Stats';
+export type ItemView = ItemViewMode;
 
 export default function ItemTab({
   preset,
