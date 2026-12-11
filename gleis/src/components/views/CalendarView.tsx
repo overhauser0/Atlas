@@ -11,6 +11,10 @@ import { atlasFetch } from '@atlas/shared/api';
 import MonthSelector from '@/components/ui/MonthSelector';
 import FAB from '@/components/ui/FAB';
 import { useToast } from '@/components/ui/Toast';
+import {
+  NEST_DROP_TARGET_CLASS,
+  useTaskNestDrag,
+} from '@/hooks/useTaskNestDrag';
 
 interface Props {
   appSettings: AppSettings;
@@ -20,6 +24,7 @@ interface Props {
   loading: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTaskModal: (task?: Partial<Task>) => void;
+  onNestTask: (childId: string, targetParentId: string) => Promise<void>;
   onOpenStats: (date: Date) => void;
   onSyncStart: () => void;
   onSyncEnd: () => void;
@@ -35,12 +40,19 @@ export default function CalendarView({
   loading,
   setTasks,
   openTaskModal,
+  onNestTask,
   onOpenStats,
   onSyncStart,
   onSyncEnd,
 }: Props) {
   const [targetDate, setTargetDate] = useState(new Date());
-  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const {
+    draggingTaskId,
+    nestTargetTaskId,
+    clearDragState,
+    getDragSourceProps,
+    getDropTargetProps,
+  } = useTaskNestDrag({ onNestTask });
   const { addToast } = useToast();
 
   // トグルの状態管理（設定に保存）
@@ -64,7 +76,7 @@ export default function CalendarView({
     const task = displayTasks.find((t) => t.id === draggingTaskId);
 
     if (!task || getCalendarDateKey(task.start_date) === newDateStr) {
-      setDraggingTaskId(null);
+      clearDragState();
       return;
     }
 
@@ -80,7 +92,7 @@ export default function CalendarView({
         t.id === draggingTaskId ? { ...t, ...dateUpdates } : t,
       ),
     );
-    setDraggingTaskId(null);
+    clearDragState();
 
     onSyncStart();
     try {
@@ -181,20 +193,22 @@ export default function CalendarView({
                       const isCompleted = completedTasks.some(
                         (ct) => ct.id === task.id,
                       );
+                      const isNestTarget = nestTargetTaskId === task.id;
 
                       return (
                         <div
                           key={task.id}
-                          draggable={!isCompleted}
-                          onDragStart={() =>
-                            !isCompleted && setDraggingTaskId(task.id)
-                          }
+                          {...getDragSourceProps(task.id, !isCompleted)}
+                          {...getDropTargetProps(task.id, !isCompleted)}
                           onClick={() => openTaskModal(task)}
-                          className={`text-[10px] leading-tight p-1 rounded transition-all truncate flex items-center justify-between gap-1 group 
+                          className={`text-[10px] leading-tight p-1 rounded border border-transparent transition-all truncate flex items-center justify-between gap-1 group 
                             ${isCompleted ? 'opacity-50 cursor-pointer hover:bg-white/5' : 'hover:bg-white/10 cursor-grab active:cursor-grabbing'} 
-                            ${draggingTaskId === task.id ? 'opacity-30' : ''}`}
+                            ${draggingTaskId === task.id ? 'opacity-30' : ''}
+                            ${isNestTarget ? NEST_DROP_TARGET_CLASS : ''}`}
                           style={{
-                            borderLeftColor: `var(--${task.status.toLowerCase()}-color, #888)`,
+                            borderLeftColor: isNestTarget
+                              ? undefined
+                              : `var(--${task.status.toLowerCase()}-color, #888)`,
                           }}
                         >
                           <div className="flex items-center gap-1 flex-1 min-w-0">

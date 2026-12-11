@@ -14,11 +14,16 @@ import Card from '@/components/ui/Card';
 import { IconButton } from '@/components/ui/IconButton';
 import SimpleList from '@/components/ui/SimpleList';
 import TaskBadges from '@/components/ui/TaskBadges';
+import {
+  NEST_DROP_TARGET_CLASS,
+  useTaskNestDrag,
+} from '@/hooks/useTaskNestDrag';
 
 interface DailyViewProps {
   tasks: Task[];
   subTaskMap: SubTaskProgressMap;
   openTaskModal: (task?: Partial<Task>) => void;
+  onNestTask: (childId: string, targetParentId: string) => Promise<void>;
   completedTasks: Task[];
   wrapperTasks: Task[];
   onOpenStats: () => void;
@@ -30,10 +35,17 @@ export default function DailyView({
   completedTasks,
   wrapperTasks,
   openTaskModal,
+  onNestTask,
   onOpenStats,
 }: DailyViewProps) {
   // 1. 日付選択のステート（デフォルトは今日）
   const [targetDate, setTargetDate] = useState(new Date());
+  const {
+    draggingTaskId,
+    nestTargetTaskId,
+    getDragSourceProps,
+    getDropTargetProps,
+  } = useTaskNestDrag({ onNestTask });
 
   // 選択された日付のJST文字列 (YYYY-MM-DD)
   const targetDateString = useMemo(() => {
@@ -82,24 +94,30 @@ export default function DailyView({
               ) : (
                 sortedTargetTasks.map((task) => {
                   const countData = subTaskMap[task.id];
+                  const isDragging = draggingTaskId === task.id;
+                  const isNestTarget = nestTargetTaskId === task.id;
                   return (
                     <Card
                       key={task.id}
                       size="sm"
                       hoverable
                       onClick={() => openTaskModal(task)}
-                      className="flex items-center justify-between group"
+                      {...getDragSourceProps(task.id)}
+                      {...getDropTargetProps(task.id)}
+                      className={`flex items-center justify-between group cursor-grab active:cursor-grabbing ${
+                        isDragging ? 'opacity-30 scale-[0.98]' : ''
+                      } ${isNestTarget ? NEST_DROP_TARGET_CLASS : ''}`}
                     >
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
                         <div
                           className={`noir-dot ${getStatusColor(task.status)}`}
                         />
-                        <div className="text-base font-medium text-gray-200 group-hover:text-white transition-colors">
+                        <div className="text-base font-medium text-gray-200 group-hover:text-white transition-colors truncate">
                           {task.title}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 md:gap-2">
+                      <div className="flex items-center gap-1 md:gap-2 shrink-0">
                         <TaskBadges
                           hasParent={Boolean(task.parent_id)}
                           subTaskProgress={countData}
@@ -167,6 +185,8 @@ export default function DailyView({
                 <SimpleList
                   tasks={wrapperTasks}
                   onTaskClick={(task) => openTaskModal(task)}
+                  highlightedTaskId={nestTargetTaskId}
+                  getItemDropProps={(task) => getDropTargetProps(task.id)}
                 />
               </div>
             </div>

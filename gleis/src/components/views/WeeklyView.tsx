@@ -1,5 +1,5 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { AppSettings, SubTaskProgressMap, Task } from '@/types';
 import {
@@ -21,6 +21,10 @@ import FAB from '@/components/ui/FAB';
 import { IconButton } from '@/components/ui/IconButton';
 import TaskBadges from '@/components/ui/TaskBadges';
 import { useToast } from '@/components/ui/Toast';
+import {
+  NEST_DROP_TARGET_CLASS,
+  useTaskNestDrag,
+} from '@/hooks/useTaskNestDrag';
 
 interface Props {
   appSettings: Pick<AppSettings, 'shrinkEmptyPastDays'>;
@@ -29,6 +33,7 @@ interface Props {
   loading: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTaskModal: (task?: Partial<Task>) => void;
+  onNestTask: (childId: string, targetParentId: string) => Promise<void>;
   onOpenStats: (date: Date) => void;
   onSyncStart: () => void;
   onSyncEnd: () => void;
@@ -41,23 +46,33 @@ export default function WeeklyView({
   loading,
   setTasks,
   openTaskModal,
+  onNestTask,
   onOpenStats,
   onSyncStart,
   onSyncEnd,
 }: Props) {
-  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const {
+    draggingTaskId,
+    nestTargetTaskId,
+    clearDragState,
+    getDragSourceProps,
+    getDropTargetProps,
+  } = useTaskNestDrag({ onNestTask });
   const { addToast } = useToast();
 
   const onDrop = async (newDateStr: string | null) => {
     if (!draggingTaskId || newDateStr === null) {
-      setDraggingTaskId(null);
+      clearDragState();
       return;
     }
     const task = tasks.find((t) => t.id === draggingTaskId);
-    if (!task) return;
+    if (!task) {
+      clearDragState();
+      return;
+    }
 
     if (task.start_date === newDateStr) {
-      setDraggingTaskId(null);
+      clearDragState();
       return;
     }
     const dateUpdates = getPieceDateRangeUpdate(
@@ -72,7 +87,7 @@ export default function WeeklyView({
         t.id === draggingTaskId ? { ...t, ...dateUpdates } : t,
       ),
     );
-    setDraggingTaskId(null);
+    clearDragState();
 
     onSyncStart();
     try {
@@ -211,13 +226,14 @@ export default function WeeklyView({
                 <div className="flex-1 overflow-y-auto pr-2 pb-12 flex flex-col gap-3 noir-scrollbar">
                   {colTasks.map((task) => {
                     const countData = subTaskMap[task.id];
+                    const isNestTarget = nestTargetTaskId === task.id;
                     return (
                       <Card
                         key={task.id}
-                        draggable
                         hoverable
-                        onDragStart={() => setDraggingTaskId(task.id)}
-                        className={`cursor-grab active:cursor-grabbing group flex flex-col gap-3 ${draggingTaskId === task.id ? 'opacity-30 scale-95' : 'opacity-100'}`}
+                        {...getDragSourceProps(task.id)}
+                        {...getDropTargetProps(task.id)}
+                        className={`cursor-grab active:cursor-grabbing group flex flex-col gap-3 ${draggingTaskId === task.id ? 'opacity-30 scale-95' : 'opacity-100'} ${isNestTarget ? NEST_DROP_TARGET_CLASS : ''}`}
                       >
                         <div
                           className={`absolute left-0 top-2 bottom-2 w-0.5 rounded-full ${getStatusColor(task.status)} opacity-50`}

@@ -11,7 +11,6 @@ import {
   CalendarDays,
   ClipboardPenLine,
   BriefcaseBusiness,
-  Terminal,
   FileText,
   ChartNoAxesCombined,
   FileStack,
@@ -61,7 +60,6 @@ interface GleisSidebarProps {
   isMobileMenuOpen: boolean;
   onCloseMobileMenu: () => void;
   onViewChange: (view: ViewType) => void;
-  onOpenCommandPalette: () => void;
   onLogout: () => void;
 }
 
@@ -70,7 +68,6 @@ export default function GleisSidebar({
   isMobileMenuOpen,
   onCloseMobileMenu,
   onViewChange,
-  onOpenCommandPalette,
   onLogout,
 }: GleisSidebarProps) {
   return (
@@ -137,29 +134,16 @@ export default function GleisSidebar({
           ))}
         </nav>
 
-        <div className="mt-auto pt-4 border-t border-white/5 flex flex-col gap-2 shrink-0 md:flex-row md:gap-0">
-          <button
-            type="button"
-            onClick={onOpenCommandPalette}
-            className="w-full flex items-center gap-4 p-3 rounded-xl text-gray-400 hover:text-neon transition-colors md:flex-1 md:justify-center md:gap-2"
-          >
-            <Terminal className="w-5 h-5 shrink-0" />
-            <span className="sm:opacity-0 md:opacity-100 group-hover:opacity-100 transition-opacity font-medium md:hidden">
-              Command Palette
-            </span>
-            <span className="hidden md:inline font-medium">Cmd</span>
-          </button>
-          <div className="hidden md:block w-px self-stretch bg-white/10 shrink-0" />
+        <div className="mt-auto pt-4 border-t border-white/5 shrink-0">
           <button
             type="button"
             onClick={onLogout}
-            className="w-full flex items-center gap-4 p-3 rounded-xl text-gray-400 hover:text-red-400 md:flex-1 md:justify-center md:gap-2"
+            className="w-full flex items-center gap-4 px-3 py-2.5 rounded-xl text-gray-400 hover:text-red-400 hover:bg-white/5 transition-colors"
           >
             <Lock className="w-5 h-5 shrink-0" />
-            <span className="sm:opacity-0 md:opacity-100 group-hover:opacity-100 transition-opacity font-medium lg:hidden">
+            <span className="sm:opacity-0 md:opacity-100 group-hover:opacity-100 transition-opacity text-sm font-medium whitespace-nowrap">
               Lock
             </span>
-            <span className="hidden lg:inline font-medium">Lock</span>
           </button>
         </div>
       </aside>

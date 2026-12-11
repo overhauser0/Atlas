@@ -2,6 +2,7 @@ import type { LocalNote, Task } from '../types';
 import {
   addCalendarDays,
   getCalendarDateKey,
+  getThisWeekMondayDateKey,
   normalizeTimeForInput,
 } from '@atlas/shared/date';
 import { STATUS_ORDER } from './task';
@@ -26,6 +27,7 @@ export interface DailyCompletionPoint {
   shortDate: string;
   count: number;
   isToday: boolean;
+  isFuture: boolean;
 }
 
 export interface DashboardData {
@@ -309,7 +311,7 @@ export const buildDashboardData = ({
     )
     .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ja'));
 
-  // Last 7 days completion trend (today - 6 .. today)
+  // Current week completion trend (Monday .. Sunday)
   const completedCountByDate = new Map<string, number>();
   completedTasks.forEach((task) => {
     const key = getCalendarDateKey(task.start_date);
@@ -317,15 +319,17 @@ export const buildDashboardData = ({
     completedCountByDate.set(key, (completedCountByDate.get(key) ?? 0) + 1);
   });
 
+  const weekMondayKey = getThisWeekMondayDateKey(now);
   const last7DaysCompleted: DailyCompletionPoint[] = [];
-  for (let offset = -6; offset <= 0; offset++) {
-    const key = addCalendarDays(todayKey, offset);
+  for (let offset = 0; offset < 7; offset++) {
+    const key = addCalendarDays(weekMondayKey, offset);
     last7DaysCompleted.push({
       dateKey: key,
       weekday: getUtcWeekdayLabel(key),
       shortDate: formatShortDateKey(key),
       count: completedCountByDate.get(key) ?? 0,
-      isToday: offset === 0,
+      isToday: key === todayKey,
+      isFuture: key > todayKey,
     });
   }
 

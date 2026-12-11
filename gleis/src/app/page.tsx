@@ -44,12 +44,17 @@ import { useAtlasWebSocket } from '@/hooks/useAtlasWebSocket';
 import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocket';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import { parseGleisLink } from '@/utils/scheme';
+import { canAssignTaskParent, getPieceDateRangeUpdate } from '@/utils/task';
 import {
   formatPaperlessUploadToast,
   partitionPaperlessUploadFiles,
 } from '@/utils/paperless';
 import { ATLAS_UNAUTHORIZED_EVENT, atlasFetch } from '@atlas/shared/api';
-import { getDateFullString } from '@atlas/shared/date';
+import {
+  getCalendarDateKey,
+  getDateFullString,
+  getDateShortString,
+} from '@atlas/shared/date';
 
 function HomeContent() {
   // ============================================================================
@@ -529,6 +534,200 @@ function HomeContent() {
     [tasks, setTasks, incrementRequest, decrementRequest, addToast, fetchTasks],
   );
 
+  const handleRevertTaskParent = useCallback(
+    async (childTask: Task, previousParentId: string | null) => {
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === childTask.id ? { ...t, parent_id: previousParentId } : t,
+        ),
+      );
+      incrementRequest();
+      try {
+        const res = await atlasFetch(`/pieces/${childTask.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            parent_id: previousParentId,
+            source: childTask.source,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to revert parent_id (${res.status})`);
+        }
+        addToast(`「${childTask.title}」の親タスク変更を元に戻しました`, 'info');
+        void fetchTasks(true);
+      } catch (err) {
+        console.warn('Revert parent_id failed:', err);
+        void fetchTasks(true);
+        addToast('親タスクの復元に失敗しました', 'alert');
+      } finally {
+        decrementRequest();
+      }
+    },
+    [setTasks, incrementRequest, decrementRequest, addToast, fetchTasks],
+  );
+
+  const handleNestTask = useCallback(
+    async (childId: string, targetParentId: string) => {
+      const check = canAssignTaskParent(childId, targetParentId, allTasks);
+      if (!check.ok) {
+        if (check.reason === 'cycle') {
+          addToast('循環参照になるため子タスクに設定できません', 'alert');
+        }
+        return;
+      }
+
+      const childTask = allTasks.find((t) => t.id === childId);
+      const targetParent = allTasks.find((t) => t.id === targetParentId);
+      if (!childTask || !targetParent) return;
+
+      const previousParentId = childTask.parent_id ?? null;
+
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === childTask.id ? { ...t, parent_id: targetParent.id } : t,
+        ),
+      );
+      incrementRequest();
+      try {
+        const res = await atlasFetch(`/pieces/${childTask.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            parent_id: targetParent.id,
+            source: childTask.source,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to assign parent_id (${res.status})`);
+        }
+        void fetchTasks(true);
+        addToast(
+          `「${childTask.title}」を「${targetParent.title}」の子タスクにしました`,
+          'info',
+          {
+            label: '元に戻す',
+            onClick: () =>
+              void handleRevertTaskParent(childTask, previousParentId),
+          },
+        );
+      } catch (err) {
+        console.warn('Assign parent_id failed:', err);
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.id === childTask.id ? { ...t, parent_id: previousParentId } : t,
+          ),
+        );
+        addToast('子タスクの設定に失敗しました', 'alert');
+      } finally {
+        decrementRequest();
+      }
+    },
+    [
+      allTasks,
+      setTasks,
+      incrementRequest,
+      decrementRequest,
+      addToast,
+      fetchTasks,
+      handleRevertTaskParent,
+    ],
+  );
+
+  const handleRevertTaskDate = useCallback(
+    async (
+      task: Task,
+      previousDates: { start_date: string | null; end_date?: string | null },
+    ) => {
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === task.id ? { ...t, ...previousDates } : t,
+        ),
+      );
+      incrementRequest();
+      try {
+        const res = await atlasFetch(`/pieces/${task.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            ...previousDates,
+            source: task.source,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to revert task date (${res.status})`);
+        }
+        addToast(`「${task.title}」の日付変更を元に戻しました`, 'info');
+        void fetchTasks(true);
+      } catch (err) {
+        console.warn('Revert task date failed:', err);
+        void fetchTasks(true);
+        addToast('日付の復元に失敗しました', 'alert');
+      } finally {
+        decrementRequest();
+      }
+    },
+    [setTasks, incrementRequest, decrementRequest, addToast, fetchTasks],
+  );
+
+  const handleMoveTaskDate = useCallback(
+    async (taskId: string, targetDateKey: string) => {
+      const task = allTasks.find((t) => t.id === taskId);
+      if (!task || !targetDateKey) return;
+      if (getCalendarDateKey(task.start_date) === targetDateKey) return;
+
+      const previousDates = {
+        start_date: task.start_date,
+        ...(task.end_date !== undefined ? { end_date: task.end_date } : {}),
+      };
+      const dateUpdates = getPieceDateRangeUpdate(
+        task.start_date,
+        task.end_date,
+        targetDateKey,
+      );
+
+      setTasks((prev) =>
+        prev.map((t) => (t.id === task.id ? { ...t, ...dateUpdates } : t)),
+      );
+      incrementRequest();
+      try {
+        const res = await atlasFetch(`/pieces/${task.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            ...dateUpdates,
+            source: task.source,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to update task date (${res.status})`);
+        }
+        void fetchTasks(true);
+        addToast(
+          `「${task.title}」を ${getDateShortString(targetDateKey)} に移動しました`,
+          'info',
+          {
+            label: '元に戻す',
+            onClick: () => void handleRevertTaskDate(task, previousDates),
+          },
+        );
+      } catch (err) {
+        console.warn('Dashboard date move failed:', err);
+        setTasks((prev) =>
+          prev.map((t) => (t.id === task.id ? { ...t, ...previousDates } : t)),
+        );
+        addToast('日付の更新に失敗しました', 'alert');
+      } finally {
+        decrementRequest();
+      }
+    },
+    [
+      allTasks,
+      setTasks,
+      incrementRequest,
+      decrementRequest,
+      addToast,
+      fetchTasks,
+      handleRevertTaskDate,
+    ],
+  );
+
   const handleSendToPC = useCallback(
     (url: string) => {
       if (sendOpenUrlOnPc(url)) {
@@ -806,10 +1005,6 @@ function HomeContent() {
           isMobileMenuOpen={isMobileMenuOpen}
           onCloseMobileMenu={() => setIsMobileMenuOpen(false)}
           onViewChange={handleViewChange}
-          onOpenCommandPalette={() => {
-            setIsCommandPaletteOpen(true);
-            setIsMobileMenuOpen(false);
-          }}
           onLogout={handleLogout}
         />
 
@@ -851,6 +1046,8 @@ function HomeContent() {
                 onOpenProjectModal={openProjectModal}
                 onStartFocus={openFocusModal}
                 onQuickComplete={handleQuickCompleteTask}
+                onNestTask={handleNestTask}
+                onMoveTaskDate={handleMoveTaskDate}
                 onRescheduleOverdue={handleRescheduleOverdue}
                 onOpenStats={handleOpenStats}
                 onNavigate={handleViewChange}
@@ -868,6 +1065,7 @@ function HomeContent() {
                 wrapperTasks={wrapperTasks}
                 subTaskMap={subTaskMap}
                 openTaskModal={(task) => openTaskModal(task)}
+                onNestTask={handleNestTask}
                 onOpenStats={() => handleOpenStats(new Date())}
               />
             )}
@@ -879,6 +1077,7 @@ function HomeContent() {
                 loading={isTasksLoading}
                 setTasks={setTasks}
                 openTaskModal={(task) => openTaskModal(task)}
+                onNestTask={handleNestTask}
                 onOpenStats={handleOpenStats}
                 onSyncStart={incrementRequest}
                 onSyncEnd={decrementRequest}
@@ -891,6 +1090,7 @@ function HomeContent() {
                 loading={isTasksLoading}
                 setTasks={setTasks}
                 openTaskModal={(task) => openTaskModal(task)}
+                onNestTask={handleNestTask}
                 onSyncStart={incrementRequest}
                 onSyncEnd={decrementRequest}
               />
@@ -904,6 +1104,7 @@ function HomeContent() {
                 loading={isTasksLoading}
                 setTasks={setTasks}
                 openTaskModal={(task) => openTaskModal(task)}
+                onNestTask={handleNestTask}
                 onOpenStats={handleOpenStats}
                 onSyncStart={incrementRequest}
                 onSyncEnd={decrementRequest}

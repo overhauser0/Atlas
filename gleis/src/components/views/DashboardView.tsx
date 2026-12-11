@@ -42,8 +42,13 @@ import {
 import { getDateShortString, toLocalDate } from '@atlas/shared/date';
 import Card from '@/components/ui/Card';
 import ProgressBar from '@/components/ui/ProgressBar';
+import SimpleList from '@/components/ui/SimpleList';
 import TaskBadges from '@/components/ui/TaskBadges';
 import Tooltip from '@/components/ui/Tooltip';
+import {
+  TASK_DRAG_MIME,
+  useTaskNestDrag,
+} from '@/hooks/useTaskNestDrag';
 
 type QueueFilter = 'all' | 'timed' | 'going' | 'done';
 
@@ -72,6 +77,8 @@ interface DashboardViewProps {
   onOpenProjectModal: (task: Partial<Task>) => void;
   onStartFocus: (task: Partial<Task>) => void;
   onQuickComplete: (task: Task) => Promise<void>;
+  onNestTask: (childId: string, targetParentId: string) => Promise<void>;
+  onMoveTaskDate: (taskId: string, targetDateKey: string) => Promise<void>;
   onRescheduleOverdue: () => Promise<void>;
   onOpenStats: (date: Date) => void;
   onNavigate: (view: ViewType) => void;
@@ -95,6 +102,8 @@ export default function DashboardView({
   onOpenProjectModal,
   onStartFocus,
   onQuickComplete,
+  onNestTask,
+  onMoveTaskDate,
   onRescheduleOverdue,
   onOpenStats,
   onNavigate,
@@ -106,6 +115,46 @@ export default function DashboardView({
     {},
   );
   const [isRescheduling, setIsRescheduling] = useState(false);
+  const [dateDropTargetKey, setDateDropTargetKey] = useState<string | null>(
+    null,
+  );
+
+  const {
+    draggingTaskId,
+    nestTargetTaskId,
+    clearDragState,
+    getDragSourceProps,
+    getDropTargetProps,
+  } = useTaskNestDrag({ onNestTask });
+
+  const getDateHeaderDropProps = (dateKey: string) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!draggingTaskId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      if (dateDropTargetKey !== dateKey) {
+        setDateDropTargetKey(dateKey);
+      }
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      const related = e.relatedTarget as Node | null;
+      if (related && e.currentTarget.contains(related)) return;
+      setDateDropTargetKey((prev) => (prev === dateKey ? null : prev));
+    },
+    onDrop: (e: React.DragEvent) => {
+      const sourceId =
+        draggingTaskId ||
+        e.dataTransfer.getData(TASK_DRAG_MIME) ||
+        e.dataTransfer.getData('text/plain');
+      if (!sourceId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDateDropTargetKey(null);
+      clearDragState();
+      void onMoveTaskDate(sourceId, dateKey);
+    },
+  });
 
   const now = currentTime ?? new Date();
 
@@ -188,14 +237,14 @@ export default function DashboardView({
 
   return (
     <div className="h-full overflow-y-auto noir-scrollbar px-1 pb-24">
-      <div className="grid grid-cols-1 md:grid-cols-6 xl:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
         {/* ================================================================
-            ROW 1 LEFT: TODAY'S FOCUS HERO (xl: 7 cols)
+            ROW 1 LEFT: TODAY'S FOCUS HERO (md+: 7 cols)
            ================================================================ */}
         <Card
           size="lg"
           active
-          className="md:col-span-6 xl:col-span-7 overflow-hidden flex flex-col justify-between gap-5 min-h-[228px]"
+          className="md:col-span-7 overflow-hidden flex flex-col justify-between gap-5 min-h-[228px]"
         >
           {/* Ambient radial glow */}
           <div className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full bg-neon/15 blur-3xl" />
@@ -239,7 +288,7 @@ export default function DashboardView({
 
           {/* Center Focus Spotlight */}
           {hasActiveFocusSession && focusSession.task ? (
-            <div className="relative z-10 rounded-2xl border border-neon/30 bg-black/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="relative z-10 rounded-2xl border border-neon/30 bg-black/40 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-md bg-neon/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-neon">
@@ -293,7 +342,7 @@ export default function DashboardView({
 
               <div
                 onClick={() => openTaskModal(heroTask)}
-                className="group cursor-pointer rounded-2xl border border-white/10 bg-black/35 p-4 transition-all hover:border-neon/40 hover:bg-black/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="group cursor-pointer rounded-2xl border border-white/10 bg-black/35 p-4 transition-all hover:border-neon/40 hover:bg-black/50 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -344,7 +393,7 @@ export default function DashboardView({
               </div>
             </div>
           ) : (
-            <div className="relative z-10 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="relative z-10 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-400">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -401,11 +450,11 @@ export default function DashboardView({
         </Card>
 
         {/* ================================================================
-            ROW 1 RIGHT: DAILY PROGRESS RING & 7-DAY RHYTHM (xl: 5 cols)
+            ROW 1 RIGHT: DAILY PROGRESS RING & 7-DAY RHYTHM (md+: 5 cols)
            ================================================================ */}
         <Card
           size="lg"
-          className="md:col-span-6 xl:col-span-5 flex flex-col justify-between gap-4 min-h-[228px]"
+          className="md:col-span-5 flex flex-col justify-between gap-4 min-h-[228px]"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-[0.18em] text-gray-400 flex items-center gap-2">
@@ -422,7 +471,7 @@ export default function DashboardView({
             </button>
           </div>
 
-          <div className="flex items-center gap-5">
+          <div className="flex flex-col xl:flex-row items-center gap-4 xl:gap-5">
             {/* Circular Progress Ring */}
             <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
               <svg
@@ -465,7 +514,7 @@ export default function DashboardView({
             </div>
 
             {/* Side KPI Mini Grid */}
-            <div className="grid grid-cols-2 gap-2.5 flex-1 min-w-0">
+            <div className="grid grid-cols-2 gap-2.5 w-full flex-1 min-w-0">
               <div className="rounded-xl border border-white/5 bg-black/30 p-3">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
                   Remaining
@@ -539,7 +588,9 @@ export default function DashboardView({
                                   ? 'bg-neon shadow-[0_0_8px_rgba(0,112,243,0.65)]'
                                   : point.count > 0
                                     ? 'bg-white/25 group-hover:bg-neon/70'
-                                    : 'bg-white/5 group-hover:bg-white/15'
+                                    : point.isFuture
+                                      ? 'bg-white/[0.03] group-hover:bg-white/10'
+                                      : 'bg-white/5 group-hover:bg-white/15'
                               }`}
                               style={{ height: `${heightPct}%` }}
                             />
@@ -564,11 +615,11 @@ export default function DashboardView({
         </Card>
 
         {/* ================================================================
-            ROW 2 LEFT: TODAY'S QUEUE (xl: 7 cols)
+            ROW 2 LEFT: TODAY'S QUEUE (md+: 7 cols)
            ================================================================ */}
         <Card
           size="lg"
-          className="md:col-span-6 xl:col-span-7 flex flex-col gap-4 min-h-[340px] max-h-[460px]"
+          className="md:col-span-7 flex flex-col gap-4 min-h-[340px] max-h-[460px]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2.5">
@@ -622,161 +673,158 @@ export default function DashboardView({
           </div>
 
           {/* Task List */}
-          <div className="flex-1 overflow-y-auto noir-scrollbar space-y-2 pr-1">
-            {filteredQueueTasks.length === 0 ? (
-              <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 px-4 text-center">
-                <p className="text-sm text-gray-400">
-                  {queueFilter === 'done'
-                    ? '今日完了したタスクはまだありません'
-                    : 'この条件に一致する今日のタスクはありません'}
-                </p>
-                {queueFilter !== 'done' && (
+          <div className="flex-1 overflow-y-auto noir-scrollbar pr-1">
+            <SimpleList
+              tasks={filteredQueueTasks}
+              onTaskClick={openTaskModal}
+              variant="card"
+              draggingTaskId={draggingTaskId}
+              highlightedTaskId={nestTargetTaskId}
+              getItemDragProps={(task) =>
+                getDragSourceProps(task.id, task.status !== 'Done')
+              }
+              getItemDropProps={(task) =>
+                getDropTargetProps(task.id, task.status !== 'Done')
+              }
+              getItemTone={(task) => {
+                const isDone = task.status === 'Done';
+                const happeningNow = !isDone && isTaskHappeningNow(task, now);
+                if (happeningNow) return 'emerald';
+                if (isDone) return 'muted';
+                return 'default';
+              }}
+              getTitleClassName={(task) =>
+                task.status === 'Done'
+                  ? 'truncate text-sm font-medium line-through text-gray-400'
+                  : 'truncate text-sm font-medium text-gray-100 group-hover:text-white transition-colors'
+              }
+              emptyState={
+                <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 px-4 text-center">
+                  <p className="text-sm text-gray-400">
+                    {queueFilter === 'done'
+                      ? '今日完了したタスクはまだありません'
+                      : 'この条件に一致する今日のタスクはありません'}
+                  </p>
+                  {queueFilter !== 'done' && (
+                    <button
+                      type="button"
+                      onClick={() => openTaskModal({ start_date: data.todayKey })}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 transition-colors hover:border-neon/40 hover:text-white"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-neon" />
+                      <span>今日のタスクを追加</span>
+                    </button>
+                  )}
+                </div>
+              }
+              renderLeading={(task) => {
+                const isDone = task.status === 'Done';
+                const isCompleting = Boolean(completingIds[task.id]);
+                if (isDone) {
+                  return (
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                      <Check className="h-3 w-3" />
+                    </span>
+                  );
+                }
+                return (
                   <button
                     type="button"
-                    onClick={() => openTaskModal({ start_date: data.todayKey })}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 transition-colors hover:border-neon/40 hover:text-white"
+                    disabled={isCompleting}
+                    onClick={(e) => void handleCompleteClick(e, task)}
+                    title="完了にする"
+                    aria-label={`${task.title}を完了にする`}
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all ${
+                      isCompleting
+                        ? 'border-neon bg-neon/20 text-neon animate-pulse'
+                        : 'border-white/20 bg-white/5 text-transparent hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300'
+                    }`}
                   >
-                    <Plus className="h-3.5 w-3.5 text-neon" />
-                    <span>今日のタスクを追加</span>
+                    <Check className="h-3 w-3" />
                   </button>
-                )}
-              </div>
-            ) : (
-              filteredQueueTasks.map((task) => {
+                );
+              }}
+              renderTitleSuffix={(task) =>
+                task.status !== 'Done' && isTaskHappeningNow(task, now) ? (
+                  <span className="shrink-0 rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+                    NOW
+                  </span>
+                ) : null
+              }
+              renderSubtitle={(task) => {
                 const timeRange = formatTaskTimeRange(
                   task.start_time,
                   task.end_time,
                 );
-                const happeningNow =
-                  task.status !== 'Done' && isTaskHappeningNow(task, now);
-                const isDone = task.status === 'Done';
-                const isCompleting = Boolean(completingIds[task.id]);
                 const isMeeting = (task.topics || []).includes('Meeting');
-                const subProgress = subTaskMap[task.id];
-
+                if (!timeRange && !isMeeting && !(task.topics?.length > 0)) {
+                  return null;
+                }
                 return (
-                  <div
-                    key={task.id}
-                    onClick={() => openTaskModal(task)}
-                    className={`group flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-all cursor-pointer ${
-                      happeningNow
-                        ? 'border-emerald-400/35 bg-emerald-500/10 hover:bg-emerald-500/15'
-                        : isDone
-                          ? 'border-white/5 bg-white/[0.02] opacity-70 hover:opacity-100'
-                          : 'border-white/5 bg-black/30 hover:border-neon/35 hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      {/* Quick Complete Checkbox */}
-                      {isDone ? (
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                          <Check className="h-3 w-3" />
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {timeRange && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-neon">
+                        <Clock className="h-3 w-3" />
+                        {timeRange}
+                      </span>
+                    )}
+                    {isMeeting && (
+                      <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+                        <Video className="h-2.5 w-2.5" />
+                        Meeting
+                      </span>
+                    )}
+                    {(task.topics || [])
+                      .filter((topic) => topic !== 'Meeting')
+                      .slice(0, 2)
+                      .map((topic) => (
+                        <span
+                          key={topic}
+                          className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-gray-400"
+                        >
+                          {topic}
                         </span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isCompleting}
-                          onClick={(e) => void handleCompleteClick(e, task)}
-                          title="完了にする"
-                          aria-label={`${task.title}を完了にする`}
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all ${
-                            isCompleting
-                              ? 'border-neon bg-neon/20 text-neon animate-pulse'
-                              : 'border-white/20 bg-white/5 text-transparent hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300'
-                          }`}
-                        >
-                          <Check className="h-3 w-3" />
-                        </button>
-                      )}
-
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${getStatusColor(task.status)}`}
-                      />
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`truncate text-sm font-medium ${
-                              isDone
-                                ? 'line-through text-gray-400'
-                                : 'text-gray-100 group-hover:text-white'
-                            }`}
-                          >
-                            {task.title}
-                          </span>
-                          {happeningNow && (
-                            <span className="shrink-0 rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
-                              NOW
-                            </span>
-                          )}
-                        </div>
-
-                        {(timeRange || isMeeting || task.topics?.length > 0) && (
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            {timeRange && (
-                              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-neon">
-                                <Clock className="h-3 w-3" />
-                                {timeRange}
-                              </span>
-                            )}
-                            {isMeeting && (
-                              <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
-                                <Video className="h-2.5 w-2.5" />
-                                Meeting
-                              </span>
-                            )}
-                            {(task.topics || [])
-                              .filter((topic) => topic !== 'Meeting')
-                              .slice(0, 2)
-                              .map((topic) => (
-                                <span
-                                  key={topic}
-                                  className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-gray-400"
-                                >
-                                  {topic}
-                                </span>
-                              ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Right Badges & Hover Focus CTA */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <TaskBadges
-                        hasParent={Boolean(task.parent_id)}
-                        subTaskProgress={subProgress}
-                      />
-                      {!isDone && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onStartFocus(task);
-                          }}
-                          title="フォーカスモードで開始"
-                          aria-label={`${task.title}でフォーカスを開始`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-gray-400 opacity-75 transition-all hover:border-neon/50 hover:bg-neon/20 hover:text-white group-hover:opacity-100"
-                        >
-                          <Play className="h-3 w-3 fill-current" />
-                        </button>
-                      )}
-                    </div>
+                      ))}
                   </div>
                 );
-              })
-            )}
+              }}
+              renderTrailing={(task) => {
+                const isDone = task.status === 'Done';
+                return (
+                  <>
+                    <TaskBadges
+                      hasParent={Boolean(task.parent_id)}
+                      subTaskProgress={subTaskMap[task.id]}
+                    />
+                    {!isDone && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onStartFocus(task);
+                        }}
+                        title="フォーカスモードで開始"
+                        aria-label={`${task.title}でフォーカスを開始`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-gray-400 opacity-75 transition-all hover:border-neon/50 hover:bg-neon/20 hover:text-white group-hover:opacity-100"
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                      </button>
+                    )}
+                  </>
+                );
+              }}
+            />
           </div>
         </Card>
 
         {/* ================================================================
-            ROW 2 RIGHT: UPCOMING SCHEDULE (NEXT 7 DAYS) (xl: 5 cols)
+            ROW 2 RIGHT: UPCOMING SCHEDULE (NEXT 7 DAYS) (md+: 5 cols)
            ================================================================ */}
         <Card
           size="lg"
-          className="md:col-span-6 xl:col-span-5 flex flex-col gap-4 min-h-[340px] max-h-[460px]"
+          className="md:col-span-5 flex flex-col gap-4 min-h-[340px] max-h-[460px]"
         >
-          <div className="flex items-center justify-between shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
             <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-gray-200 flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-neon" />
               Upcoming 7 Days
@@ -845,64 +893,68 @@ export default function DashboardView({
                 </p>
               </div>
             ) : (
-              data.upcomingGroups.map((group) => (
-                <div key={group.dateKey} className="space-y-1.5">
-                  <div className="flex items-center justify-between px-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-gray-200">
-                        {group.dayLabel}
-                      </span>
-                      <span className="font-mono text-[11px] text-gray-500">
-                        {group.shortDate}
+              data.upcomingGroups.map((group) => {
+                const isDateDropTarget =
+                  Boolean(draggingTaskId) && dateDropTargetKey === group.dateKey;
+                return (
+                  <div key={group.dateKey} className="space-y-1.5">
+                    <div
+                      {...getDateHeaderDropProps(group.dateKey)}
+                      className={`flex items-center justify-between rounded-lg border px-2 py-1 transition-colors ${
+                        isDateDropTarget
+                          ? 'border-neon'
+                          : draggingTaskId
+                            ? 'border-dashed border-white/15'
+                            : 'border-transparent'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-gray-200">
+                          {group.dayLabel}
+                        </span>
+                        <span className="font-mono text-[11px] text-gray-500">
+                          {group.shortDate}
+                        </span>
+                      </div>
+                      <span className="rounded-md bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-gray-400">
+                        {group.relativeLabel}
                       </span>
                     </div>
-                    <span className="rounded-md bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-gray-400">
-                      {group.relativeLabel}
-                    </span>
-                  </div>
 
-                  <div className="space-y-1.5">
-                    {group.tasks.map((task) => {
-                      const timeRange = formatTaskTimeRange(
-                        task.start_time,
-                        task.end_time,
-                      );
-                      return (
-                        <button
-                          key={task.id}
-                          type="button"
-                          onClick={() => openTaskModal(task)}
-                          className="w-full text-left flex items-center justify-between gap-2.5 rounded-xl border border-white/5 bg-black/30 px-3 py-2 transition-all hover:border-neon/30 hover:bg-white/[0.06]"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${getStatusColor(task.status)}`}
-                            />
-                            <span className="truncate text-xs font-medium text-gray-200">
-                              {task.title}
-                            </span>
-                          </div>
-                          {timeRange && (
-                            <span className="shrink-0 font-mono text-[10px] text-gray-400">
-                              {timeRange}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                    <SimpleList
+                      tasks={group.tasks}
+                      onTaskClick={openTaskModal}
+                      variant="card"
+                      density="compact"
+                      draggingTaskId={draggingTaskId}
+                      highlightedTaskId={nestTargetTaskId}
+                      getItemDragProps={(task) => getDragSourceProps(task.id)}
+                      getItemDropProps={(task) => getDropTargetProps(task.id)}
+                      renderTrailing={(task) => {
+                        const timeRange = formatTaskTimeRange(
+                          task.start_time,
+                          task.end_time,
+                        );
+                        return timeRange ? (
+                          <span className="font-mono text-[10px] text-gray-400">
+                            {timeRange}
+                          </span>
+                        ) : null;
+                      }}
+                    />
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </Card>
 
         {/* ================================================================
-            ROW 3 LEFT: OVERDUE & INBOX TRIAGE (xl: 4 cols)
+            ROW 3 LEFT: OVERDUE & INBOX TRIAGE (md: 6 cols, lg+: 4 cols)
            ================================================================ */}
         <Card
           size="lg"
-          className="md:col-span-3 xl:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
+          className="md:col-span-6 lg:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
         >
           <div className="flex items-center justify-between gap-2 shrink-0">
             <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-gray-300 flex items-center gap-2">
@@ -942,56 +994,58 @@ export default function DashboardView({
               </div>
             ) : (
               <>
-                {overdueTasks.slice(0, 6).map((task) => (
-                  <button
-                    key={task.id}
-                    type="button"
-                    onClick={() => openTaskModal(task)}
-                    className="w-full text-left flex items-center justify-between gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 transition-colors hover:border-amber-400/40 hover:bg-amber-500/10"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${getStatusColor(task.status)}`}
-                      />
-                      <span className="truncate text-xs font-medium text-gray-100">
-                        {task.title}
+                {overdueTasks.length > 0 && (
+                  <SimpleList
+                    tasks={overdueTasks.slice(0, 6)}
+                    onTaskClick={openTaskModal}
+                    variant="card"
+                    density="compact"
+                    listClassName="space-y-2"
+                    draggingTaskId={draggingTaskId}
+                    highlightedTaskId={nestTargetTaskId}
+                    getItemDragProps={(task) => getDragSourceProps(task.id)}
+                    getItemDropProps={(task) => getDropTargetProps(task.id)}
+                    getItemTone={() => 'amber'}
+                    getTitleClassName={() =>
+                      'truncate text-xs font-medium text-gray-100'
+                    }
+                    renderTrailing={(task) => (
+                      <span className="font-mono text-[10px] text-amber-300">
+                        {getDateShortString(task.start_date)}
                       </span>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-amber-300">
-                      {getDateShortString(task.start_date)}
-                    </span>
-                  </button>
-                ))}
+                    )}
+                  />
+                )}
 
-                {data.unscheduledInboxTasks.slice(0, 5).map((task) => (
-                  <button
-                    key={task.id}
-                    type="button"
-                    onClick={() => openTaskModal(task)}
-                    className="w-full text-left flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-black/30 px-3 py-2 transition-colors hover:border-neon/30 hover:bg-white/[0.06]"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />
-                      <span className="truncate text-xs font-medium text-gray-200">
-                        {task.title}
+                {data.unscheduledInboxTasks.length > 0 && (
+                  <SimpleList
+                    tasks={data.unscheduledInboxTasks.slice(0, 5)}
+                    onTaskClick={openTaskModal}
+                    variant="card"
+                    density="compact"
+                    listClassName="space-y-2"
+                    draggingTaskId={draggingTaskId}
+                    highlightedTaskId={nestTargetTaskId}
+                    getItemDragProps={(task) => getDragSourceProps(task.id)}
+                    getItemDropProps={(task) => getDropTargetProps(task.id)}
+                    renderTrailing={() => (
+                      <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gray-400">
+                        Inbox
                       </span>
-                    </div>
-                    <span className="shrink-0 rounded bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gray-400">
-                      Inbox
-                    </span>
-                  </button>
-                ))}
+                    )}
+                  />
+                )}
               </>
             )}
           </div>
         </Card>
 
         {/* ================================================================
-            ROW 3 MIDDLE: ACTIVE PROJECTS (WRAPPER TASKS) (xl: 4 cols)
+            ROW 3 MIDDLE: ACTIVE PROJECTS (WRAPPER TASKS) (md: 6 cols, lg+: 4 cols)
            ================================================================ */}
         <Card
           size="lg"
-          className="md:col-span-3 xl:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
+          className="md:col-span-6 lg:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
         >
           <div className="flex items-center justify-between shrink-0">
             <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-gray-300 flex items-center gap-2">
@@ -1003,56 +1057,61 @@ export default function DashboardView({
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto noir-scrollbar space-y-2.5 pr-1">
-            {wrapperTasks.length === 0 ? (
-              <div className="flex h-full min-h-[140px] items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 text-xs text-gray-500">
-                進行中のプロジェクトはありません
-              </div>
-            ) : (
-              wrapperTasks.slice(0, 6).map((project) => {
+          <div className="flex-1 overflow-y-auto noir-scrollbar pr-1">
+            <SimpleList
+              tasks={wrapperTasks.slice(0, 6)}
+              onTaskClick={(project) => onOpenProjectModal(project)}
+              variant="card"
+              showStatusDot={false}
+              listClassName="space-y-2.5"
+              highlightedTaskId={nestTargetTaskId}
+              getItemDropProps={(project) => getDropTargetProps(project.id)}
+              getItemClassName={() => 'p-3 hover:border-neon/35'}
+              getTitleClassName={() =>
+                'truncate text-xs font-semibold text-gray-100'
+              }
+              emptyState={
+                <div className="flex h-full min-h-[140px] items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 text-xs text-gray-500">
+                  進行中のプロジェクトはありません
+                </div>
+              }
+              renderTrailing={(project) => {
+                const progress = subTaskMap[project.id];
+                return (
+                  <span className="font-mono text-[10px] text-gray-400">
+                    {progress
+                      ? `${progress.done}/${progress.total}`
+                      : project.start_date
+                        ? getDateShortString(project.start_date)
+                        : '—'}
+                  </span>
+                );
+              }}
+              renderBottom={(project) => {
                 const progress = subTaskMap[project.id];
                 const percent =
                   progress && progress.total > 0
                     ? Math.round((progress.done / progress.total) * 100)
                     : 0;
                 return (
-                  <button
-                    key={project.id}
-                    type="button"
-                    onClick={() => onOpenProjectModal(project)}
-                    className="w-full text-left rounded-xl border border-white/5 bg-black/30 p-3 transition-all hover:border-neon/35 hover:bg-white/[0.06] space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-semibold text-gray-100">
-                        {project.title}
-                      </span>
-                      <span className="shrink-0 font-mono text-[10px] text-gray-400">
-                        {progress
-                          ? `${progress.done}/${progress.total}`
-                          : project.start_date
-                            ? getDateShortString(project.start_date)
-                            : '—'}
-                      </span>
-                    </div>
-                    <ProgressBar
-                      percent={percent}
-                      fromColor="#3b82f6"
-                      toColor="#0070f3"
-                      fillClassName="rounded-full shadow-[0_0_6px_rgba(0,112,243,0.45)] duration-500"
-                    />
-                  </button>
+                  <ProgressBar
+                    percent={percent}
+                    fromColor="#3b82f6"
+                    toColor="#0070f3"
+                    fillClassName="rounded-full shadow-[0_0_6px_rgba(0,112,243,0.45)] duration-500"
+                  />
                 );
-              })
-            )}
+              }}
+            />
           </div>
         </Card>
 
         {/* ================================================================
-            ROW 3 RIGHT: PINNED & RECENT NOTES (xl: 4 cols)
+            ROW 3 RIGHT: PINNED & RECENT NOTES (md: 12 cols, lg+: 4 cols)
            ================================================================ */}
         <Card
           size="lg"
-          className="md:col-span-6 xl:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
+          className="md:col-span-12 lg:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
         >
           <div className="flex items-center justify-between shrink-0">
             <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-gray-300 flex items-center gap-2">

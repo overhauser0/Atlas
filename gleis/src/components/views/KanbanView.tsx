@@ -1,5 +1,4 @@
 'use client';
-import { useState } from 'react';
 import { ExternalLink, Calendar } from 'lucide-react';
 import { SubTaskProgressMap, Task, TaskStatus } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
@@ -14,6 +13,10 @@ import FAB from '@/components/ui/FAB';
 import { IconButton } from '@/components/ui/IconButton';
 import TaskBadges from '@/components/ui/TaskBadges';
 import { useToast } from '@/components/ui/Toast';
+import {
+  NEST_DROP_TARGET_CLASS,
+  useTaskNestDrag,
+} from '@/hooks/useTaskNestDrag';
 
 // カンバンで表示するステータスに 'Done' を追加
 const KANBAN_COLUMNS = ['INBOX', 'Waiting', 'Going', 'Done'] as const;
@@ -24,6 +27,7 @@ interface Props {
   loading: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTaskModal: (task?: Partial<Task>) => void;
+  onNestTask: (childId: string, targetParentId: string) => Promise<void>;
   onSyncStart: () => void;
   onSyncEnd: () => void;
 }
@@ -34,17 +38,24 @@ export default function KanbanView({
   loading,
   setTasks,
   openTaskModal,
+  onNestTask,
   onSyncStart,
   onSyncEnd,
 }: Props) {
-  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const {
+    draggingTaskId,
+    nestTargetTaskId,
+    clearDragState,
+    getDragSourceProps,
+    getDropTargetProps,
+  } = useTaskNestDrag({ onNestTask });
   const { addToast } = useToast();
 
   const onDrop = async (targetStatus: TaskStatus) => {
     if (!draggingTaskId) return;
     const task = tasks.find((t) => t.id === draggingTaskId);
     if (!task || task.status === targetStatus) {
-      setDraggingTaskId(null);
+      clearDragState();
       return;
     }
 
@@ -56,7 +67,7 @@ export default function KanbanView({
         t.id === draggingTaskId ? { ...t, status: targetStatus } : t,
       ),
     );
-    setDraggingTaskId(null);
+    clearDragState();
 
     // バックエンドの更新（ステータス変更のみ送信）
     onSyncStart();
@@ -130,12 +141,13 @@ export default function KanbanView({
 
                   {colTasks.map((task) => {
                     const countData = subTaskMap[task.id];
+                    const isNestTarget = nestTargetTaskId === task.id;
                     return (
                       <Card
                         key={task.id}
-                        draggable
-                        onDragStart={() => setDraggingTaskId(task.id)}
-                        className={`cursor-grab active:cursor-grabbing group flex flex-col gap-3 z-10 ${draggingTaskId === task.id ? 'opacity-30 scale-95' : ''}`}
+                        {...getDragSourceProps(task.id)}
+                        {...getDropTargetProps(task.id)}
+                        className={`cursor-grab active:cursor-grabbing group flex flex-col gap-3 z-10 ${draggingTaskId === task.id ? 'opacity-30 scale-95' : ''} ${isNestTarget ? NEST_DROP_TARGET_CLASS : ''}`}
                       >
                         {/* --- 1行目: ステータスドット + タイトル + Notionリンク --- */}
                         <div className="flex items-center gap-2.5">
@@ -164,7 +176,9 @@ export default function KanbanView({
                           <div className="flex gap-1.5 overflow-hidden">
                             <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
                               <Calendar className="w-3 h-3" />
-                              <span>{getDateShortString(task.start_date)}</span>
+                              <span>
+                                {getDateShortString(task.start_date)}
+                              </span>
                             </div>
                             <TaskBadges
                               hasParent={Boolean(task.parent_id)}

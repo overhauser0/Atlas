@@ -1,4 +1,4 @@
-import { TaskStatus } from '@/types';
+import type { Task, TaskStatus } from '../types';
 
 export const WEEK_DAYS = [
   'Mon',
@@ -99,6 +99,60 @@ export const getPieceDateRangeUpdate = (
     .toISOString()
     .slice(0, 10);
   return { start_date: newStartDate, end_date: newEndDate };
+};
+
+export type ParentAssignRejectionReason =
+  | 'self'
+  | 'same-parent'
+  | 'cycle'
+  | 'missing';
+
+export interface ParentAssignCheckResult {
+  ok: boolean;
+  reason?: ParentAssignRejectionReason;
+}
+
+/**
+ * childId のタスクを targetParentId の子タスクに設定できるかを検証する（自己参照・同一親・循環参照を防止）
+ */
+export const canAssignTaskParent = (
+  childId: string,
+  targetParentId: string,
+  allTasks: ReadonlyArray<Pick<Task, 'id' | 'parent_id'>>,
+): ParentAssignCheckResult => {
+  if (!childId || !targetParentId) {
+    return { ok: false, reason: 'missing' };
+  }
+  if (childId === targetParentId) {
+    return { ok: false, reason: 'self' };
+  }
+
+  const taskById = new Map(allTasks.map((t) => [t.id, t]));
+  const child = taskById.get(childId);
+  const targetParent = taskById.get(targetParentId);
+  if (!child || !targetParent) {
+    return { ok: false, reason: 'missing' };
+  }
+
+  if (child.parent_id === targetParentId) {
+    return { ok: false, reason: 'same-parent' };
+  }
+
+  // targetParent から祖先方向へ辿り、childId が含まれていれば循環参照になる
+  const visited = new Set<string>([targetParentId]);
+  let cursor: string | null | undefined = targetParent.parent_id;
+  while (cursor) {
+    if (cursor === childId) {
+      return { ok: false, reason: 'cycle' };
+    }
+    if (visited.has(cursor)) {
+      break;
+    }
+    visited.add(cursor);
+    cursor = taskById.get(cursor)?.parent_id;
+  }
+
+  return { ok: true };
 };
 
 export { getNotionLinkById } from '@atlas/shared/notion';

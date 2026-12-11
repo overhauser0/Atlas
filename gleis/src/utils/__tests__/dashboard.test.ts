@@ -195,10 +195,35 @@ describe('dashboard utilities', () => {
     expect(data.nextMeeting?.id).toBe('t-today-1');
     expect(data.unscheduledInboxTasks.map((t) => t.id)).toEqual(['t-inbox']);
     expect(data.last7DaysCompleted).toHaveLength(7);
-    expect(data.last7DaysCompleted[6]).toMatchObject({
+    expect(data.last7DaysCompleted.map((d) => d.weekday)).toEqual([
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]);
+    expect(data.last7DaysCompleted[0]).toMatchObject({
+      dateKey: '2026-12-07',
+      weekday: 'Mon',
+      count: 0,
+      isToday: false,
+      isFuture: false,
+    });
+    expect(data.last7DaysCompleted[4]).toMatchObject({
       dateKey: '2026-12-11',
+      weekday: 'Fri',
       count: 2,
       isToday: true,
+      isFuture: false,
+    });
+    expect(data.last7DaysCompleted[6]).toMatchObject({
+      dateKey: '2026-12-13',
+      weekday: 'Sun',
+      count: 0,
+      isToday: false,
+      isFuture: true,
     });
     expect(data.last7DaysTotal).toBe(3);
     expect(data.pinnedOrRecentNotes.map((n) => n.id)).toEqual([
