@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1
+
+- Dashboard追加
+
 ## 2.3.0
 
 - PieceのNoteでMarkdown対応

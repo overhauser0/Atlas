@@ -15,7 +15,7 @@ interface StatsModalProps {
   isOpen: boolean;
   onClose: () => void;
   completedTasks: Task[];
-  targetDate: Date; // モーダルを開いた基準日（Homeなら今日、Weeklyならその日）
+  targetDate: Date; // モーダルを開いた基準日（Dailyなら今日、Weeklyならその日）
   openTaskModal: (task?: Partial<Task>) => void;
 }
 

@@ -7,7 +7,8 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import AuthView from '@/components/views/AuthView';
 import HeaderView from '@/components/views/HeaderView';
 import GleisSidebar from '@/components/layout/GleisSidebar';
-import HomeView from '@/components/views/HomeView';
+import DashboardView from '@/components/views/DashboardView';
+import DailyView from '@/components/views/DailyView';
 import WeeklyView from '@/components/views/WeeklyView';
 import KanbanView from '@/components/views/KanbanView';
 import CalendarView from '@/components/views/CalendarView';
@@ -61,7 +62,7 @@ function HomeContent() {
   const { appSettings, setAppSettings } = useAppSettings();
 
   // Global UI & View
-  const [currentView, setCurrentView] = useState<ViewType>('home');
+  const [currentView, setCurrentView] = useState<ViewType>('dashboard');
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
@@ -499,6 +500,35 @@ function HomeContent() {
     setIsStatsOpen(true);
   }, []);
 
+  const handleQuickCompleteTask = useCallback(
+    async (task: Task) => {
+      const previousTasks = tasks;
+      setTasks((prev) => prev.filter((t) => t.id !== task.id));
+      incrementRequest();
+      try {
+        const res = await atlasFetch(`/pieces/${task.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: 'Done',
+            source: task.source,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to complete task (${res.status})`);
+        }
+        addToast(`「${task.title}」を完了しました`, 'info');
+        void fetchTasks(true);
+      } catch (err) {
+        console.warn('Quick complete failed:', err);
+        setTasks(previousTasks);
+        addToast('タスクの完了処理に失敗しました', 'alert');
+      } finally {
+        decrementRequest();
+      }
+    },
+    [tasks, setTasks, incrementRequest, decrementRequest, addToast, fetchTasks],
+  );
+
   const handleSendToPC = useCallback(
     (url: string) => {
       if (sendOpenUrlOnPc(url)) {
@@ -683,6 +713,8 @@ function HomeContent() {
           handleOpenSetting('notifications');
         } else if (gleisLink.target === 'aiagent') {
           setIsAgentOpen(true);
+        } else if (gleisLink.target === 'home') {
+          handleViewChange('daily');
         } else if (isViewType(gleisLink.target)) {
           handleViewChange(gleisLink.target);
         } else {
@@ -719,7 +751,10 @@ function HomeContent() {
     return (
       <AuthView
         currentTime={currentTime}
-        onLogin={() => setIsAuthenticated(true)}
+        onLogin={() => {
+          setCurrentView('dashboard');
+          setIsAuthenticated(true);
+        }}
       />
     );
   }
@@ -799,8 +834,35 @@ function HomeContent() {
           />
 
           <main className="relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-            {currentView === 'home' && (
-              <HomeView
+            {currentView === 'dashboard' && (
+              <DashboardView
+                tasks={tasks}
+                completedTasks={completedTasks}
+                wrapperTasks={wrapperTasks}
+                overdueTasks={overdueTasks}
+                subTaskMap={subTaskMap}
+                notes={notes}
+                unreadNotificationsCount={unreadCount}
+                currentTime={currentTime}
+                appSettings={appSettings}
+                focusSession={focusSession}
+                loading={isTasksLoading}
+                openTaskModal={(task) => openTaskModal(task)}
+                onOpenProjectModal={openProjectModal}
+                onStartFocus={openFocusModal}
+                onQuickComplete={handleQuickCompleteTask}
+                onRescheduleOverdue={handleRescheduleOverdue}
+                onOpenStats={handleOpenStats}
+                onNavigate={handleViewChange}
+                onSelectNote={(note) => {
+                  setSelectedNote(note);
+                  handleViewChange('note');
+                }}
+                onNotionSync={() => void handleNotionSync(true)}
+              />
+            )}
+            {currentView === 'daily' && (
+              <DailyView
                 tasks={tasks}
                 completedTasks={completedTasks}
                 wrapperTasks={wrapperTasks}

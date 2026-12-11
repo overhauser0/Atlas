@@ -46,7 +46,8 @@ export interface LocalNote {
 }
 
 export const VALID_VIEWS = [
-  'home',
+  'dashboard',
+  'daily',
   'weekly',
   'kanban',
   'calendar',

@@ -2,7 +2,8 @@
 
 import type { ComponentType } from 'react';
 import {
-  LayoutDashboard,
+  LayoutGrid,
+  ListChecks,
   Columns2,
   Settings,
   Lock,
@@ -30,7 +31,8 @@ const NAV_GROUPS: {
   {
     label: 'Tasks',
     items: [
-      { id: 'home', icon: LayoutDashboard, label: 'Home' },
+      { id: 'dashboard', icon: LayoutGrid, label: 'Dashboard' },
+      { id: 'daily', icon: ListChecks, label: 'Daily' },
       { id: 'weekly', icon: Columns2, label: 'Weekly' },
       { id: 'kanban', icon: Kanban, label: 'Kanban' },
       { id: 'calendar', icon: CalendarDays, label: 'Calendar' },

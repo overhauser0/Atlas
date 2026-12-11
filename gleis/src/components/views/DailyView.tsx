@@ -1,11 +1,7 @@
 'use client';
 import React, { useMemo, useState } from 'react';
 import { SubTaskProgressMap, Task } from '@/types';
-import {
-  ArrowRight,
-  ExternalLink,
-  Award,
-} from 'lucide-react';
+import { ArrowRight, ExternalLink, Award } from 'lucide-react';
 import {
   getStatusColor,
   sortTasksByStatus,
@@ -19,7 +15,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import SimpleList from '@/components/ui/SimpleList';
 import TaskBadges from '@/components/ui/TaskBadges';
 
-interface HomeViewProps {
+interface DailyViewProps {
   tasks: Task[];
   subTaskMap: SubTaskProgressMap;
   openTaskModal: (task?: Partial<Task>) => void;
@@ -28,14 +24,14 @@ interface HomeViewProps {
   onOpenStats: () => void;
 }
 
-export default function HomeView({
+export default function DailyView({
   tasks,
   subTaskMap,
   completedTasks,
   wrapperTasks,
   openTaskModal,
   onOpenStats,
-}: HomeViewProps) {
+}: DailyViewProps) {
   // 1. 日付選択のステート（デフォルトは今日）
   const [targetDate, setTargetDate] = useState(new Date());
 

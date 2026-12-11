@@ -63,7 +63,7 @@ export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
       }
 
       const keyMap: Record<string, ViewType> = {
-        '0': 'home',
+        '0': 'dashboard',
         '1': 'kanban',
         '2': 'weekly',
         '3': 'calendar',
@@ -71,6 +71,7 @@ export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
         '5': 'review',
         '6': 'note',
         '8': 'stats',
+        '9': 'daily',
       };
 
       if (keyMap[e.key]) {
