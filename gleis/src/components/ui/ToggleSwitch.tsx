@@ -17,8 +17,8 @@ export default function ToggleSwitch({ checked, onChange }: ToggleSwitchProps) {
       }`}
     >
       <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-300 ${
-          checked ? 'translate-x-6' : 'translate-x-1'
+        className={`inline-block h-4 w-4 transform rounded-full shadow-sm transition-all duration-300 ${
+          checked ? 'translate-x-6 bg-on-accent' : 'translate-x-1 bg-white'
         }`}
       />
     </button>

@@ -7,9 +7,9 @@ import {
   Clock,
   Zap,
   Info,
-  Menu,
   PanelLeft,
   PanelLeftClose,
+  PanelLeftDashed,
   Check,
   Palette,
 } from 'lucide-react';
@@ -23,7 +23,7 @@ const SIDEBAR_MODE_OPTIONS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'drawer', label: 'Drawer', icon: Menu },
+  { id: 'drawer', label: 'Drawer', icon: PanelLeftDashed },
   { id: 'compact', label: 'Icons', icon: PanelLeftClose },
   { id: 'full', label: 'Full', icon: PanelLeft },
 ];

@@ -17,6 +17,8 @@ describe('gleis theme registry', () => {
   it('validates theme ids with isThemeId', () => {
     expect(isThemeId('noir-glass')).toBe(true);
     expect(isThemeId('warm-paper')).toBe(true);
+    expect(isThemeId('mono-chic')).toBe(true);
+    expect(isThemeId('mist-teal')).toBe(true);
     expect(isThemeId('unknown-theme')).toBe(false);
     expect(isThemeId('')).toBe(false);
     expect(isThemeId(null)).toBe(false);
@@ -31,6 +33,14 @@ describe('gleis theme registry', () => {
     const warm = getThemeDefinition('warm-paper');
     expect(warm.colorScheme).toBe('light');
     expect(warm.themeColor).toMatch(/^#[0-9a-f]{6}$/i);
+
+    const mono = getThemeDefinition('mono-chic');
+    expect(mono.colorScheme).toBe('dark');
+    expect(mono.themeColor).toMatch(/^#[0-9a-f]{6}$/i);
+
+    const teal = getThemeDefinition('mist-teal');
+    expect(teal.colorScheme).toBe('light');
+    expect(teal.themeColor).toMatch(/^#[0-9a-f]{6}$/i);
 
     // Runtime fallback guard
     expect(getThemeDefinition('invalid' as never).id).toBe(DEFAULT_THEME_ID);

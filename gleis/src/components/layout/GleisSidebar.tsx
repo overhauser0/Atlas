@@ -14,9 +14,9 @@ import {
   FileText,
   ChartNoAxesCombined,
   FileStack,
-  Menu,
   PanelLeft,
   PanelLeftClose,
+  PanelLeftDashed,
   PanelLeftOpen,
   X,
 } from 'lucide-react';
@@ -173,7 +173,7 @@ export default function GleisSidebar({
                   aria-label="Hide sidebar to drawer"
                   className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-hover transition-colors"
                 >
-                  <Menu className="w-4 h-4" />
+                  <PanelLeftDashed className="w-4 h-4" />
                 </button>
               </Tooltip>
             </div>

@@ -134,6 +134,134 @@
   --theme-status-violet: #6d4ec4;
 }
 
+[data-theme='mono-chic'] {
+  color-scheme: dark;
+
+  --theme-canvas: #0d0d0f;
+  --theme-background-start: #16161a;
+  --theme-background-end: #0d0d0f;
+
+  --theme-surface: rgba(26, 26, 30, 0.82);
+  --theme-surface-elevated: rgba(18, 18, 21, 0.96);
+  --theme-popover: #1c1c20;
+  --theme-surface-faint: rgba(255, 255, 255, 0.025);
+  --theme-surface-subtle: rgba(255, 255, 255, 0.055);
+  --theme-surface-hover: rgba(255, 255, 255, 0.105);
+  --theme-surface-strong: rgba(255, 255, 255, 0.17);
+
+  --theme-inset: rgba(0, 0, 0, 0.38);
+  --theme-inset-subtle: rgba(0, 0, 0, 0.24);
+  --theme-backdrop: rgba(0, 0, 0, 0.7);
+
+  --theme-fg: #f4f4f5;
+  --theme-fg-secondary: #d4d4d8;
+  --theme-fg-muted: #a1a1aa;
+  --theme-fg-subtle: #71717a;
+  --theme-fg-faint: #52525b;
+
+  --theme-border: rgba(255, 255, 255, 0.1);
+  --theme-border-subtle: rgba(255, 255, 255, 0.06);
+  --theme-border-strong: rgba(255, 255, 255, 0.2);
+
+  --theme-glass-border: rgba(255, 255, 255, 0.09);
+  --theme-glass-highlight: rgba(255, 255, 255, 0.14);
+  --theme-glass-shadow:
+    0 10px 30px -8px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.04) inset;
+
+  --theme-subglass-border: rgba(255, 255, 255, 0.12);
+  --theme-subglass-highlight: rgba(255, 255, 255, 0.18);
+  --theme-subglass-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
+
+  --theme-scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --theme-scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+
+  --theme-accent: #e4e4e7;
+  --theme-accent-soft: #a1a1aa;
+  --theme-on-accent: #111113;
+
+  --theme-accent-glow-sm: 0 2px 10px rgba(244, 244, 245, 0.14);
+  --theme-accent-glow-md: 0 6px 18px -2px rgba(244, 244, 245, 0.12);
+  --theme-accent-glow-lg: 0 10px 28px -4px rgba(244, 244, 245, 0.16);
+  --theme-card-active-shadow: 0 8px 24px -6px rgba(255, 255, 255, 0.07);
+  --theme-accent-drop-shadow: drop-shadow(0 0 4px rgba(244, 244, 245, 0.24));
+
+  --theme-toggle-off: #3f3f46;
+  --theme-chart-grid: rgba(255, 255, 255, 0.06);
+  --theme-chart-axis: rgba(255, 255, 255, 0.22);
+  --theme-ring-offset: #0d0d0f;
+
+  --theme-status-success: #86c9a5;
+  --theme-status-warning: #e2be79;
+  --theme-status-danger: #e08585;
+  --theme-status-info: #93b8d9;
+  --theme-status-violet: #b6a4d9;
+}
+
+[data-theme='mist-teal'] {
+  color-scheme: light;
+
+  --theme-canvas: #edf4f4;
+  --theme-background-start: #f3f8f8;
+  --theme-background-end: #e3eeee;
+
+  --theme-surface: rgba(255, 255, 255, 0.86);
+  --theme-surface-elevated: rgba(255, 255, 255, 0.96);
+  --theme-popover: #ffffff;
+  --theme-surface-faint: rgba(15, 76, 82, 0.03);
+  --theme-surface-subtle: rgba(15, 76, 82, 0.055);
+  --theme-surface-hover: rgba(15, 76, 82, 0.105);
+  --theme-surface-strong: rgba(15, 76, 82, 0.16);
+
+  --theme-inset: rgba(15, 76, 82, 0.065);
+  --theme-inset-subtle: rgba(15, 76, 82, 0.04);
+  --theme-backdrop: rgba(16, 40, 44, 0.34);
+
+  --theme-fg: #132a2e;
+  --theme-fg-secondary: #274348;
+  --theme-fg-muted: #4d6b70;
+  --theme-fg-subtle: #6c878b;
+  --theme-fg-faint: #8ea6aa;
+
+  --theme-border: rgba(15, 76, 82, 0.15);
+  --theme-border-subtle: rgba(15, 76, 82, 0.09);
+  --theme-border-strong: rgba(15, 76, 82, 0.26);
+
+  --theme-glass-border: rgba(15, 76, 82, 0.13);
+  --theme-glass-highlight: rgba(255, 255, 255, 0.95);
+  --theme-glass-shadow:
+    0 8px 26px -8px rgba(15, 65, 72, 0.1), 0 1px 2px rgba(15, 65, 72, 0.05);
+
+  --theme-subglass-border: rgba(15, 76, 82, 0.18);
+  --theme-subglass-highlight: rgba(255, 255, 255, 0.98);
+  --theme-subglass-shadow:
+    0 18px 42px -12px rgba(15, 58, 64, 0.18), 0 2px 6px rgba(15, 58, 64, 0.08);
+
+  --theme-scrollbar-thumb: rgba(15, 76, 82, 0.2);
+  --theme-scrollbar-thumb-hover: rgba(15, 76, 82, 0.36);
+
+  --theme-accent: #0f766e;
+  --theme-accent-soft: #2dd4bf;
+  --theme-on-accent: #f8ffff;
+
+  --theme-accent-glow-sm: 0 2px 8px rgba(15, 118, 110, 0.26);
+  --theme-accent-glow-md: 0 6px 16px -2px rgba(15, 118, 110, 0.22);
+  --theme-accent-glow-lg: 0 10px 26px -4px rgba(15, 118, 110, 0.28);
+  --theme-card-active-shadow: 0 8px 24px -6px rgba(15, 118, 110, 0.16);
+  --theme-accent-drop-shadow: drop-shadow(0 2px 4px rgba(15, 118, 110, 0.24));
+
+  --theme-toggle-off: #b9cecf;
+  --theme-chart-grid: rgba(15, 76, 82, 0.1);
+  --theme-chart-axis: rgba(15, 76, 82, 0.26);
+  --theme-ring-offset: #edf4f4;
+
+  --theme-status-success: #15803d;
+  --theme-status-warning: #b45309;
+  --theme-status-danger: #c83e37;
+  --theme-status-info: #0369a1;
+  --theme-status-violet: #6d4ec4;
+}
+
 html,
 body {
   height: 100%;

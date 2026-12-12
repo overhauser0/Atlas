@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import { Menu, Zap, Loader2, Search, Bot } from 'lucide-react';
+import { PanelLeft, Zap, Loader2, Search, Bot } from 'lucide-react';
 import Tooltip from '@/components/ui/Tooltip';
 
 import type { AppSettings, SidebarMode } from '@/types';
@@ -56,7 +56,7 @@ export default function HeaderView({
     <header className="mb-4 flex h-14 shrink-0 items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <Tooltip
-          content="Open menu (Cmd/Ctrl + B)"
+          content="Open sidebar (Cmd/Ctrl + B)"
           placement="bottom"
           disabled={!isDrawerMode}
           className={`w-auto h-auto shrink-0 ${isDrawerMode ? '' : 'sm:hidden'}`}
@@ -65,10 +65,10 @@ export default function HeaderView({
           <button
             type="button"
             onClick={onOpenSidebar}
-            className="p-2 rounded-xl text-fg-muted hover:text-fg hover:bg-surface-subtle transition-colors shrink-0"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-transparent text-fg-muted hover:border-line hover:text-fg hover:bg-surface-subtle transition-all active:scale-95 shrink-0"
             aria-label="Open menu"
           >
-            <Menu className="w-6 h-6" />
+            <PanelLeft className="w-5 h-5" />
           </button>
         </Tooltip>
         <h1 className="text-xl sm:text-2xl font-semibold tracking-wide whitespace-nowrap">

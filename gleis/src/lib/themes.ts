@@ -1,4 +1,9 @@
-export const THEME_IDS = ['noir-glass', 'warm-paper'] as const;
+export const THEME_IDS = [
+  'noir-glass',
+  'warm-paper',
+  'mono-chic',
+  'mist-teal',
+] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -57,6 +62,36 @@ export const THEMES: readonly ThemeDefinition[] = [
       accent: '#c47129',
       text: '#2c2620',
       muted: '#8c7f72',
+    },
+  },
+  {
+    id: 'mono-chic',
+    name: 'Mono Chic',
+    description: 'Refined matte charcoal monochrome with platinum accents.',
+    colorScheme: 'dark',
+    themeColor: '#0d0d0f',
+    preview: {
+      canvas: '#0d0d0f',
+      surface: '#1b1b1f',
+      border: 'rgba(255, 255, 255, 0.14)',
+      accent: '#e4e4e7',
+      text: '#f4f4f5',
+      muted: '#71717a',
+    },
+  },
+  {
+    id: 'mist-teal',
+    name: 'Mist Teal',
+    description: 'Airy pale mist canvas with frosted cards and calm deep teal.',
+    colorScheme: 'light',
+    themeColor: '#edf4f4',
+    preview: {
+      canvas: '#edf4f4',
+      surface: '#ffffff',
+      border: 'rgba(15, 76, 82, 0.18)',
+      accent: '#0f766e',
+      text: '#132a2e',
+      muted: '#6c878b',
     },
   },
 ] as const;
