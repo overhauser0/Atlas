@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppSettings } from '@/types';
+import { isSidebarMode, type AppSettings } from '@/types';
 
 const STORAGE_KEY = 'gleis_settings';
 
@@ -11,6 +11,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   wakeLockEnabled: true,
   showCompletedInCalendar: false,
   isChargedModel: false,
+  sidebarMode: 'full',
 };
 
 export function useAppSettings() {
@@ -22,7 +23,14 @@ export function useAppSettings() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        setAppSettings((prev) => ({ ...prev, ...JSON.parse(saved) }));
+        const parsed = JSON.parse(saved) as Partial<AppSettings>;
+        setAppSettings((prev) => ({
+          ...prev,
+          ...parsed,
+          sidebarMode: isSidebarMode(parsed.sidebarMode)
+            ? parsed.sidebarMode
+            : prev.sidebarMode,
+        }));
       }
     } catch (e) {
       console.warn('Failed to load gleis_settings:', e);

@@ -65,6 +65,17 @@ import type { AtlasDevice } from '@atlas/shared/device';
 
 export type DeviceInfo = AtlasDevice;
 
+export const SIDEBAR_MODES = ['drawer', 'compact', 'full'] as const;
+
+export type SidebarMode = (typeof SIDEBAR_MODES)[number];
+
+export const isSidebarMode = (mode: unknown): mode is SidebarMode => {
+  return (
+    typeof mode === 'string' &&
+    (SIDEBAR_MODES as readonly string[]).includes(mode)
+  );
+};
+
 export interface AppSettings {
   shrinkEmptyPastDays: boolean;
   syncInterval: number;
@@ -73,6 +84,7 @@ export interface AppSettings {
   wakeLockEnabled: boolean;
   showCompletedInCalendar: boolean;
   isChargedModel: boolean;
+  sidebarMode: SidebarMode;
 }
 
 export type SubTaskProgressMap = Record<

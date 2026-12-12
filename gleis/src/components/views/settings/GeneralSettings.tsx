@@ -1,9 +1,29 @@
 'use client';
 import React from 'react';
-import { Monitor, RefreshCw, Bell, Clock, Zap, Info } from 'lucide-react';
-import type { AppSettings } from '@/types';
+import {
+  Monitor,
+  RefreshCw,
+  Bell,
+  Clock,
+  Zap,
+  Info,
+  Menu,
+  PanelLeft,
+  PanelLeftClose,
+} from 'lucide-react';
+import type { AppSettings, SidebarMode } from '@/types';
 import ToggleSwitch from '@/components/ui/ToggleSwitch';
 import packageJson from '../../../../package.json';
+
+const SIDEBAR_MODE_OPTIONS: {
+  id: SidebarMode;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'drawer', label: 'Drawer', icon: Menu },
+  { id: 'compact', label: 'Icons', icon: PanelLeftClose },
+  { id: 'full', label: 'Full', icon: PanelLeft },
+];
 
 interface Props {
   appSettings: AppSettings;
@@ -27,6 +47,53 @@ export default function GeneralSettings({
           Display & Appearance
         </h2>
         <div className="noir-glass rounded-2xl border border-white/5 border-t-white/10 divide-y divide-white/5 overflow-hidden">
+          <div className="flex flex-col gap-3 p-5 hover:bg-white/2 transition-colors">
+            <div>
+              <div className="text-sm font-medium text-gray-200">
+                Sidebar Layout
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                Choose the sidebar style on tablet and desktop. Mobile always
+                uses the drawer menu.
+              </p>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Sidebar Layout"
+              className="grid grid-cols-3 gap-1 rounded-xl bg-black/40 border border-white/10 p-1"
+            >
+              {SIDEBAR_MODE_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const isSelected = appSettings.sidebarMode === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() =>
+                      setAppSettings((s) => ({
+                        ...s,
+                        sidebarMode: option.id,
+                      }))
+                    }
+                    className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-all ${
+                      isSelected
+                        ? 'bg-white/12 text-white shadow-sm'
+                        : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isSelected ? 'text-neon' : ''
+                      }`}
+                    />
+                    <span>{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <div className="flex items-center justify-between p-5 hover:bg-white/2 transition-colors">
             <div className="pr-4">
               <div className="text-sm font-medium text-gray-200">

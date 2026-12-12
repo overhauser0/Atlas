@@ -8,6 +8,7 @@ interface ShortcutHandlers {
   onCreateTask: () => void;
   onOpenActionPanel: () => void;
   onToggleAgent: () => void;
+  onToggleSidebar: () => void;
   onNavigate: (view: ViewType) => void;
 }
 
@@ -28,10 +29,14 @@ export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
           return;
         }
         if (isInput) return;
-        switch (e.key) {
+        switch (e.key.toLowerCase()) {
           case 'k':
             e.preventDefault();
             handlers.onOpenCommandPalette();
+            break;
+          case 'b':
+            e.preventDefault();
+            handlers.onToggleSidebar();
             break;
           case 's':
             e.preventDefault();

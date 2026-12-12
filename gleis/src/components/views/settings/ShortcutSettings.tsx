@@ -18,6 +18,11 @@ export default function ShortcutSettings() {
             Cmd/Ctrl + K
           </code>
 
+          <div className="text-gray-400">Toggle Sidebar</div>
+          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+            Cmd/Ctrl + B
+          </code>
+
           <div className="text-gray-400">Sync Notion</div>
           <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
             Cmd/Ctrl + S

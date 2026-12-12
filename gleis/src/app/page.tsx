@@ -29,7 +29,13 @@ import LiveActivityPill, {
 } from '@/components/ui/LiveActivityPill';
 
 // --- Types & Utils & Hooks ---
-import type { Task, ViewType, SettingsTab, LocalNote } from '@/types';
+import type {
+  Task,
+  ViewType,
+  SettingsTab,
+  LocalNote,
+  SidebarMode,
+} from '@/types';
 import { isViewType } from '@/types';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useFocusSession, formatFocusTime } from '@/hooks/useFocusSession';
@@ -449,6 +455,30 @@ function HomeContent() {
     closeProjectModal();
     closeTaskModal();
   }, []);
+
+  const handleSidebarModeChange = useCallback(
+    (mode: SidebarMode) => {
+      setAppSettings((prev) => ({ ...prev, sidebarMode: mode }));
+      setIsMobileMenuOpen(false);
+    },
+    [setAppSettings],
+  );
+
+  const handleToggleSidebar = useCallback(() => {
+    const isMobileViewport =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(max-width: 639px)').matches;
+
+    if (isMobileViewport || appSettings.sidebarMode === 'drawer') {
+      setIsMobileMenuOpen((prev) => !prev);
+      return;
+    }
+
+    setAppSettings((prev) => ({
+      ...prev,
+      sidebarMode: prev.sidebarMode === 'full' ? 'compact' : 'full',
+    }));
+  }, [appSettings.sidebarMode, setAppSettings]);
 
   const hasFetchedInitial = useRef(false);
 
@@ -900,6 +930,7 @@ function HomeContent() {
     onCreateTask: () => openTaskModal(),
     onOpenActionPanel: () => setIsActionPanelOpen((p) => !p),
     onToggleAgent: () => setIsAgentOpen((p) => !p),
+    onToggleSidebar: handleToggleSidebar,
     onNavigate: handleViewChange,
   });
 
@@ -1002,18 +1033,25 @@ function HomeContent() {
 
         <GleisSidebar
           currentView={currentView}
-          isMobileMenuOpen={isMobileMenuOpen}
-          onCloseMobileMenu={() => setIsMobileMenuOpen(false)}
+          sidebarMode={appSettings.sidebarMode}
+          isDrawerOpen={isMobileMenuOpen}
+          onCloseDrawer={() => setIsMobileMenuOpen(false)}
+          onSidebarModeChange={handleSidebarModeChange}
           onViewChange={handleViewChange}
           onLogout={handleLogout}
         />
 
         {/* --- Main Content Area --- */}
-        <div className="flex-1 flex flex-col m-2 md:m-4 md:ml-0 min-w-0 min-h-0">
+        <div
+          className={`flex-1 flex flex-col m-2 md:m-4 min-w-0 min-h-0 ${
+            appSettings.sidebarMode === 'drawer' ? '' : 'sm:ml-0'
+          }`}
+        >
           <HeaderView
             currentTime={currentTime}
             hasNotifications={unreadCount > 0 || overdueTasks.length > 0}
-            setIsMobileMenuOpen={setIsMobileMenuOpen}
+            sidebarMode={appSettings.sidebarMode}
+            onOpenSidebar={() => setIsMobileMenuOpen(true)}
             isQuickAlarmOpen={isQuickAlarmOpen}
             setIsQuickAlarmOpen={setIsQuickAlarmOpen}
             setIsActionPanelOpen={setIsActionPanelOpen}

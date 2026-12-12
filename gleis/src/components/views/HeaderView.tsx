@@ -1,14 +1,16 @@
 'use client';
 import React from 'react';
 import { Menu, Zap, Loader2, Search, Bot } from 'lucide-react';
+import Tooltip from '@/components/ui/Tooltip';
 
-import type { AppSettings } from '@/types';
+import type { AppSettings, SidebarMode } from '@/types';
 
 interface HeaderViewProps {
   currentTime: Date | null;
   hasNotifications: boolean;
   appSettings: AppSettings;
-  setIsMobileMenuOpen: (isOpen: boolean) => void;
+  sidebarMode: SidebarMode;
+  onOpenSidebar: () => void;
   isQuickAlarmOpen: boolean;
   setIsQuickAlarmOpen: (isOpen: boolean) => void;
   setIsActionPanelOpen: (isOpen: boolean) => void;
@@ -23,7 +25,8 @@ export default function HeaderView({
   currentTime,
   hasNotifications,
   appSettings,
-  setIsMobileMenuOpen,
+  sidebarMode,
+  onOpenSidebar,
   isQuickAlarmOpen,
   setIsQuickAlarmOpen,
   setIsActionPanelOpen,
@@ -47,16 +50,27 @@ export default function HeaderView({
     timeZone: 'Asia/Tokyo',
   });
 
+  const isDrawerMode = sidebarMode === 'drawer';
+
   return (
     <header className="mb-4 flex h-14 shrink-0 items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <button
-          onClick={() => setIsMobileMenuOpen(true)}
-          className="sm:hidden p-2 text-gray-400 hover:text-white shrink-0"
-          aria-label="Open menu"
+        <Tooltip
+          content="Open menu (Cmd/Ctrl + B)"
+          placement="bottom"
+          disabled={!isDrawerMode}
+          className={`w-auto h-auto shrink-0 ${isDrawerMode ? '' : 'sm:hidden'}`}
+          contentClassName="hidden sm:block"
         >
-          <Menu className="w-6 h-6" />
-        </button>
+          <button
+            type="button"
+            onClick={onOpenSidebar}
+            className="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-colors shrink-0"
+            aria-label="Open menu"
+          >
+            <Menu className="w-6 h-6" />
+          </button>
+        </Tooltip>
         <h1 className="text-xl sm:text-2xl font-semibold tracking-wide whitespace-nowrap">
           {/* スマホ用: sm(640px)以上で非表示 */}
           <span className="sm:hidden">{shortDate}</span>
