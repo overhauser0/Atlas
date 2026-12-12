@@ -443,14 +443,14 @@ export default function CommandPalette({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] sm:pt-[20vh] px-4">
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-backdrop backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="relative w-full max-w-2xl noir-glass rounded-2xl border border-white/10 overflow-hidden shadow-2xl animate-fade-in flex flex-col max-h-[70vh]">
+      <div className="relative w-full max-w-2xl noir-glass rounded-2xl border border-line overflow-hidden shadow-2xl animate-fade-in flex flex-col max-h-[70vh]">
         {/* === 検索入力エリア === */}
-        <div className="flex items-center px-4 py-4 border-b border-white/5 shrink-0 bg-black/20">
-          <Search className="w-5 h-5 text-gray-500 mr-3 shrink-0" />
+        <div className="flex items-center px-4 py-4 border-b border-line-subtle shrink-0 bg-inset-subtle">
+          <Search className="w-5 h-5 text-fg-subtle mr-3 shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -460,7 +460,7 @@ export default function CommandPalette({
               setViewState('list');
             }}
             placeholder="Type a command, search tasks, or ask AI..."
-            className="flex-1 bg-transparent border-none text-white focus:outline-none placeholder:text-gray-600 text-lg"
+            className="flex-1 bg-transparent border-none text-fg focus:outline-none placeholder:text-fg-faint text-lg"
             onKeyDown={(e) => {
               // 上下キーおよびEnterキーのハンドリング
               if (viewState === 'list' && totalItems.length > 0) {
@@ -498,7 +498,7 @@ export default function CommandPalette({
                 setViewState('list');
                 inputRef.current?.focus();
               }}
-              className="text-gray-500 hover:text-white px-2 text-xs"
+              className="text-fg-subtle hover:text-fg px-2 text-xs"
             >
               Clear
             </button>
@@ -508,7 +508,7 @@ export default function CommandPalette({
         {/* === 結果表示エリア === */}
         <div className="flex-1 overflow-y-auto noir-scrollbar py-2">
           {viewState === 'ai-result' ? (
-            <div className="px-6 py-8 text-gray-300 text-sm whitespace-pre-wrap leading-relaxed">
+            <div className="px-6 py-8 text-fg-secondary text-sm whitespace-pre-wrap leading-relaxed">
               {isAiLoading ? (
                 <div className="flex flex-col items-center justify-center text-neon space-y-4 py-8">
                   <Sparkles className="w-8 h-8 animate-pulse" />
@@ -525,7 +525,7 @@ export default function CommandPalette({
               {/* 1. コマンド一覧 */}
               {filteredCommands.length > 0 && (
                 <div className="mb-2">
-                  <div className="px-4 py-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-white/2 mb-1">
+                  <div className="px-4 py-1.5 text-[10px] font-bold text-fg-subtle uppercase tracking-wider bg-surface-faint mb-1">
                     Commands
                   </div>
                   {filteredCommands.map((cmd) => {
@@ -543,14 +543,14 @@ export default function CommandPalette({
                           cmd.action();
                           onClose();
                         }}
-                        // 選択状態のスタイル（bg-white/10）を動的に付与
-                        className={`w-full flex items-center px-4 py-2.5 text-left transition-colors group ${isSelected ? 'bg-white/10 text-white' : 'hover:bg-white/5'}`}
+                        // 選択状態のスタイル（bg-surface-hover）を動的に付与
+                        className={`w-full flex items-center px-4 py-2.5 text-left transition-colors group ${isSelected ? 'bg-surface-hover text-fg' : 'hover:bg-surface-subtle'}`}
                       >
                         <Icon
-                          className={`w-4 h-4 mr-3 transition-colors ${isSelected ? 'text-neon' : 'text-gray-500 group-hover:text-neon'}`}
+                          className={`w-4 h-4 mr-3 transition-colors ${isSelected ? 'text-neon' : 'text-fg-subtle group-hover:text-neon'}`}
                         />
                         <span
-                          className={`text-sm font-medium transition-colors ${isSelected ? 'text-white' : 'text-gray-300 group-hover:text-white'}`}
+                          className={`text-sm font-medium transition-colors ${isSelected ? 'text-fg' : 'text-fg-secondary group-hover:text-fg'}`}
                         >
                           {cmd.label}
                         </span>
@@ -563,7 +563,7 @@ export default function CommandPalette({
               {/* 2. タスク一覧 */}
               {filteredTasks.length > 0 && (
                 <div className="mb-2">
-                  <div className="px-4 py-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-white/2 border-y border-white/5 mb-1">
+                  <div className="px-4 py-1.5 text-[10px] font-bold text-fg-subtle uppercase tracking-wider bg-surface-faint border-y border-line-subtle mb-1">
                     Matching Tasks
                   </div>
                   {filteredTasks.map((task) => {
@@ -579,26 +579,26 @@ export default function CommandPalette({
                           onTaskClick(task);
                           onClose();
                         }}
-                        className={`w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors group ${isSelected ? 'bg-white/10 text-white' : 'hover:bg-white/5'}`}
+                        className={`w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors group ${isSelected ? 'bg-surface-hover text-fg' : 'hover:bg-surface-subtle'}`}
                       >
                         <div className="flex items-center min-w-0 flex-1 pr-4">
                           <CheckSquare
-                            className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-white' : 'text-gray-500'}`}
+                            className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-fg' : 'text-fg-subtle'}`}
                           />
                           <span
-                            className={`text-sm font-medium truncate ${isSelected ? 'text-white' : 'text-gray-300'}`}
+                            className={`text-sm font-medium truncate ${isSelected ? 'text-fg' : 'text-fg-secondary'}`}
                           >
                             {task.title}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
                           {task.start_date && (
-                            <span className="text-xs text-gray-500 flex items-center gap-1 font-mono">
-                              <Calendar className="w-3 h-3 text-gray-600" />
+                            <span className="text-xs text-fg-subtle flex items-center gap-1 font-mono">
+                              <Calendar className="w-3 h-3 text-fg-faint" />
                               {getDateShortString(task.start_date, 'hyphen')}
                             </span>
                           )}
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded border border-white/5 text-gray-400 bg-white/2 uppercase tracking-wider">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded border border-line-subtle text-fg-muted bg-surface-faint uppercase tracking-wider">
                             {task.status}
                           </span>
                         </div>
@@ -611,7 +611,7 @@ export default function CommandPalette({
               {/* 3. Paperlessドキュメント一覧 */}
               {filteredDocuments.length > 0 && (
                 <div className="mb-2">
-                  <div className="px-4 py-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-white/2 border-y border-white/5 mb-1">
+                  <div className="px-4 py-1.5 text-[10px] font-bold text-fg-subtle uppercase tracking-wider bg-surface-faint border-y border-line-subtle mb-1">
                     Matching Documents
                   </div>
                   {filteredDocuments.map((document) => {
@@ -625,7 +625,7 @@ export default function CommandPalette({
                     return (
                       <div
                         key={document.id}
-                        className={`w-full flex items-center transition-colors group ${isSelected ? 'bg-white/10 text-white' : 'hover:bg-white/5'}`}
+                        className={`w-full flex items-center transition-colors group ${isSelected ? 'bg-surface-hover text-fg' : 'hover:bg-surface-subtle'}`}
                       >
                         <button
                           type="button"
@@ -636,10 +636,10 @@ export default function CommandPalette({
                           className="flex-1 min-w-0 flex items-center px-4 py-2.5 text-left"
                         >
                           <FileStack
-                            className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-neon' : 'text-gray-500'}`}
+                            className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-neon' : 'text-fg-subtle'}`}
                           />
                           <span
-                            className={`text-sm font-medium truncate ${isSelected ? 'text-white' : 'text-gray-300'}`}
+                            className={`text-sm font-medium truncate ${isSelected ? 'text-fg' : 'text-fg-secondary'}`}
                           >
                             {document.title}
                           </span>
@@ -654,7 +654,7 @@ export default function CommandPalette({
                             }}
                             title="PCで開く"
                             aria-label="PCで開く"
-                            className="mr-2 p-2 rounded-lg text-sky-400 hover:bg-white/10 hover:text-sky-300 transition-colors shrink-0"
+                            className="mr-2 p-2 rounded-lg text-status-info hover:bg-surface-hover hover:text-status-info transition-colors shrink-0"
                           >
                             <MonitorUp className="w-4 h-4" />
                           </button>
@@ -668,7 +668,7 @@ export default function CommandPalette({
               {/* 4. ノート一覧 */}
               {filteredNotes.length > 0 && (
                 <div className="mb-2">
-                  <div className="px-4 py-1.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-white/2 border-y border-white/5 mb-1">
+                  <div className="px-4 py-1.5 text-[10px] font-bold text-fg-subtle uppercase tracking-wider bg-surface-faint border-y border-line-subtle mb-1">
                     Matching Notes
                   </div>
                   {filteredNotes.map((note) => {
@@ -685,19 +685,19 @@ export default function CommandPalette({
                           onNoteClick(note);
                           onClose();
                         }}
-                        className={`w-full flex items-center px-4 py-2.5 text-left transition-colors group ${isSelected ? 'bg-white/10 text-white' : 'hover:bg-white/5'}`}
+                        className={`w-full flex items-center px-4 py-2.5 text-left transition-colors group ${isSelected ? 'bg-surface-hover text-fg' : 'hover:bg-surface-subtle'}`}
                       >
                         <FileText
-                          className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-neon' : 'text-gray-500'}`}
+                          className={`w-4 h-4 mr-3 shrink-0 ${isSelected ? 'text-neon' : 'text-fg-subtle'}`}
                         />
                         <div className="min-w-0">
                           <span
-                            className={`text-sm font-medium truncate block ${isSelected ? 'text-white' : 'text-gray-300'}`}
+                            className={`text-sm font-medium truncate block ${isSelected ? 'text-fg' : 'text-fg-secondary'}`}
                           >
                             {note.title || 'Untitled'}
                           </span>
                           {note.content && (
-                            <span className="text-xs text-gray-500 truncate block">
+                            <span className="text-xs text-fg-subtle truncate block">
                               {note.content}
                             </span>
                           )}
@@ -710,7 +710,7 @@ export default function CommandPalette({
 
               {/* 5. スマートアクション */}
               {search.trim().length > 0 && (
-                <div className="mt-2 border-t border-white/10 pt-2 bg-black/20">
+                <div className="mt-2 border-t border-line pt-2 bg-inset-subtle">
                   <div className="px-4 py-1.5 text-[10px] font-bold text-neon uppercase tracking-wider mb-1">
                     Smart Actions
                   </div>
@@ -734,39 +734,39 @@ export default function CommandPalette({
                             onNewTask({ title: search });
                             onClose();
                           }}
-                          className={`w-full flex items-center px-4 py-3 text-left transition-colors ${activeIndex === createIdx ? 'bg-white/10 text-white' : 'hover:bg-white/10'}`}
+                          className={`w-full flex items-center px-4 py-3 text-left transition-colors ${activeIndex === createIdx ? 'bg-surface-hover text-fg' : 'hover:bg-surface-hover'}`}
                         >
-                          <Plus className="w-4 h-4 mr-3 text-blue-400" />
-                          <span className="text-sm font-medium text-gray-300">
+                          <Plus className="w-4 h-4 mr-3 text-status-info" />
+                          <span className="text-sm font-medium text-fg-secondary">
                             Create task:{' '}
-                            <span className="text-white">"{search}"</span>
+                            <span className="text-fg">"{search}"</span>
                           </span>
                         </button>
 
                         <button
                           onClick={handleMagicCreate}
-                          className={`w-full flex items-center px-4 py-3 text-left transition-colors ${activeIndex === magicIdx ? 'bg-white/10 text-white' : 'hover:bg-white/10'}`}
+                          className={`w-full flex items-center px-4 py-3 text-left transition-colors ${activeIndex === magicIdx ? 'bg-surface-hover text-fg' : 'hover:bg-surface-hover'}`}
                         >
                           <Wand2 className="w-4 h-4 mr-3 text-purple-400" />
                           <div className="flex-1">
-                            <span className="text-sm font-medium text-gray-300 block">
+                            <span className="text-sm font-medium text-fg-secondary block">
                               Magic Create task:{' '}
-                              <span className="text-white">"{search}"</span>
+                              <span className="text-fg">"{search}"</span>
                             </span>
                           </div>
                           <ArrowRight
-                            className={`w-4 h-4 text-gray-400 transition-opacity ${activeIndex === magicIdx ? 'opacity-100' : 'opacity-0'}`}
+                            className={`w-4 h-4 text-fg-muted transition-opacity ${activeIndex === magicIdx ? 'opacity-100' : 'opacity-0'}`}
                           />
                         </button>
 
                         <button
                           onClick={handleBrainstorm}
-                          className={`w-full flex items-center px-4 py-3 text-left transition-colors ${activeIndex === aiIdx ? 'bg-white/10 text-white' : 'hover:bg-white/10'}`}
+                          className={`w-full flex items-center px-4 py-3 text-left transition-colors ${activeIndex === aiIdx ? 'bg-surface-hover text-fg' : 'hover:bg-surface-hover'}`}
                         >
-                          <MessageSquare className="w-4 h-4 mr-3 text-green-400" />
-                          <span className="text-sm font-medium text-gray-300">
+                          <MessageSquare className="w-4 h-4 mr-3 text-status-success" />
+                          <span className="text-sm font-medium text-fg-secondary">
                             Ask Atlas AI about{' '}
-                            <span className="text-white">"{search}"</span>
+                            <span className="text-fg">"{search}"</span>
                           </span>
                         </button>
                       </>
@@ -776,7 +776,7 @@ export default function CommandPalette({
               )}
 
               {!search.trim() && filteredCommands.length === 0 && (
-                <div className="px-4 py-8 text-center text-sm text-gray-500">
+                <div className="px-4 py-8 text-center text-sm text-fg-subtle">
                   Start typing to explore...
                 </div>
               )}
@@ -785,7 +785,7 @@ export default function CommandPalette({
         </div>
 
         {/* フッター */}
-        <div className="px-4 py-2 bg-black/40 border-t border-white/5 text-[10px] text-gray-500 uppercase tracking-wider flex justify-between shrink-0">
+        <div className="px-4 py-2 bg-inset border-t border-line-subtle text-[10px] text-fg-subtle uppercase tracking-wider flex justify-between shrink-0">
           <span>↑↓ to navigate • Enter to select</span>
           <span>Esc to close</span>
         </div>

@@ -132,12 +132,12 @@ export default function AiAgentSettings({
           <ShieldCheck className="w-3.5 h-3.5" />
           AI Models
         </h2>
-        <div className="noir-glass rounded-2xl border border-white/5 border-t-white/10 p-5 flex items-center justify-between">
+        <div className="noir-glass rounded-2xl border border-line-subtle border-t-line p-5 flex items-center justify-between">
           <div className="pr-4">
-            <div className="text-sm font-medium text-gray-200">
+            <div className="text-sm font-medium text-fg-secondary">
               Using charged model
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-fg-subtle mt-1">
               When we treat Confidential Document.
             </p>
           </div>
@@ -158,13 +158,13 @@ export default function AiAgentSettings({
           AI Agents
         </h2>
 
-        <div className="noir-glass rounded-2xl border border-white/5 border-t-white/10 overflow-hidden flex flex-col">
+        <div className="noir-glass rounded-2xl border border-line-subtle border-t-line overflow-hidden flex flex-col">
           {isLoading ? (
-            <div className="p-5 text-sm text-gray-500 text-center">
+            <div className="p-5 text-sm text-fg-subtle text-center">
               Loading agents...
             </div>
           ) : (
-            <div className="divide-y divide-white/5">
+            <div className="divide-y divide-line-subtle">
               {agents.map((agent) => {
                 const isEditing = editingId === agent.id;
                 return (
@@ -174,16 +174,16 @@ export default function AiAgentSettings({
                   >
                     {/* 閲覧モード */}
                     {!isEditing && (
-                      <div className="flex items-center justify-between p-4 hover:bg-white/2 group">
+                      <div className="flex items-center justify-between p-4 hover:bg-surface-faint group">
                         <div className="flex items-center gap-3 pr-4">
-                          <div className="w-8 h-8 rounded-full bg-black/50 border border-white/10 flex items-center justify-center shrink-0 group-hover:border-amber-500/50 transition-colors">
+                          <div className="w-8 h-8 rounded-full bg-inset border border-line flex items-center justify-center shrink-0 group-hover:border-amber-500/50 transition-colors">
                             <Cpu className="w-4 h-4 text-amber-500/80" />
                           </div>
                           <div>
-                            <div className="text-sm font-bold text-gray-200">
+                            <div className="text-sm font-bold text-fg-secondary">
                               {agent.name}
                             </div>
-                            <div className="text-[10px] text-gray-500 font-mono mt-0.5">
+                            <div className="text-[10px] text-fg-subtle font-mono mt-0.5">
                               ID: {agent.id}
                             </div>
                           </div>
@@ -191,14 +191,14 @@ export default function AiAgentSettings({
                         <div className="flex items-center gap-2 shrink-0 lg:opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => handleEditStart(agent)}
-                            className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                            className="p-2 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors"
                             title="編集"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(agent.id)}
-                            className="p-2 text-gray-400 hover:text-red-400 hover:bg-white/10 rounded-lg transition-colors"
+                            className="p-2 text-fg-muted hover:text-status-danger hover:bg-surface-hover rounded-lg transition-colors"
                             title="削除"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -209,21 +209,21 @@ export default function AiAgentSettings({
 
                     {/* 編集モード */}
                     {isEditing && (
-                      <div className="p-4 bg-white/5 space-y-4 border-l-[3px] border-l-amber-500/80">
+                      <div className="p-4 bg-surface-subtle space-y-4 border-l-[3px] border-l-amber-500/80">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                            <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
                               ID (Endpoint)
                             </label>
                             <input
                               type="text"
                               value={editData.id || ''}
                               disabled
-                              className="w-full bg-black/30 border border-white/5 rounded-lg py-2 px-3 text-gray-500 text-sm cursor-not-allowed font-mono"
+                              className="w-full bg-inset-subtle border border-line-subtle rounded-lg py-2 px-3 text-fg-subtle text-sm cursor-not-allowed font-mono"
                             />
                           </div>
                           <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                            <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
                               Name
                             </label>
                             <input
@@ -236,12 +236,12 @@ export default function AiAgentSettings({
                                 })
                               }
                               placeholder="Agent Name"
-                              className="w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm focus:border-amber-500/50 focus:outline-none transition-colors"
+                              className="w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm focus:border-amber-500/50 focus:outline-none transition-colors"
                             />
                           </div>
                         </div>
                         <div className="space-y-1.5">
-                          <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
                             System Prompt
                           </label>
                           <textarea
@@ -254,13 +254,13 @@ export default function AiAgentSettings({
                             }
                             placeholder="You are a helpful assistant..."
                             rows={5}
-                            className="w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm focus:border-amber-500/50 focus:outline-none transition-colors noir-scrollbar resize-y font-mono text-xs"
+                            className="w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm focus:border-amber-500/50 focus:outline-none transition-colors noir-scrollbar resize-y font-mono text-xs"
                           />
                         </div>
                         <div className="flex justify-end gap-2 pt-2">
                           <button
                             onClick={handleCancel}
-                            className="px-4 py-2 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1.5"
+                            className="px-4 py-2 text-xs font-bold text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors flex items-center gap-1.5"
                           >
                             <X className="w-3.5 h-3.5" /> Cancel
                           </button>
@@ -279,10 +279,10 @@ export default function AiAgentSettings({
 
               {/* 新規作成エディタ */}
               {isCreating && (
-                <div className="p-4 bg-white/5 space-y-4 border-l-[3px] border-l-amber-500/80">
+                <div className="p-4 bg-surface-subtle space-y-4 border-l-[3px] border-l-amber-500/80">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
                         ID (Endpoint)
                       </label>
                       <input
@@ -292,11 +292,11 @@ export default function AiAgentSettings({
                           setEditData({ ...editData, id: e.target.value })
                         }
                         placeholder="e.g. proofread"
-                        className="w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm focus:border-amber-500/50 focus:outline-none transition-colors font-mono"
+                        className="w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm focus:border-amber-500/50 focus:outline-none transition-colors font-mono"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                      <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
                         Name
                       </label>
                       <input
@@ -306,12 +306,12 @@ export default function AiAgentSettings({
                           setEditData({ ...editData, name: e.target.value })
                         }
                         placeholder="Agent Name"
-                        className="w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm focus:border-amber-500/50 focus:outline-none transition-colors"
+                        className="w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm focus:border-amber-500/50 focus:outline-none transition-colors"
                       />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                    <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
                       System Prompt
                     </label>
                     <textarea
@@ -324,13 +324,13 @@ export default function AiAgentSettings({
                       }
                       placeholder="You are a helpful assistant..."
                       rows={5}
-                      className="w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm focus:border-amber-500/50 focus:outline-none transition-colors noir-scrollbar resize-y font-mono text-xs"
+                      className="w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm focus:border-amber-500/50 focus:outline-none transition-colors noir-scrollbar resize-y font-mono text-xs"
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       onClick={handleCancel}
-                      className="px-4 py-2 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1.5"
+                      className="px-4 py-2 text-xs font-bold text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors flex items-center gap-1.5"
                     >
                       <X className="w-3.5 h-3.5" /> Cancel
                     </button>
@@ -347,10 +347,10 @@ export default function AiAgentSettings({
           )}
 
           {!isCreating && (
-            <div className="p-3 bg-black/20 border-t border-white/5">
+            <div className="p-3 bg-inset-subtle border-t border-line-subtle">
               <button
                 onClick={handleCreateNew}
-                className="w-full py-2.5 flex items-center justify-center gap-2 text-sm font-bold text-gray-400 hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition-all border border-transparent hover:border-amber-500/20"
+                className="w-full py-2.5 flex items-center justify-center gap-2 text-sm font-bold text-fg-muted hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition-all border border-transparent hover:border-amber-500/20"
               >
                 <Plus className="w-4 h-4" /> Create New Agent
               </button>

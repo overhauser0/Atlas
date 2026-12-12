@@ -122,40 +122,40 @@ export default function DocumentsView({
     >
       {/* ドラッグ中・アップロード中のオーバーレイ */}
       {(isDragging || isUploading) && (
-        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm rounded-2xl border-2 border-dashed border-neon/50 px-6">
+        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-surface-elevated/85 backdrop-blur-sm rounded-2xl border-2 border-dashed border-neon/50 px-6">
           {uploadProgress ? (
             <div className="w-full max-w-xs flex flex-col items-center text-center">
               <Loader2 className="w-10 h-10 text-neon animate-spin mb-3" />
-              <p className="text-sm font-medium text-white">
+              <p className="text-sm font-medium text-fg">
                 Uploading to Paperless...
               </p>
               {uploadProgress.currentFileName && (
-                <p className="text-xs text-gray-300 mt-1 max-w-full truncate">
+                <p className="text-xs text-fg-secondary mt-1 max-w-full truncate">
                   {uploadProgress.currentFileName}
                 </p>
               )}
               <div className="w-full mt-3 space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-gray-400">
+                  <span className="text-fg-muted">
                     {uploadProgress.completed} / {uploadProgress.total} 件完了
                   </span>
                   <span className="text-neon font-bold">{uploadPercent}%</span>
                 </div>
                 <ProgressBar
                   percent={uploadPercent}
-                  fromColor="#0070f3"
-                  toColor="#38bdf8"
+                  fromColor="var(--theme-accent)"
+                  toColor="var(--theme-accent-soft)"
                   fillClassName="duration-300"
                 />
               </div>
-              <p className="text-[11px] text-gray-400 mt-3">
+              <p className="text-[11px] text-fg-muted mt-3">
                 別タブへ移動してもアップロードは継続されます
               </p>
             </div>
           ) : (
             <>
               <UploadCloud className="w-10 h-10 text-neon mb-3 animate-bounce" />
-              <p className="text-sm font-medium text-white">
+              <p className="text-sm font-medium text-fg">
                 Drop PDF / Image to Upload
               </p>
             </>
@@ -163,7 +163,7 @@ export default function DocumentsView({
         </div>
       )}
       <div className="flex flex-col h-full">
-        <div className="p-4 border-b border-white/5 bg-white/2 shrink-0">
+        <div className="p-4 border-b border-line-subtle bg-surface-faint shrink-0">
           <SearchBar
             value={searchQuery}
             onChange={setSearchQuery}
@@ -173,23 +173,23 @@ export default function DocumentsView({
 
         <div className="flex-1 overflow-y-auto space-y-2 p-4 noir-scrollbar">
           {isLoading ? (
-            <div className="text-sm text-gray-500 text-center py-4">
+            <div className="text-sm text-fg-subtle text-center py-4">
               Searching...
             </div>
           ) : filteredDocuments.length === 0 ? (
-            <div className="text-sm text-gray-500 text-center py-4">
+            <div className="text-sm text-fg-subtle text-center py-4">
               No documents found.
             </div>
           ) : (
             filteredDocuments.map((doc) => (
               <div
                 key={doc.id}
-                className="group grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto_auto] items-center gap-x-3 gap-y-2 p-3 bg-white/5 hover:bg-white/10 border border-white/5 rounded-xl cursor-pointer transition-colors sm:flex sm:justify-between"
+                className="group grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto_auto] items-center gap-x-3 gap-y-2 p-3 bg-surface-subtle hover:bg-surface-hover border border-line-subtle rounded-xl cursor-pointer transition-colors sm:flex sm:justify-between"
               >
                 <div className="col-start-1 row-span-3 flex min-w-0 flex-col gap-2 sm:flex-row">
                   <div className="flex items-center gap-2 min-w-0">
-                    <FileStack className="w-4 h-4 text-gray-400 shrink-0" />
-                    <p className="text-sm font-medium text-gray-200 truncate leading-snug">
+                    <FileStack className="w-4 h-4 text-fg-muted shrink-0" />
+                    <p className="text-sm font-medium text-fg-secondary truncate leading-snug">
                       {doc.title}
                     </p>
                   </div>
@@ -204,14 +204,14 @@ export default function DocumentsView({
                     {doc.tags?.map((tag) => (
                       <span
                         key={tag}
-                        className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-gray-400 shrink-0"
+                        className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-surface-subtle border border-line text-fg-muted shrink-0"
                       >
                         #{tag}
                       </span>
                     ))}
                   </div>
                   {doc.document_date && (
-                    <span className="text-xs font-mono text-gray-600 transition-colors group-hover:text-gray-400 sm:hidden">
+                    <span className="text-xs font-mono text-fg-faint transition-colors group-hover:text-fg-muted sm:hidden">
                       {getDateFullString(doc.document_date)}
                     </span>
                   )}
@@ -219,7 +219,7 @@ export default function DocumentsView({
 
                 <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-3 sm:static">
                   {doc.document_date && (
-                    <span className="hidden text-xs font-mono text-gray-600 transition-colors group-hover:text-gray-400 sm:inline">
+                    <span className="hidden text-xs font-mono text-fg-faint transition-colors group-hover:text-fg-muted sm:inline">
                       {getDateFullString(doc.document_date)}
                     </span>
                   )}
@@ -238,9 +238,9 @@ export default function DocumentsView({
                     <IconButton
                       icon={
                         sendingDocId === doc.paperless_id ? (
-                          <Loader2 className="animate-spin text-sky-400" />
+                          <Loader2 className="animate-spin text-status-info" />
                         ) : (
-                          <MonitorUp className="text-sky-400" />
+                          <MonitorUp className="text-status-info" />
                         )
                       }
                       onClick={() => void handleOpenOnPC(doc.paperless_id)}

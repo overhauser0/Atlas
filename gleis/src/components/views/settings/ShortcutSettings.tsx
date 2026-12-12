@@ -11,46 +11,46 @@ export default function ShortcutSettings() {
         Keyboard Shortcuts
       </h2>
 
-      <div className="noir-glass rounded-2xl border border-white/5 p-5 space-y-3">
+      <div className="noir-glass rounded-2xl border border-line-subtle p-5 space-y-3">
         <div className="grid grid-cols-[1fr,auto] gap-4 text-sm">
-          <div className="text-gray-400">Command Palette</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+          <div className="text-fg-muted">Command Palette</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             Cmd/Ctrl + K
           </code>
 
-          <div className="text-gray-400">Toggle Sidebar</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+          <div className="text-fg-muted">Toggle Sidebar</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             Cmd/Ctrl + B
           </code>
 
-          <div className="text-gray-400">Sync Notion</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+          <div className="text-fg-muted">Sync Notion</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             Cmd/Ctrl + S
           </code>
 
-          <div className="text-gray-400">Lock Screen</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+          <div className="text-fg-muted">Lock Screen</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             Cmd/Ctrl + L
           </code>
 
-          <div className="text-gray-400">Create New Task</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+          <div className="text-fg-muted">Create New Task</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             Cmd/Ctrl + N
           </code>
 
-          <div className="text-gray-400">Open Action Panel</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+          <div className="text-fg-muted">Open Action Panel</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             Cmd/Ctrl + A
           </code>
 
-          <div className="text-gray-400">Toggle AI Agent</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
+          <div className="text-fg-muted">Toggle AI Agent</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             Cmd/Ctrl + J
           </code>
 
-          <div className="text-gray-400">Go To View</div>
-          <code className="bg-white/5 px-2 py-0.5 rounded text-white font-mono text-xs">
-            0 ~ 9 <span className="text-gray-500 ml-1">// Menu Order</span>
+          <div className="text-fg-muted">Go To View</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            0 ~ 9 <span className="text-fg-subtle ml-1">// Menu Order</span>
           </code>
         </div>
       </div>

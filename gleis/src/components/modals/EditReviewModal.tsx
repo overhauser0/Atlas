@@ -75,19 +75,19 @@ export default function EditReviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-backdrop backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isSaving) onClose();
       }}
     >
-      <div className="w-full max-w-xl noir-glass rounded-2xl p-6 border border-white/10 shadow-2xl flex flex-col gap-4">
+      <div className="w-full max-w-xl noir-glass rounded-2xl p-6 border border-line shadow-2xl flex flex-col gap-4">
         <div className="flex justify-between items-start gap-4">
           <div className="space-y-0.5">
-            <h2 className="text-lg font-bold text-white uppercase tracking-widest">
+            <h2 className="text-lg font-bold text-fg uppercase tracking-widest">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-gray-400 font-mono">{subtitle}</p>
+              <p className="text-xs text-fg-muted font-mono">{subtitle}</p>
             )}
           </div>
           <button
@@ -95,7 +95,7 @@ export default function EditReviewModal({
             disabled={isSaving}
             onClick={onClose}
             aria-label="Close modal"
-            className="text-gray-400 hover:text-white disabled:opacity-50"
+            className="text-fg-muted hover:text-fg disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -106,16 +106,16 @@ export default function EditReviewModal({
           value={value}
           onChange={(e) => setValue(e.target.value)}
           disabled={isSaving}
-          className="w-full h-52 bg-black/50 border border-white/10 rounded-xl p-4 text-white text-sm leading-relaxed focus:border-neon focus:outline-none resize-y noir-scrollbar disabled:opacity-50"
+          className="w-full h-52 bg-inset border border-line rounded-xl p-4 text-fg text-sm leading-relaxed focus:border-neon focus:outline-none resize-y noir-scrollbar disabled:opacity-50"
           placeholder="振り返りや目標を入力..."
         />
 
         {errorMessage && (
-          <p className="text-xs text-red-400">{errorMessage}</p>
+          <p className="text-xs text-status-danger">{errorMessage}</p>
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[11px] text-gray-500 hidden sm:inline">
+          <span className="text-[11px] text-fg-subtle hidden sm:inline">
             ⌘ / Ctrl + Enter で保存
           </span>
           <div className="flex items-center gap-2 ml-auto w-full sm:w-auto">
@@ -123,7 +123,7 @@ export default function EditReviewModal({
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-300 text-sm font-medium hover:bg-white/5 disabled:opacity-50 transition-colors"
+              className="px-4 py-2.5 rounded-xl border border-line text-fg-secondary text-sm font-medium hover:bg-surface-subtle disabled:opacity-50 transition-colors"
             >
               Cancel
             </button>
@@ -131,7 +131,7 @@ export default function EditReviewModal({
               type="button"
               disabled={isSaving}
               onClick={() => void handleSave()}
-              className="flex-1 sm:flex-initial px-6 bg-neon text-white font-bold py-2.5 rounded-xl text-sm disabled:opacity-50 transition-all active:scale-[0.98]"
+              className="flex-1 sm:flex-initial px-6 bg-neon text-on-accent font-bold py-2.5 rounded-xl text-sm disabled:opacity-50 transition-all active:scale-[0.98]"
             >
               {isSaving ? 'Saving...' : 'Save Changes'}
             </button>

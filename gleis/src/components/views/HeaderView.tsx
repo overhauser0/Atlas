@@ -65,7 +65,7 @@ export default function HeaderView({
           <button
             type="button"
             onClick={onOpenSidebar}
-            className="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-colors shrink-0"
+            className="p-2 rounded-xl text-fg-muted hover:text-fg hover:bg-surface-subtle transition-colors shrink-0"
             aria-label="Open menu"
           >
             <Menu className="w-6 h-6" />
@@ -80,20 +80,20 @@ export default function HeaderView({
         </h1>
         <button
           onClick={onOpenCommandPalette}
-          className="hidden min-w-0 items-center justify-between rounded-xl border border-white/10 px-4 py-1 text-left shadow-lg transition-all hover:border-white/20 hover:bg-white/5 group noir-glass sm:mx-6 sm:flex sm:w-auto sm:max-w-xl sm:flex-1 sm:py-2.5"
+          className="hidden min-w-0 items-center justify-between rounded-xl border border-line px-4 py-1 text-left shadow-lg transition-all hover:border-line-strong hover:bg-surface-subtle group noir-glass sm:mx-6 sm:flex sm:w-auto sm:max-w-xl sm:flex-1 sm:py-2.5"
           aria-label="Open command palette"
         >
           <span className="flex min-w-0 items-center gap-3">
-            <Search className="h-5 w-5 shrink-0 text-gray-500 transition-colors group-hover:text-gray-400" />
-            <span className="truncate text-sm text-gray-500 transition-colors group-hover:text-gray-400">
+            <Search className="h-5 w-5 shrink-0 text-fg-subtle transition-colors group-hover:text-fg-muted" />
+            <span className="truncate text-sm text-fg-subtle transition-colors group-hover:text-fg-muted">
               Type a command, search items, or ask AI...
             </span>
           </span>
           <span className="hidden shrink-0 items-center gap-1 sm:flex">
-            <kbd className="rounded border border-white/10 bg-white/10 px-2 py-1 font-mono text-[10px] text-gray-400">
+            <kbd className="rounded border border-line bg-surface-hover px-2 py-1 font-mono text-[10px] text-fg-muted">
               Ctrl
             </kbd>
-            <kbd className="rounded border border-white/10 bg-white/10 px-2 py-1 font-mono text-[10px] text-gray-400">
+            <kbd className="rounded border border-line bg-surface-hover px-2 py-1 font-mono text-[10px] text-fg-muted">
               K
             </kbd>
           </span>
@@ -106,7 +106,7 @@ export default function HeaderView({
           onClick={() => setIsQuickAlarmOpen(!isQuickAlarmOpen)}
           className="group flex items-end transition-all active:scale-95"
         >
-          <div className="text-lg sm:text-xl text-white font-bold font-mono tracking-wider sm:tracking-widest group-hover:text-neon transition-colors">
+          <div className="text-lg sm:text-xl text-fg font-bold font-mono tracking-wider sm:tracking-widest group-hover:text-neon transition-colors">
             {currentTime?.toLocaleTimeString('ja-JP', {
               hour: '2-digit',
               minute: '2-digit',
@@ -122,7 +122,7 @@ export default function HeaderView({
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          className="sm:hidden relative w-9 h-9 flex items-center justify-center rounded-full transition-all active:scale-95 border bg-white/5 border-white/5 text-zinc-300 hover:bg-white/10 hover:text-white"
+          className="sm:hidden relative w-9 h-9 flex items-center justify-center rounded-full transition-all active:scale-95 border bg-surface-subtle border-line-subtle text-fg-secondary hover:bg-surface-hover hover:text-fg"
           aria-label="Open command palette"
           title="Command Palette"
         >
@@ -133,8 +133,8 @@ export default function HeaderView({
           onClick={onToggleAgent}
           className={`relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full transition-all active:scale-95 border ${
             isAgentOpen
-              ? 'bg-amber-500/20 border-amber-500/40 text-amber-400 shadow-[0_0_14px_rgba(245,158,11,0.2)]'
-              : 'bg-white/5 border-white/5 text-zinc-300 hover:bg-white/10 hover:text-amber-300'
+              ? 'bg-amber-500/20 border-amber-500/40 text-status-warning shadow-[0_0_14px_rgba(245,158,11,0.2)]'
+              : 'bg-surface-subtle border-line-subtle text-fg-secondary hover:bg-surface-hover hover:text-status-warning'
           }`}
           aria-label="Toggle AI Agent"
           aria-pressed={isAgentOpen}
@@ -148,7 +148,7 @@ export default function HeaderView({
           {isAgentSending && (
             <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400 ring-2 ring-black" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400 ring-2 ring-canvas" />
             </span>
           )}
         </button>
@@ -158,8 +158,8 @@ export default function HeaderView({
             isSyncing
               ? 'bg-neon/10 border-neon/30 text-neon'
               : hasNotifications
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
-                : 'bg-white/5 border-white/5 text-zinc-300 hover:bg-white/10'
+                ? 'bg-amber-500/10 border-amber-500/30 text-status-warning hover:bg-amber-500/20'
+                : 'bg-surface-subtle border-line-subtle text-fg-secondary hover:bg-surface-hover'
           }`}
           aria-label="Open Control Center"
           title={
@@ -178,7 +178,7 @@ export default function HeaderView({
           {hasNotifications && (
             <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400 ring-2 ring-black" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400 ring-2 ring-canvas" />
             </span>
           )}
         </button>

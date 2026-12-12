@@ -48,7 +48,7 @@ export default function MonthSelector({
     <div className="shrink-0 flex items-center justify-between px-2 mx-auto w-full">
       {/* タイトル ＆ Current バッジ */}
       <div className="flex items-center gap-3">
-        <h2 className="text-xl font-bold text-gray-400 tracking-wide">
+        <h2 className="text-xl font-bold text-fg-muted tracking-wide">
           {monthYearStr}
         </h2>
 
@@ -60,7 +60,7 @@ export default function MonthSelector({
           /* 過去・未来の月を見ているときだけ、くどくなくひっそり表示するボタン */
           <button
             onClick={handleToday}
-            className="text-[10px] px-2 py-0.5 rounded border border-white/10 text-gray-400 bg-white/5 hover:text-white hover:bg-white/10 transition-colors uppercase tracking-wider font-medium"
+            className="text-[10px] px-2 py-0.5 rounded border border-line text-fg-muted bg-surface-subtle hover:text-fg hover:bg-surface-hover transition-colors uppercase tracking-wider font-medium"
             title="Jump to current month"
           >
             Today
@@ -72,14 +72,14 @@ export default function MonthSelector({
       <div className="flex gap-2">
         <button
           onClick={handlePrev}
-          className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-colors border border-white/5"
+          className="p-2 rounded-lg bg-surface-subtle hover:bg-surface-hover text-fg-muted hover:text-fg transition-colors border border-line-subtle"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
 
         <button
           onClick={handleNext}
-          className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-colors border border-white/5"
+          className="p-2 rounded-lg bg-surface-subtle hover:bg-surface-hover text-fg-muted hover:text-fg transition-colors border border-line-subtle"
         >
           <ChevronRight className="w-5 h-5" />
         </button>

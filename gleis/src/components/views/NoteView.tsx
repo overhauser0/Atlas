@@ -119,7 +119,7 @@ export default function NoteView({
 
   return (
     <div className="flex flex-col h-full overflow-hidden animate-fade-in relative">
-      <div className="p-4 border-b border-white/5 bg-white/2 shrink-0">
+      <div className="p-4 border-b border-line-subtle bg-surface-faint shrink-0">
         <SearchBar
           value={searchQuery}
           onChange={setSearchQuery}
@@ -129,9 +129,9 @@ export default function NoteView({
 
       <div className="flex-1 overflow-y-auto noir-scrollbar p-4">
         {isLoading ? (
-          <div className="text-center text-gray-500 mt-10">Loading...</div>
+          <div className="text-center text-fg-subtle mt-10">Loading...</div>
         ) : filteredNotes.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-gray-500 space-y-3">
+          <div className="h-full flex flex-col items-center justify-center text-fg-subtle space-y-3">
             <FileText className="w-8 h-8 opacity-50" />
             <p className="text-sm">
               {searchQuery ? 'No matching notes found.' : 'No notes found.'}
@@ -146,18 +146,18 @@ export default function NoteView({
                   key={note.id}
                   onClick={() => setActiveNote(note)}
                   // border-l-[3px] と微妙な色付けで「付箋・メモ帳の背表紙」感を出す
-                  className="w-full text-left p-4 rounded-xl border border-white/5 border-l-[3px] border-l-amber-500/40 bg-white/5 hover:bg-white/10 hover:border-white/10 hover:border-l-amber-500/80 transition-all group flex gap-3 cursor-pointer relative shadow-sm"
+                  className="w-full text-left p-4 rounded-xl border border-line-subtle border-l-[3px] border-l-amber-500/40 bg-surface-subtle hover:bg-surface-hover hover:border-line hover:border-l-amber-500/80 transition-all group flex gap-3 cursor-pointer relative shadow-sm"
                 >
                   <div className="flex flex-1 items-center min-w-0 gap-4">
                     {note.is_pinned && (
                       <Pin className="w-3.5 h-3.5 text-amber-500/80 shrink-0" />
                     )}
                     <div className="flex flex-col justify-center gap-1.5 min-w-0">
-                      <h3 className="text-sm font-bold text-gray-200 truncate group-hover:text-white transition-colors">
+                      <h3 className="text-sm font-bold text-fg-secondary truncate group-hover:text-fg transition-colors">
                         {note.title || 'Untitled'}
                       </h3>
                       {note.content && (
-                        <p className="text-xs text-gray-500 truncate h-4 font-serif opacity-80">
+                        <p className="text-xs text-fg-subtle truncate h-4 font-serif opacity-80">
                           {note.content}
                         </p>
                       )}
@@ -169,8 +169,8 @@ export default function NoteView({
                       <span
                         className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] ${
                           checklist.checked === checklist.total
-                            ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 bg-white/5 text-gray-400'
+                            ? 'border-emerald-500/20 bg-emerald-500/10 text-status-success'
+                            : 'border-line bg-surface-subtle text-fg-muted'
                         }`}
                         title="チェックリスト進捗"
                       >
@@ -178,7 +178,7 @@ export default function NoteView({
                         {checklist.checked}/{checklist.total}
                       </span>
                     )}
-                    <div className="text-[10px] font-mono text-gray-600">
+                    <div className="text-[10px] font-mono text-fg-faint">
                       {note.updated_at
                         ? note.updated_at
                             .split('T')[0]
@@ -197,7 +197,7 @@ export default function NoteView({
                       <div className="h-7 w-7" />
                     )}
                     <div className="p-2">
-                      <ArrowRight className="w-4 h-4 text-gray-600 group-hover:text-amber-500/80 transition-all md:-translate-x-2 group-hover:translate-x-0" />
+                      <ArrowRight className="w-4 h-4 text-fg-faint group-hover:text-amber-500/80 transition-all md:-translate-x-2 group-hover:translate-x-0" />
                     </div>
                   </div>
                 </div>
@@ -410,11 +410,11 @@ function EditorView({
   });
 
   return (
-    <div className="flex flex-col h-full bg-black animate-slide-in-right relative">
-      <div className="flex items-center justify-between p-3 border-b border-white/5 bg-white/2 shrink-0 gap-2">
+    <div className="flex flex-col h-full bg-canvas animate-slide-in-right relative">
+      <div className="flex items-center justify-between p-3 border-b border-line-subtle bg-surface-faint shrink-0 gap-2">
         <button
           onClick={handleBack}
-          className="p-2 -ml-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl transition-colors flex items-center gap-2"
+          className="p-2 -ml-2 text-fg-muted hover:text-fg hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-2"
         >
           <ArrowLeft className="w-5 h-5" />
           <span className="text-sm font-medium hidden sm:inline">Back</span>
@@ -422,14 +422,14 @@ function EditorView({
 
         <div className="flex items-center gap-1">
           {/* Edit / Preview 切替 */}
-          <div className="flex items-center bg-white/5 p-0.5 rounded-xl border border-white/10 mr-1">
+          <div className="flex items-center bg-surface-subtle p-0.5 rounded-xl border border-line mr-1">
             <button
               type="button"
               onClick={() => setEditorMode('edit')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                 editorMode === 'edit'
-                  ? 'bg-white/15 text-white'
-                  : 'text-gray-400 hover:text-gray-200'
+                  ? 'bg-surface-strong text-fg'
+                  : 'text-fg-muted hover:text-fg-secondary'
               }`}
               title="編集モード"
             >
@@ -443,7 +443,7 @@ function EditorView({
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-60 ${
                 editorMode === 'preview'
                   ? 'bg-neon/20 text-neon'
-                  : 'text-gray-400 hover:text-gray-200'
+                  : 'text-fg-muted hover:text-fg-secondary'
               }`}
               title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
             >
@@ -457,7 +457,7 @@ function EditorView({
               <button
                 type="button"
                 onClick={handleInsertChecklist}
-                className="p-2 text-gray-400 hover:text-neon hover:bg-white/5 rounded-xl transition-colors"
+                className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors"
                 title="チェックリスト行を挿入 (- [ ])"
               >
                 <ListTodo className="w-4 h-4" />
@@ -466,7 +466,7 @@ function EditorView({
                 type="button"
                 onClick={() => void handleFormatMarkdown()}
                 disabled={isFormatting || !content.trim()}
-                className="p-2 text-gray-400 hover:text-neon hover:bg-white/5 rounded-xl transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors disabled:opacity-40 disabled:pointer-events-none"
                 title="Markdown を整形 (Prettier)"
                 aria-label="Markdown を整形"
               >
@@ -479,31 +479,31 @@ function EditorView({
 
           <button
             onClick={() => setIsPinned(!isPinned)}
-            className={`p-2 rounded-xl transition-colors ${isPinned ? 'text-amber-500 bg-amber-500/10' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+            className={`p-2 rounded-xl transition-colors ${isPinned ? 'text-status-warning bg-amber-500/10' : 'text-fg-muted hover:text-fg hover:bg-surface-subtle'}`}
             title="ピン留め"
           >
             <Pin className="w-4 h-4" />
           </button>
 
-          <div className="w-px h-4 bg-white/10 mx-1" />
+          <div className="w-px h-4 bg-surface-hover mx-1" />
 
           <div className="group relative">
-            <button className="p-2 text-gray-400 hover:text-neon hover:bg-white/5 rounded-xl transition-colors flex items-center gap-1">
+            <button className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-1">
               <SquareArrowUp className="w-4 h-4" />
               <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">
                 Promote
               </span>
             </button>
-            <div className="absolute right-0 top-full mt-1 w-48 noir-subglass rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 py-1.5 border border-white/10">
+            <div className="absolute right-0 top-full mt-1 w-48 noir-subglass rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 py-1.5 border border-line">
               <button
                 onClick={() => handlePromote('Task')}
-                className="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
               >
                 Task に昇格
               </button>
               <button
                 onClick={() => handlePromote('Note')}
-                className="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
               >
                 Note に昇格
               </button>
@@ -512,7 +512,7 @@ function EditorView({
 
           <button
             onClick={handleDelete}
-            className="p-2 text-gray-400 hover:text-red-400 hover:bg-white/5 rounded-xl transition-colors ml-1"
+            className="p-2 text-fg-muted hover:text-status-danger hover:bg-surface-subtle rounded-xl transition-colors ml-1"
             title="削除"
           >
             <Trash2 className="w-4 h-4" />
@@ -527,13 +527,13 @@ function EditorView({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Note Title"
-            className="w-full bg-transparent border-none text-2xl font-bold text-white focus:outline-none placeholder:text-gray-600"
+            className="w-full bg-transparent border-none text-2xl font-bold text-fg focus:outline-none placeholder:text-fg-faint"
           />
           {checklistStats && (
             <span
               className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-bold ${
                 checklistStats.checked === checklistStats.total
-                  ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                  ? 'border-emerald-500/20 bg-emerald-500/10 text-status-success'
                   : 'border-neon/30 bg-neon/10 text-neon'
               }`}
             >
@@ -552,14 +552,14 @@ function EditorView({
             placeholder="Start typing... (- [ ] でチェックリスト作成)"
             style={{
               backgroundImage:
-                'repeating-linear-gradient(transparent, transparent 25px, rgba(255,255,255,0.08) 25px, rgba(255,255,255,0.03) 26px)',
+                'repeating-linear-gradient(transparent, transparent 25px, var(--theme-border-subtle) 25px, transparent 26px)',
               lineHeight: '26px',
               backgroundAttachment: 'local',
             }}
-            className="noir-scrollbar w-full flex-1 bg-transparent border-t border-white/10 text-gray-300 text-base focus:outline-none placeholder:text-gray-600 resize-none z-10 pt-0.5"
+            className="noir-scrollbar w-full flex-1 bg-transparent border-t border-line text-fg-secondary text-base focus:outline-none placeholder:text-fg-faint resize-none z-10 pt-0.5"
           />
         ) : (
-          <div className="noir-scrollbar w-full flex-1 overflow-y-auto border-t border-white/10 pt-3 z-10">
+          <div className="noir-scrollbar w-full flex-1 overflow-y-auto border-t border-line pt-3 z-10">
             <MarkdownPreview
               content={content}
               onToggleChecklist={handleToggleChecklist}
@@ -567,21 +567,21 @@ function EditorView({
           </div>
         )}
 
-        <div className="flex items-center gap-3 bg-white/5 border border-white/5 rounded-xl p-2 focus-within:border-white/20 transition-colors z-10">
-          <LinkIcon className="w-4 h-4 text-gray-500 shrink-0 ml-2" />
+        <div className="flex items-center gap-3 bg-surface-subtle border border-line-subtle rounded-xl p-2 focus-within:border-line-strong transition-colors z-10">
+          <LinkIcon className="w-4 h-4 text-fg-subtle shrink-0 ml-2" />
           <input
             type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="URL (optional)"
-            className="flex-1 bg-transparent border-none text-sm text-gray-300 focus:outline-none placeholder:text-gray-600"
+            className="flex-1 bg-transparent border-none text-sm text-fg-secondary focus:outline-none placeholder:text-fg-faint"
           />
           {url && (
             <a
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-1.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors shrink-0"
+              className="p-1.5 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors shrink-0"
               title="リンクを開く"
             >
               <ExternalLink className="w-4 h-4" />

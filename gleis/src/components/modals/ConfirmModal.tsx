@@ -54,22 +54,22 @@ export default function ConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="gleis-confirm-modal-title"
-      className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-backdrop backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="noir-glass w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border border-white/10 animate-in zoom-in-95 duration-200">
+      <div className="noir-glass w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border border-line animate-in zoom-in-95 duration-200">
         <div className="p-5 flex flex-col gap-4">
           <div className="flex items-start gap-4">
-            <div className="p-3 bg-violet-500/20 text-violet-400 rounded-full shrink-0">
+            <div className="p-3 bg-violet-500/20 text-status-violet rounded-full shrink-0">
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="flex-1 pt-1">
               <h3
                 id="gleis-confirm-modal-title"
-                className="text-base font-bold text-white mb-2"
+                className="text-base font-bold text-fg mb-2"
               >
                 {title}
               </h3>
-              <div className="text-sm text-zinc-400 leading-relaxed">
+              <div className="text-sm text-fg-muted leading-relaxed">
                 {message}
               </div>
             </div>
@@ -79,7 +79,7 @@ export default function ConfirmModal({
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 text-sm font-bold text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors"
+              className="px-4 py-2 text-sm font-bold text-fg-muted hover:text-fg bg-surface-subtle hover:bg-surface-hover rounded-xl transition-colors"
             >
               {cancelText}
             </button>

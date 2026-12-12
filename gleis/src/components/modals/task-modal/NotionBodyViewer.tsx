@@ -28,19 +28,19 @@ function RichTextRuns({ items }: { items: NotionRichTextItem[] }) {
 
         if (annotations.code) {
           node = (
-            <code className="rounded bg-white/10 px-1 py-0.5 font-mono text-[0.85em] text-sky-300">
+            <code className="rounded bg-surface-hover px-1 py-0.5 font-mono text-[0.85em] text-status-info">
               {node}
             </code>
           );
         }
         if (annotations.bold) {
-          node = <strong className="font-bold text-white">{node}</strong>;
+          node = <strong className="font-bold text-fg">{node}</strong>;
         }
         if (annotations.italic) {
           node = <em className="italic">{node}</em>;
         }
         if (annotations.strikethrough) {
-          node = <del className="line-through text-gray-500">{node}</del>;
+          node = <del className="line-through text-fg-subtle">{node}</del>;
         }
         if (annotations.underline) {
           node = <span className="underline">{node}</span>;
@@ -51,7 +51,7 @@ function RichTextRuns({ items }: { items: NotionRichTextItem[] }) {
               href={item.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sky-400 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-300"
+              className="text-status-info underline decoration-sky-400/40 underline-offset-2 hover:text-status-info"
             >
               {node}
             </a>
@@ -117,10 +117,10 @@ function NotionBlockNode({
       disabled={isLoadingChildren}
       className={`ml-2 inline-flex items-center rounded border px-1.5 py-0.5 align-middle text-[10px] font-bold tracking-wider transition-colors select-none ${
         isLoadingChildren
-          ? 'border-gray-600 bg-white/5 text-gray-400 animate-pulse'
+          ? 'border-line-strong bg-surface-subtle text-fg-muted animate-pulse'
           : isExpanded
-            ? 'border-white/15 bg-white/5 text-gray-400 hover:bg-white/10 hover:text-gray-200'
-            : 'border-neon/40 bg-neon/10 text-sky-300 hover:bg-neon/20 cursor-pointer'
+            ? 'border-line-strong bg-surface-subtle text-fg-muted hover:bg-surface-hover hover:text-fg-secondary'
+            : 'border-neon/40 bg-neon/10 text-status-info hover:bg-neon/20 cursor-pointer'
       }`}
     >
       {isLoadingChildren ? 'LOADING...' : isExpanded ? '- CLOSE' : '+ NESTED'}
@@ -131,12 +131,12 @@ function NotionBlockNode({
   let rendered: React.ReactNode = null;
 
   if (type === 'divider') {
-    rendered = <hr className="my-2 border-white/10" />;
+    rendered = <hr className="my-2 border-line" />;
   } else if (!type || !blockContent || !Array.isArray(blockContent.rich_text)) {
     const fallbackText =
       type === 'image' ? '[画像]' : `[${type || 'ブロック'}]`;
     rendered = (
-      <span className="my-1 block rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs italic text-gray-400">
+      <span className="my-1 block rounded-lg border border-line bg-surface-subtle px-2.5 py-1.5 text-xs italic text-fg-muted">
         {fallbackText} {toggleButton}
       </span>
     );
@@ -147,35 +147,35 @@ function NotionBlockNode({
     switch (type) {
       case 'heading_1':
         rendered = (
-          <h4 className="mt-3 mb-1 border-b border-white/10 pb-1 text-base font-bold text-white">
+          <h4 className="mt-3 mb-1 border-b border-line pb-1 text-base font-bold text-fg">
             <RichTextRuns items={richText} /> {toggleButton}
           </h4>
         );
         break;
       case 'heading_2':
         rendered = (
-          <h5 className="mt-2.5 mb-1 text-sm font-bold text-gray-100">
+          <h5 className="mt-2.5 mb-1 text-sm font-bold text-fg">
             <RichTextRuns items={richText} /> {toggleButton}
           </h5>
         );
         break;
       case 'heading_3':
         rendered = (
-          <h6 className="mt-2 mb-0.5 text-sm font-semibold text-gray-200">
+          <h6 className="mt-2 mb-0.5 text-sm font-semibold text-fg-secondary">
             <RichTextRuns items={richText} /> {toggleButton}
           </h6>
         );
         break;
       case 'bulleted_list_item':
         rendered = (
-          <div className="relative my-0.5 ml-4 whitespace-pre-wrap break-words text-gray-200 before:absolute before:-left-3 before:text-gray-500 before:content-['•']">
+          <div className="relative my-0.5 ml-4 whitespace-pre-wrap break-words text-fg-secondary before:absolute before:-left-3 before:text-fg-subtle before:content-['•']">
             <RichTextRuns items={richText} /> {toggleButton}
           </div>
         );
         break;
       case 'numbered_list_item':
         rendered = (
-          <div className="my-0.5 ml-4 whitespace-pre-wrap break-words text-gray-200">
+          <div className="my-0.5 ml-4 whitespace-pre-wrap break-words text-fg-secondary">
             <RichTextRuns items={richText} /> {toggleButton}
           </div>
         );
@@ -185,7 +185,7 @@ function NotionBlockNode({
         rendered = (
           <div
             className={`my-0.5 ml-1 flex items-start gap-2 ${
-              isChecked ? 'text-gray-500 line-through' : 'text-gray-200'
+              isChecked ? 'text-fg-subtle line-through' : 'text-fg-secondary'
             }`}
           >
             <span className="mt-0.5 shrink-0">{isChecked ? '☑' : '☐'}</span>
@@ -198,14 +198,14 @@ function NotionBlockNode({
       }
       case 'quote':
         rendered = (
-          <blockquote className="my-1 border-l-2 border-neon/60 bg-neon/5 pl-3 py-1 text-gray-300 whitespace-pre-wrap break-words">
+          <blockquote className="my-1 border-l-2 border-neon/60 bg-neon/5 pl-3 py-1 text-fg-secondary whitespace-pre-wrap break-words">
             <RichTextRuns items={richText} /> {toggleButton}
           </blockquote>
         );
         break;
       case 'callout':
         rendered = (
-          <div className="my-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-gray-200 whitespace-pre-wrap break-words">
+          <div className="my-1 rounded-xl border border-line bg-surface-subtle px-3 py-2 text-fg-secondary whitespace-pre-wrap break-words">
             <RichTextRuns items={richText} /> {toggleButton}
           </div>
         );
@@ -216,7 +216,7 @@ function NotionBlockNode({
           rendered = <div className="h-3" />;
         } else {
           rendered = (
-            <p className="my-0.5 whitespace-pre-wrap break-words text-gray-200">
+            <p className="my-0.5 whitespace-pre-wrap break-words text-fg-secondary">
               <RichTextRuns items={richText} /> {toggleButton}
             </p>
           );
@@ -229,12 +229,12 @@ function NotionBlockNode({
     <div className="flex flex-col">
       {rendered}
       {childError && (
-        <p role="alert" className="ml-4 mt-1 text-xs text-red-400">
+        <p role="alert" className="ml-4 mt-1 text-xs text-status-danger">
           {childError}
         </p>
       )}
       {isExpanded && childBlocks.length > 0 && (
-        <div className="mt-1 mb-1 ml-2 space-y-1 border-l border-white/10 pl-3.5">
+        <div className="mt-1 mb-1 ml-2 space-y-1 border-l border-line pl-3.5">
           {childBlocks.map((childBlock) => (
             <NotionBlockNode
               key={childBlock.id}
@@ -257,7 +257,7 @@ export default function NotionBodyViewer({
   onFetchChildren,
 }: NotionBodyViewerProps) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 md:p-6 flex flex-col gap-3">
+    <section className="rounded-2xl border border-line bg-surface-faint p-5 md:p-6 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <FileText className="w-3.5 h-3.5 text-neon" />
@@ -270,7 +270,7 @@ export default function NotionBodyViewer({
           onClick={onRefresh}
           disabled={isLoading}
           aria-label="Notion本文を再読込"
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-gray-400 hover:bg-white/10 hover:text-white disabled:opacity-40 transition-colors"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40 transition-colors"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
@@ -282,23 +282,23 @@ export default function NotionBodyViewer({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-status-danger"
         >
           {error}
         </div>
       )}
 
       {isLoading && !blocks ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-xs text-gray-400">
+        <div className="flex items-center justify-center gap-2 py-8 text-xs text-fg-muted">
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Notion 本文を読み込み中...</span>
         </div>
       ) : !blocks || blocks.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-white/10 bg-black/20 py-8 text-center text-xs text-gray-500">
+        <div className="rounded-xl border border-dashed border-line bg-inset-subtle py-8 text-center text-xs text-fg-subtle">
           Notion ページ本文はまだありません
         </div>
       ) : (
-        <div className="space-y-1.5 text-sm leading-relaxed text-gray-200 select-text">
+        <div className="space-y-1.5 text-sm leading-relaxed text-fg-secondary select-text">
           {blocks.map((block) => (
             <NotionBlockNode
               key={block.id}

@@ -18,7 +18,7 @@ export default function ProgressBar({
   return (
     <div
       aria-hidden="true"
-      className={`h-1.5 w-full bg-white/5 rounded-full overflow-hidden border border-white/5 ${className}`}
+      className={`h-1.5 w-full bg-surface-subtle rounded-full overflow-hidden border border-line-subtle ${className}`}
     >
       <div
         className={`h-full transition-all ${fillClassName}`}

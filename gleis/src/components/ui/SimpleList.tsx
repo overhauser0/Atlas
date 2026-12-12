@@ -20,7 +20,7 @@ export default function SimpleList({
 }: SimpleListProps) {
   if (!tasks || tasks.length === 0) {
     return (
-      <div className="text-center p-6 text-sm text-gray-600 bg-black/20 rounded-xl border border-white/5">
+      <div className="text-center p-6 text-sm text-fg-faint bg-inset-subtle rounded-xl border border-line-subtle">
         No tasks found.
       </div>
     );
@@ -49,7 +49,7 @@ export default function SimpleList({
               }
             }}
             {...dropProps}
-            className={`w-full group text-left cursor-pointer p-3 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all ${
+            className={`w-full group text-left cursor-pointer p-3 rounded-lg border border-transparent hover:border-line hover:bg-surface-subtle transition-all ${
               isNestTarget ? NEST_DROP_TARGET_CLASS : ''
             }`}
           >
@@ -67,7 +67,7 @@ export default function SimpleList({
                       task.note ? 'mb-0.5' : ''
                     }`}
                   >
-                    <span className="text-sm font-medium text-gray-200 truncate group-hover:text-white transition-colors">
+                    <span className="text-sm font-medium text-fg-secondary truncate group-hover:text-fg transition-colors">
                       {task.title || 'Untitled'}
                     </span>
 
@@ -76,7 +76,7 @@ export default function SimpleList({
                         {fkwList.map((kw, idx) => (
                           <span
                             key={idx}
-                            className="text-[9px] px-1.5 py-0.5 rounded border border-white/10 text-gray-400 bg-white/5 truncate max-w-20"
+                            className="text-[9px] px-1.5 py-0.5 rounded border border-line text-fg-muted bg-surface-subtle truncate max-w-20"
                           >
                             {kw}
                           </span>
@@ -86,7 +86,7 @@ export default function SimpleList({
                   </div>
 
                   {task.note && (
-                    <p className="text-xs text-gray-500 truncate max-w-full">
+                    <p className="text-xs text-fg-subtle truncate max-w-full">
                       {task.note}
                     </p>
                   )}
@@ -94,10 +94,10 @@ export default function SimpleList({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs font-mono text-gray-600 group-hover:text-gray-400 transition-colors">
+                <span className="text-xs font-mono text-fg-faint group-hover:text-fg-muted transition-colors">
                   {getDateShortString(task.start_date)}
                 </span>
-                <ChevronRight className="w-4 h-4 text-gray-600 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                <ChevronRight className="w-4 h-4 text-fg-faint opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </div>
             </div>
           </div>

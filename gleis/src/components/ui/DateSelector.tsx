@@ -47,12 +47,12 @@ export default function DateSelector({
       <div className="flex items-center gap-3">
         {!isToday && (
           <>
-            <h2 className="text-xl font-bold text-gray-400 tracking-wide">
+            <h2 className="text-xl font-bold text-fg-muted tracking-wide">
               {dateStr}
             </h2>
             <button
               onClick={handleToday}
-              className="text-[10px] px-2 py-0.5 rounded border border-white/10 text-gray-400 bg-white/5 hover:text-white hover:bg-white/10 transition-colors uppercase tracking-wider font-medium"
+              className="text-[10px] px-2 py-0.5 rounded border border-line text-fg-muted bg-surface-subtle hover:text-fg hover:bg-surface-hover transition-colors uppercase tracking-wider font-medium"
               title="Jump to today"
             >
               Today

@@ -60,14 +60,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             role={t.type === 'alert' ? 'alert' : 'status'}
-            className={`noir-glass p-4 rounded-2xl border flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300 ${
+            className={`noir-subglass p-4 rounded-2xl border flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300 ${
               t.type === 'alert'
                 ? 'border-red-500/50 shadow-[0_0_20px_rgba(239,68,68,0.2)]'
-                : 'border-white/10'
+                : 'border-line'
             }`}
-            style={{ backgroundColor: 'rgba(0, 0, 0, 0.82)' }}
           >
-            <span className="text-sm font-medium text-white leading-snug">
+            <span className="text-sm font-medium text-fg leading-snug">
               {t.message}
             </span>
             <div className="flex items-center gap-2 shrink-0">
@@ -79,7 +78,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     t.action?.onClick();
                     dismissToast(t.id);
                   }}
-                  className="rounded-lg border border-violet-400/40 bg-violet-500/20 px-2.5 py-1 text-xs font-semibold text-violet-200 transition-colors hover:bg-violet-500/35 hover:text-white"
+                  className="rounded-lg border border-violet-400/40 bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-status-violet transition-colors hover:bg-violet-500/25 hover:text-fg"
                 >
                   {t.action.label}
                 </button>
@@ -90,7 +89,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   e.stopPropagation();
                   dismissToast(t.id);
                 }}
-                className="text-gray-500 hover:text-white"
+                className="text-fg-subtle hover:text-fg"
                 aria-label="Close notification"
               >
                 <X className="w-4 h-4" />

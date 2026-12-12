@@ -61,12 +61,12 @@ export function getTooltipTransformClass(placement: TooltipPlacement): string {
 export function getTooltipArrowClass(placement: TooltipPlacement): string {
   switch (placement) {
     case 'top':
-      return 'top-full left-1/2 -translate-x-1/2 border-t-[#1a1a1a]';
+      return 'top-full left-1/2 -translate-x-1/2 border-t-popover';
     case 'bottom':
-      return 'bottom-full left-1/2 -translate-x-1/2 border-b-[#1a1a1a]';
+      return 'bottom-full left-1/2 -translate-x-1/2 border-b-popover';
     case 'left':
-      return 'left-full top-1/2 -translate-y-1/2 border-l-[#1a1a1a]';
+      return 'left-full top-1/2 -translate-y-1/2 border-l-popover';
     case 'right':
-      return 'right-full top-1/2 -translate-y-1/2 border-r-[#1a1a1a]';
+      return 'right-full top-1/2 -translate-y-1/2 border-r-popover';
   }
 }

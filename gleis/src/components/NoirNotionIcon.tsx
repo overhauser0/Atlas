@@ -25,7 +25,7 @@ export default function NoirNotionIcon({
 
   return (
     <div
-      className={`flex items-center justify-center rounded-lg bg-white/5 border border-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.3)] shrink-0 transition-colors hover:bg-white/10 ${className}`}
+      className={`flex items-center justify-center rounded-lg bg-surface-subtle border border-line shadow-sm shrink-0 transition-colors hover:bg-surface-hover ${className}`}
     >
       {isEmoji ? (
         // 💡 パターン1: 絵文字の場合

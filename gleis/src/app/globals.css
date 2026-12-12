@@ -1,25 +1,159 @@
 /* src/app/globals.css */
 @import 'tailwindcss';
 
-:root {
+/* ============================================================================
+ * Theme Definitions
+ * 新しいテーマを追加する際は、`src/lib/themes.ts` の THEMES にメタデータを追加し、
+ * ここに `[data-theme="<id>"]` ブロックを追加してください。
+ * ============================================================================ */
+
+:root,
+[data-theme='noir-glass'] {
   color-scheme: dark;
+
+  --theme-canvas: #000000;
+  --theme-background-start: #0f172a;
+  --theme-background-end: #000000;
+
+  --theme-surface: rgba(255, 255, 255, 0.07);
+  --theme-surface-elevated: rgba(0, 0, 0, 0.95);
+  --theme-popover: #161618;
+  --theme-surface-faint: rgba(255, 255, 255, 0.025);
+  --theme-surface-subtle: rgba(255, 255, 255, 0.05);
+  --theme-surface-hover: rgba(255, 255, 255, 0.1);
+  --theme-surface-strong: rgba(255, 255, 255, 0.16);
+
+  --theme-inset: rgba(0, 0, 0, 0.45);
+  --theme-inset-subtle: rgba(0, 0, 0, 0.25);
+  --theme-backdrop: rgba(0, 0, 0, 0.65);
+
+  --theme-fg: #ffffff;
+  --theme-fg-secondary: #e2e8f0;
+  --theme-fg-muted: #9ca3af;
+  --theme-fg-subtle: #6b7280;
+  --theme-fg-faint: #4b5563;
+
+  --theme-border: rgba(255, 255, 255, 0.1);
+  --theme-border-subtle: rgba(255, 255, 255, 0.06);
+  --theme-border-strong: rgba(255, 255, 255, 0.18);
+
+  --theme-glass-border: rgba(255, 255, 255, 0.12);
+  --theme-glass-highlight: rgba(255, 255, 255, 0.15);
+  --theme-glass-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.5);
+
+  --theme-subglass-border: rgba(255, 255, 255, 0.1);
+  --theme-subglass-highlight: rgba(255, 255, 255, 0.15);
+  --theme-subglass-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+
+  --theme-scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --theme-scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
+
+  --theme-accent: #0070f3;
+  --theme-accent-soft: #38bdf8;
+  --theme-on-accent: #ffffff;
+
+  --theme-accent-glow-sm: 0 0 8px rgba(0, 112, 243, 0.55);
+  --theme-accent-glow-md: 0 0 15px rgba(0, 112, 243, 0.35);
+  --theme-accent-glow-lg: 0 0 30px rgba(0, 112, 243, 0.6);
+  --theme-card-active-shadow: 0 0 20px rgba(0, 112, 243, 0.08);
+  --theme-accent-drop-shadow: drop-shadow(0 0 6px rgba(0, 112, 243, 0.55));
+
+  --theme-toggle-off: #4b5563;
+  --theme-chart-grid: rgba(255, 255, 255, 0.06);
+  --theme-chart-axis: rgba(255, 255, 255, 0.22);
+  --theme-ring-offset: #111111;
+
+  --theme-status-success: #34d399;
+  --theme-status-warning: #fbbf24;
+  --theme-status-danger: #f87171;
+  --theme-status-info: #38bdf8;
+  --theme-status-violet: #a78bfa;
+}
+
+[data-theme='warm-paper'] {
+  color-scheme: light;
+
+  --theme-canvas: #f5f1e8;
+  --theme-background-start: #f8f4ec;
+  --theme-background-end: #ede6d8;
+
+  --theme-surface: rgba(255, 253, 249, 0.88);
+  --theme-surface-elevated: rgba(255, 253, 249, 0.97);
+  --theme-popover: #fffdf9;
+  --theme-surface-faint: rgba(112, 94, 74, 0.03);
+  --theme-surface-subtle: rgba(112, 94, 74, 0.06);
+  --theme-surface-hover: rgba(112, 94, 74, 0.11);
+  --theme-surface-strong: rgba(112, 94, 74, 0.17);
+
+  --theme-inset: rgba(112, 94, 74, 0.075);
+  --theme-inset-subtle: rgba(112, 94, 74, 0.045);
+  --theme-backdrop: rgba(44, 36, 28, 0.34);
+
+  --theme-fg: #2b241d;
+  --theme-fg-secondary: #433a31;
+  --theme-fg-muted: #6c6053;
+  --theme-fg-subtle: #897c6e;
+  --theme-fg-faint: #a89b8d;
+
+  --theme-border: rgba(112, 94, 74, 0.16);
+  --theme-border-subtle: rgba(112, 94, 74, 0.1);
+  --theme-border-strong: rgba(112, 94, 74, 0.28);
+
+  --theme-glass-border: rgba(112, 94, 74, 0.14);
+  --theme-glass-highlight: rgba(255, 255, 255, 0.92);
+  --theme-glass-shadow:
+    0 8px 26px -8px rgba(84, 66, 44, 0.1), 0 1px 2px rgba(84, 66, 44, 0.05);
+
+  --theme-subglass-border: rgba(112, 94, 74, 0.18);
+  --theme-subglass-highlight: rgba(255, 255, 255, 0.96);
+  --theme-subglass-shadow:
+    0 18px 42px -12px rgba(62, 48, 32, 0.18), 0 2px 6px rgba(62, 48, 32, 0.08);
+
+  --theme-scrollbar-thumb: rgba(112, 94, 74, 0.22);
+  --theme-scrollbar-thumb-hover: rgba(112, 94, 74, 0.38);
+
+  --theme-accent: #c47129;
+  --theme-accent-soft: #de9448;
+  --theme-on-accent: #fffdf9;
+
+  --theme-accent-glow-sm: 0 2px 8px rgba(196, 113, 41, 0.28);
+  --theme-accent-glow-md: 0 6px 16px -2px rgba(196, 113, 41, 0.24);
+  --theme-accent-glow-lg: 0 10px 26px -4px rgba(196, 113, 41, 0.28);
+  --theme-card-active-shadow: 0 8px 24px -6px rgba(196, 113, 41, 0.18);
+  --theme-accent-drop-shadow: drop-shadow(0 2px 4px rgba(196, 113, 41, 0.28));
+
+  --theme-toggle-off: #cdc2b4;
+  --theme-chart-grid: rgba(112, 94, 74, 0.12);
+  --theme-chart-axis: rgba(112, 94, 74, 0.28);
+  --theme-ring-offset: #f5f1e8;
+
+  --theme-status-success: #15803d;
+  --theme-status-warning: #b45309;
+  --theme-status-danger: #c83e37;
+  --theme-status-info: #2563a8;
+  --theme-status-violet: #6d4ec4;
 }
 
 html,
 body {
   height: 100%;
   overflow: hidden;
-  background-color: #000000;
+  background-color: var(--theme-canvas);
+  color: var(--theme-fg-secondary);
   overscroll-behavior: none; /* スクロールのバウンスを無効化 */
   -webkit-user-select: none; /* テキスト選択を禁止 (iOS Safari向け) */
   user-select: none; /* テキスト選択を禁止 */
   -webkit-touch-callout: none; /* 長押しメニューを禁止 */
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
 }
+
 #appwindow {
   padding-top: env(safe-area-inset-top); /* iOSのセーフエリアに対応 */
 }
 
-/* iOS 26/27以降のPWA上端プログレッシブ・ブラー抑止用（セーフエリア直下のサンプリング点まで不透明な固定黒バーで覆う） */
+/* iOS 26/27以降のPWA上端プログレッシブ・ブラー抑止用（セーフエリア直下のサンプリング点まで不透明な固定バーで覆う） */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   .ios-pwa-blur-fix {
     position: fixed;
@@ -29,7 +163,7 @@ body {
     height: calc(env(safe-area-inset-top) + 12px);
     z-index: 40;
     pointer-events: none;
-    background-color: #000000;
+    background-color: var(--theme-canvas);
   }
 }
 
@@ -40,37 +174,75 @@ textarea {
   user-select: auto;
 }
 
-/* 1. テーマ変数の定義 */
-@theme {
-  --color-background-start: #0f172a;
-  --color-background-end: #000000;
-  --color-noir-text: #e2e8f0;
+/* 1. Tailwind v4 セマンティックテーマトークン */
+@theme inline {
+  --color-background-start: var(--theme-background-start);
+  --color-background-end: var(--theme-background-end);
+  --color-noir-text: var(--theme-fg-secondary);
 
-  --color-neon: #0070f3;
-  --color-glass: rgba(255, 255, 255, 0.05);
-  --color-glass-border: rgba(255, 255, 255, 0.12);
+  --color-canvas: var(--theme-canvas);
+  --color-surface: var(--theme-surface);
+  --color-surface-elevated: var(--theme-surface-elevated);
+  --color-popover: var(--theme-popover);
+  --color-surface-faint: var(--theme-surface-faint);
+  --color-surface-subtle: var(--theme-surface-subtle);
+  --color-surface-hover: var(--theme-surface-hover);
+  --color-surface-strong: var(--theme-surface-strong);
+  --color-inset: var(--theme-inset);
+  --color-inset-subtle: var(--theme-inset-subtle);
+  --color-backdrop: var(--theme-backdrop);
+
+  --color-fg: var(--theme-fg);
+  --color-fg-secondary: var(--theme-fg-secondary);
+  --color-fg-muted: var(--theme-fg-muted);
+  --color-fg-subtle: var(--theme-fg-subtle);
+  --color-fg-faint: var(--theme-fg-faint);
+
+  --color-line: var(--theme-border);
+  --color-line-subtle: var(--theme-border-subtle);
+  --color-line-strong: var(--theme-border-strong);
+
+  --color-neon: var(--theme-accent);
+  --color-accent-soft: var(--theme-accent-soft);
+  --color-on-accent: var(--theme-on-accent);
+  --color-toggle-off: var(--theme-toggle-off);
+  --color-ring-canvas: var(--theme-ring-offset);
+
+  --color-glass: var(--theme-surface-subtle);
+  --color-glass-border: var(--theme-glass-border);
+
+  --color-status-success: var(--theme-status-success);
+  --color-status-warning: var(--theme-status-warning);
+  --color-status-danger: var(--theme-status-danger);
+  --color-status-info: var(--theme-status-info);
+  --color-status-violet: var(--theme-status-violet);
+
+  --shadow-accent-sm: var(--theme-accent-glow-sm);
+  --shadow-accent-md: var(--theme-accent-glow-md);
+  --shadow-accent-lg: var(--theme-accent-glow-lg);
+  --shadow-card-active: var(--theme-card-active-shadow);
 }
 
 /* 2. カスタムユーティリティの定義 */
 
-/* メインモーダル用（透け感強め） */
+/* メインパネル・カード用（テーマに応じたガラス/ペーパーサーフェス） */
 @utility noir-glass {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--theme-surface);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-glass-border);
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--theme-glass-border);
+  border-top: 1px solid var(--theme-glass-highlight);
+  box-shadow: var(--theme-glass-shadow);
 }
 
-/* サブモーダル・ドロップダウン用（視認性特化、透け感弱め） */
+/* サブモーダル・ドロップダウン用（視認性特化） */
 @utility noir-subglass {
-  background: rgba(0, 0, 0, 0.95);
+  background: var(--theme-surface-elevated);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--theme-subglass-border);
+  border-top: 1px solid var(--theme-subglass-highlight);
+  box-shadow: var(--theme-subglass-shadow);
 }
 
 /* 共通スクロールバー */
@@ -83,11 +255,11 @@ textarea {
     background: transparent;
   }
   &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--theme-scrollbar-thumb);
     border-radius: 100px;
   }
   &:hover::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--theme-scrollbar-thumb-hover);
   }
 }
 
@@ -102,29 +274,30 @@ textarea {
 
 /* 共通入力フォーム */
 @utility noir-input {
-  @apply w-full bg-black/40 border border-white/10 rounded-xl p-3 
-         text-white text-sm transition-all focus:border-neon 
+  @apply w-full bg-inset border border-line rounded-xl p-3
+         text-fg text-sm transition-all focus:border-neon
          focus:outline-none focus:ring-1 focus:ring-neon/30
-         placeholder:text-gray-600 scheme-dark;
+         placeholder:text-fg-faint;
 }
 
 /* プライマリボタン */
 @utility noir-btn-primary {
-  @apply bg-neon text-white font-bold py-3 px-6 rounded-xl 
-         shadow-[0_0_15px_rgba(0,112,243,0.3)] 
-         hover:scale-[1.02] active:scale-[0.98] 
+  @apply bg-neon text-on-accent font-bold py-3 px-6 rounded-xl
+         shadow-accent-md
+         hover:scale-[1.02] active:scale-[0.98]
          transition-all disabled:opacity-50 disabled:pointer-events-none;
 }
 
 @utility noir-icon-btn {
-  @apply p-2 text-gray-500 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors shrink-0;
+  @apply p-2 text-fg-subtle hover:text-fg bg-surface-subtle hover:bg-surface-hover rounded-xl transition-colors shrink-0;
 }
 
 @utility noir-dot {
-  @apply w-2 h-2 rounded-full bg-neon shadow-[0_0_4px_currentColor] opacity-70 shrink-0;
+  @apply w-2 h-2 rounded-full bg-neon opacity-80 shrink-0;
+  box-shadow: 0 0 4px currentColor;
 }
 
 /* セクションラベル */
 @utility noir-label {
-  @apply text-[12px] font-bold text-gray-500 uppercase tracking-[0.2em];
+  @apply text-[12px] font-bold text-fg-subtle uppercase tracking-[0.2em];
 }

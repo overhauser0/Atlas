@@ -66,11 +66,11 @@ export default function TaskModalHeader({
   return (
     <div className="flex items-center gap-2">
       <div className="flex flex-1 items-center gap-3">
-        <h2 className="text-lg font-bold text-white">
+        <h2 className="text-lg font-bold text-fg">
           {internalMode === 'create' ? 'New Task' : 'Edit Task'}
         </h2>
         {internalMode === 'edit' && source === 'LOCAL' && (
-          <HardDrive className="w-4 h-4 text-gray-400" />
+          <HardDrive className="w-4 h-4 text-fg-muted" />
         )}
       </div>
 

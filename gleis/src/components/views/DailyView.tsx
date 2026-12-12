@@ -79,16 +79,16 @@ export default function DailyView({
         {/* 【左カラム】: メインタスクリスト */}
         <section className="order-2 flex-1 flex flex-col min-h-0 min-w-0">
           <div className="flex-1 flex flex-col min-h-0 min-w-0">
-            <h2 className="shrink-0 text-sm font-bold tracking-widest text-gray-500 uppercase mb-4 flex items-center gap-2">
+            <h2 className="shrink-0 text-sm font-bold tracking-widest text-fg-subtle uppercase mb-4 flex items-center gap-2">
               Daily Tasks
-              <span className="bg-white/10 text-gray-300 px-2 py-0.5 rounded-full text-xs">
+              <span className="bg-surface-hover text-fg-secondary px-2 py-0.5 rounded-full text-xs">
                 {sortedTargetTasks.length}
               </span>
             </h2>
 
             <div className="flex-1 overflow-y-auto noir-scrollbar pr-2 pb-24 grid gap-3 content-start">
               {sortedTargetTasks.length === 0 ? (
-                <div className="p-8 rounded-2xl bg-white/5 border border-white/5 text-center text-gray-500 text-sm">
+                <div className="p-8 rounded-2xl bg-surface-subtle border border-line-subtle text-center text-fg-subtle text-sm">
                   No tasks for this day. Take a rest!
                 </div>
               ) : (
@@ -112,7 +112,7 @@ export default function DailyView({
                         <div
                           className={`noir-dot ${getStatusColor(task.status)}`}
                         />
-                        <div className="text-base font-medium text-gray-200 group-hover:text-white transition-colors truncate">
+                        <div className="text-base font-medium text-fg-secondary group-hover:text-fg transition-colors truncate">
                           {task.title}
                         </div>
                       </div>
@@ -130,7 +130,7 @@ export default function DailyView({
                           />
                         )}
                         <div className="p-2">
-                          <ArrowRight className="w-5 h-5 text-gray-600 group-hover:text-neon transition-all md:-translate-x-2 group-hover:translate-x-0" />
+                          <ArrowRight className="w-5 h-5 text-fg-faint group-hover:text-neon transition-all md:-translate-x-2 group-hover:translate-x-0" />
                         </div>
                       </div>
                     </Card>
@@ -143,7 +143,7 @@ export default function DailyView({
 
         {/* 【右カラム】: ステータス ＆ 情報パネル */}
         <aside className="order-1 lg:order-2 shrink-0 lg:w-92 flex min-h-0 flex-col">
-          <h2 className="hidden lg:flex shrink-0 text-sm font-bold tracking-widest text-gray-500 uppercase mb-4  items-center gap-2">
+          <h2 className="hidden lg:flex shrink-0 text-sm font-bold tracking-widest text-fg-subtle uppercase mb-4  items-center gap-2">
             Info
           </h2>
           <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -158,30 +158,30 @@ export default function DailyView({
                   className={`p-2 rounded-lg transition-colors duration-500 ${
                     completedTargetTasks.length > 0
                       ? 'bg-neon/10 text-neon'
-                      : 'bg-white/5 text-gray-500'
+                      : 'bg-surface-subtle text-fg-subtle'
                   }`}
                 >
                   <Award className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-bold tracking-widest uppercase text-gray-400 group-hover:text-gray-300 transition-colors">
+                <span className="text-xs font-bold tracking-widest uppercase text-fg-muted group-hover:text-fg-secondary transition-colors">
                   Cleared Today
                 </span>
               </div>
               <span
                 className={`text-2xl transition-colors duration-500 ${
                   completedTargetTasks.length > 0
-                    ? 'text-white font-black drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]'
-                    : 'text-gray-600 font-bold'
+                    ? 'text-fg font-black'
+                    : 'text-fg-faint font-bold'
                 }`}
               >
                 {completedTargetTasks.length}
               </span>
             </Card>
             <div className="mt-3 hidden min-h-0 flex-1 flex-col lg:flex">
-              <h2 className="shrink-0 text-sm font-bold tracking-widest text-gray-500 uppercase mb-4 flex items-center gap-2">
+              <h2 className="shrink-0 text-sm font-bold tracking-widest text-fg-subtle uppercase mb-4 flex items-center gap-2">
                 Project
               </h2>
-              <div className="min-h-0 flex-1 overflow-y-auto noir-scrollbar rounded-xl border border-white/5 bg-black/20 p-1">
+              <div className="min-h-0 flex-1 overflow-y-auto noir-scrollbar rounded-xl border border-line-subtle bg-inset-subtle p-1">
                 <SimpleList
                   tasks={wrapperTasks}
                   onTaskClick={(task) => openTaskModal(task)}

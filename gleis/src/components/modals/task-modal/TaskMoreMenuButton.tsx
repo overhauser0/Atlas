@@ -45,7 +45,7 @@ export default function TaskMoreMenuButton({
       <button
         type="button"
         onClick={onToggle}
-        className={`noir-icon-btn ${isOpen ? 'bg-white/10 text-white' : ''}`}
+        className={`noir-icon-btn ${isOpen ? 'bg-surface-hover text-fg' : ''}`}
         title="その他"
         aria-label="その他"
         aria-haspopup="menu"
@@ -66,7 +66,7 @@ export default function TaskMoreMenuButton({
               onCloseMenu();
               onOpenFocus();
             }}
-            className="w-full text-left px-4 py-3 text-sm text-amber-500 hover:bg-white/10 flex items-center gap-3 transition-colors"
+            className="w-full text-left px-4 py-3 text-sm text-amber-500 hover:bg-surface-hover flex items-center gap-3 transition-colors"
           >
             <Flame className="w-4 h-4" />
             集中モード
@@ -78,7 +78,7 @@ export default function TaskMoreMenuButton({
               onCloseMenu();
               onDuplicate();
             }}
-            className="w-full text-left px-4 py-3 text-sm text-blue-400 hover:bg-white/10 flex items-center gap-3 transition-colors"
+            className="w-full text-left px-4 py-3 text-sm text-status-info hover:bg-surface-hover flex items-center gap-3 transition-colors"
           >
             <Copy className="w-4 h-4" />
             複製
@@ -90,9 +90,9 @@ export default function TaskMoreMenuButton({
               onCloseMenu();
               onOpenParentSelector();
             }}
-            className="w-full text-left px-4 py-3 text-sm text-violet-400 hover:bg-white/10 flex items-center gap-3 transition-colors border-t border-white/5"
+            className="w-full text-left px-4 py-3 text-sm text-status-violet hover:bg-surface-hover flex items-center gap-3 transition-colors border-t border-line-subtle"
           >
-            <FolderKanban className="w-4 h-4 text-violet-400" />
+            <FolderKanban className="w-4 h-4 text-status-violet" />
             プロジェクト設定
           </button>
           <button
@@ -102,7 +102,7 @@ export default function TaskMoreMenuButton({
               onCloseMenu();
               onOpenPresetModal();
             }}
-            className="w-full text-left px-4 py-3 text-sm text-cyan-400 hover:bg-white/10 flex items-center gap-3 transition-colors"
+            className="w-full text-left px-4 py-3 text-sm text-cyan-400 hover:bg-surface-hover flex items-center gap-3 transition-colors"
           >
             <ClipboardList className="w-4 h-4" />
             プリセットを追加
@@ -115,7 +115,7 @@ export default function TaskMoreMenuButton({
                 onCloseMenu();
                 onPromote();
               }}
-              className="w-full text-left px-4 py-3 text-sm text-green-400 hover:bg-white/10 flex items-center gap-3 transition-colors border-t border-white/5"
+              className="w-full text-left px-4 py-3 text-sm text-status-success hover:bg-surface-hover flex items-center gap-3 transition-colors border-t border-line-subtle"
               title="Notionに昇格 (Ctrl+P)"
             >
               <SquareArrowUp className="w-4 h-4" />
@@ -129,7 +129,7 @@ export default function TaskMoreMenuButton({
               onCloseMenu();
               onDelete();
             }}
-            className="w-full text-left px-4 py-3 text-sm text-red-400 hover:bg-white/10 flex items-center gap-3 transition-colors border-t border-white/5"
+            className="w-full text-left px-4 py-3 text-sm text-status-danger hover:bg-surface-hover flex items-center gap-3 transition-colors border-t border-line-subtle"
             title="削除 (Delete)"
           >
             <Trash2 className="w-4 h-4" />

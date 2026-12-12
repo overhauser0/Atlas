@@ -51,20 +51,20 @@ export default function VoiceCaptureModal({
 
   return (
     // z-[60] で ActionPanel(z-50) よりもさらに前面に出す
-    <div className="fixed inset-0 z-60 flex flex-col items-center justify-center p-8 bg-zinc-950/95 backdrop-blur-3xl animate-in fade-in duration-300">
+    <div className="fixed inset-0 z-60 flex flex-col items-center justify-center p-8 bg-canvas/95 backdrop-blur-3xl animate-in fade-in duration-300">
       {/* パルスアニメーションするマイク */}
       <div className="w-24 h-24 bg-red-500/20 rounded-full flex items-center justify-center animate-pulse mb-8 border border-red-500/30 shadow-[0_0_30px_rgba(239,68,68,0.2)]">
         <Mic className="w-10 h-10 text-red-500" />
       </div>
 
-      <p className="text-red-400 text-xs font-bold tracking-widest uppercase mb-6">
+      <p className="text-status-danger text-xs font-bold tracking-widest uppercase mb-6">
         Listening...
       </p>
 
       {/* リアルタイムで文字が表示されるエリア */}
-      <div className="text-zinc-100 text-xl font-bold text-center min-h-25 max-h-48 overflow-y-auto w-full leading-relaxed noir-scrollbar">
+      <div className="text-fg text-xl font-bold text-center min-h-25 max-h-48 overflow-y-auto w-full leading-relaxed noir-scrollbar">
         {transcript || (
-          <span className="text-zinc-600">話しかけてください...</span>
+          <span className="text-fg-faint">話しかけてください...</span>
         )}
       </div>
 
@@ -73,8 +73,8 @@ export default function VoiceCaptureModal({
           onClick={handleCapture}
           className={`w-full py-4 rounded-2xl font-bold transition-all active:scale-95 flex justify-center items-center ${
             transcript.trim()
-              ? 'bg-primary-500 text-white hover:bg-primary-600 shadow-lg'
-              : 'bg-white/10 text-zinc-500 cursor-not-allowed'
+              ? 'bg-primary-500 text-fg hover:bg-primary-600 shadow-lg'
+              : 'bg-surface-hover text-fg-subtle cursor-not-allowed'
           }`}
           disabled={!transcript.trim()}
         >
@@ -83,7 +83,7 @@ export default function VoiceCaptureModal({
 
         <button
           onClick={handleCancel}
-          className="py-3 text-zinc-500 hover:text-zinc-300 text-sm font-bold transition-colors"
+          className="py-3 text-fg-subtle hover:text-fg-secondary text-sm font-bold transition-colors"
         >
           Cancel
         </button>

@@ -36,8 +36,8 @@ export default function NotificationsView({
 
   const getIcon = (category: string) => {
     if (category === 'ALERT')
-      return <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />;
-    return <Info className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
+      return <AlertTriangle className="w-3.5 h-3.5 text-status-danger shrink-0" />;
+    return <Info className="w-3.5 h-3.5 text-status-success shrink-0" />;
   };
 
   // 日時表示を短縮化 (例: 09/05 14:30)
@@ -54,7 +54,7 @@ export default function NotificationsView({
     <div className="flex-1 px-3 pb-20 mx-auto w-full space-y-4 overflow-y-auto noir-scrollbar">
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between px-1 mt-2">
-          <h2 className="text-[11px] font-bold text-zinc-500 uppercase tracking-widest flex items-center gap-1.5">
+          <h2 className="text-[11px] font-bold text-fg-subtle uppercase tracking-widest flex items-center gap-1.5">
             <Bell className="w-3 h-3" />
             Notifications ({notifications.length})
           </h2>
@@ -62,7 +62,7 @@ export default function NotificationsView({
 
         <div className="space-y-1">
           {notifications.length === 0 ? (
-            <div className="bg-white/5 border border-white/5 p-8 rounded-xl text-center text-zinc-500 text-xs font-medium">
+            <div className="bg-surface-subtle border border-line-subtle p-8 rounded-xl text-center text-fg-subtle text-xs font-medium">
               No notifications yet.
             </div>
           ) : (
@@ -73,15 +73,15 @@ export default function NotificationsView({
                   key={n.id}
                   className={`group relative rounded-xl border transition-all duration-200 overflow-hidden ${
                     n.is_read
-                      ? 'bg-white/2 border-white/5 text-zinc-400'
-                      : 'bg-white/[0.07] border-white/10 shadow-sm text-zinc-100'
+                      ? 'bg-surface-faint border-line-subtle text-fg-muted'
+                      : 'bg-surface-subtle border-line shadow-sm text-fg'
                   }`}
                 >
                   {/* メイン行 (コンパクト1行表示) */}
                   <div
                     onClick={() => n.note && toggleExpand(n.id)}
                     className={`flex items-center gap-2.5 px-3 py-2 text-xs ${
-                      n.note ? 'cursor-pointer hover:bg-white/5' : ''
+                      n.note ? 'cursor-pointer hover:bg-surface-subtle' : ''
                     }`}
                   >
                     {/* 未読ドット */}
@@ -96,20 +96,20 @@ export default function NotificationsView({
                     <div className="flex-1 min-w-0 flex items-center gap-2">
                       <span
                         className={`font-semibold truncate ${
-                          n.is_read ? 'text-zinc-400' : 'text-zinc-200'
+                          n.is_read ? 'text-fg-muted' : 'text-fg-secondary'
                         }`}
                       >
                         {n.title}
                       </span>
                       {n.note && !isExpanded && (
-                        <span className="text-[11px] text-zinc-500 truncate hidden sm:inline">
+                        <span className="text-[11px] text-fg-subtle truncate hidden sm:inline">
                           — {n.note}
                         </span>
                       )}
                     </div>
 
                     {/* 日時 (短縮化) */}
-                    <div className="flex items-center gap-1 text-[10px] font-mono text-zinc-500 shrink-0 ml-1">
+                    <div className="flex items-center gap-1 text-[10px] font-mono text-fg-subtle shrink-0 ml-1">
                       <Clock className="w-2.5 h-2.5" />
                       {formatDate(n.created_at)}
                     </div>
@@ -155,7 +155,7 @@ export default function NotificationsView({
                       {n.note && (
                         <button
                           onClick={() => toggleExpand(n.id)}
-                          className="p-1 text-zinc-500 hover:text-zinc-300"
+                          className="p-1 text-fg-subtle hover:text-fg-secondary"
                         >
                           {isExpanded ? (
                             <ChevronUp className="w-3.5 h-3.5" />
@@ -169,7 +169,7 @@ export default function NotificationsView({
 
                   {/* 詳細表示エリア（アコーディオン展開時） */}
                   {isExpanded && n.note && (
-                    <div className="px-3 pb-2.5 pt-1 text-xs text-zinc-400 border-t border-white/5 bg-black/20 leading-relaxed whitespace-pre-wrap pl-8">
+                    <div className="px-3 pb-2.5 pt-1 text-xs text-fg-muted border-t border-line-subtle bg-inset-subtle leading-relaxed whitespace-pre-wrap pl-8">
                       {n.note}
                     </div>
                   )}

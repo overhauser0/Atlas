@@ -168,7 +168,7 @@ export default function WeeklyView({
     <>
       <div className="flex-1 overflow-x-auto overflow-y-hidden px-2 snap-x snap-mandatory flex gap-5 pb-2 noir-scrollbar">
         {loading ? (
-          <div className="flex items-center justify-center h-full w-full text-gray-400 animate-pulse">
+          <div className="flex items-center justify-center h-full w-full text-fg-muted animate-pulse">
             Loading Tasks...
           </div>
         ) : (
@@ -205,8 +205,8 @@ export default function WeeklyView({
                 <div
                   className={`text-sm font-medium pb-2 border-b flex justify-between items-center transition-all ${
                     col.isOverdue
-                      ? 'text-red-400 border-red-500/30 cursor-default'
-                      : `cursor-pointer hover:opacity-70 ${col.isToday ? 'text-neon border-neon/50 hover:drop-shadow-[0_0_8px_rgba(0,112,243,0.5)]' : 'text-gray-400 border-glass-border hover:text-gray-200'}`
+                      ? 'text-status-danger border-red-500/30 cursor-default'
+                      : `cursor-pointer hover:opacity-70 ${col.isToday ? 'text-neon border-neon/50 hover:brightness-110' : 'text-fg-muted border-glass-border hover:text-fg-secondary'}`
                   }`}
                   title={
                     col.isOverdue
@@ -219,7 +219,7 @@ export default function WeeklyView({
                   }}
                 >
                   <span>{col.name}</span>
-                  <span className="text-xs bg-white/10 px-2 py-0.5 rounded-full text-gray-300">
+                  <span className="text-xs bg-surface-hover px-2 py-0.5 rounded-full text-fg-secondary">
                     {colTasks.length}
                   </span>
                 </div>
@@ -268,7 +268,7 @@ export default function WeeklyView({
                             {task.topics?.map((t) => (
                               <span
                                 key={t}
-                                className="text-[10px] px-2 py-0.5 rounded bg-white/5 border border-white/10 text-gray-400 truncate max-w-20"
+                                className="text-[10px] px-2 py-0.5 rounded bg-surface-subtle border border-line text-fg-muted truncate max-w-20"
                               >
                                 {t}
                               </span>
@@ -276,7 +276,7 @@ export default function WeeklyView({
                           </div>
                           <button
                             onClick={() => openTaskModal(task)}
-                            className="text-[10px] font-medium uppercase px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white shrink-0"
+                            className="text-[10px] font-medium uppercase px-2 py-1 rounded bg-surface-subtle hover:bg-surface-hover text-fg-muted hover:text-fg shrink-0"
                           >
                             Detail
                           </button>

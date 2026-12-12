@@ -65,6 +65,11 @@ import type { AtlasDevice } from '@atlas/shared/device';
 
 export type DeviceInfo = AtlasDevice;
 
+import { isThemeId, type ThemeId } from '@/lib/themes';
+
+export { isThemeId };
+export type { ThemeId };
+
 export const SIDEBAR_MODES = ['drawer', 'compact', 'full'] as const;
 
 export type SidebarMode = (typeof SIDEBAR_MODES)[number];
@@ -85,6 +90,7 @@ export interface AppSettings {
   showCompletedInCalendar: boolean;
   isChargedModel: boolean;
   sidebarMode: SidebarMode;
+  theme: ThemeId;
 }
 
 export type SubTaskProgressMap = Record<

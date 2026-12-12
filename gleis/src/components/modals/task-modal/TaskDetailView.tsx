@@ -166,11 +166,11 @@ export default function TaskDetailView({
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-detail-modal-title"
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 backdrop-blur-xl text-white"
+      className="fixed inset-0 z-50 flex flex-col bg-canvas/95 backdrop-blur-xl text-fg"
     >
       <div className="mx-auto flex h-full w-full max-w-7xl flex-col overflow-hidden px-4 pt-3.5 md:px-8 md:pt-6 md:pb-6">
         {/* Header */}
-        <header className="mb-4 flex items-center justify-between gap-3 border-b border-white/10 pb-3.5 shrink-0">
+        <header className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3.5 shrink-0">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="rounded-xl border border-neon/25 bg-neon/10 p-2 text-neon shrink-0">
               {detailIcon}
@@ -178,12 +178,12 @@ export default function TaskDetailView({
             <div className="min-w-0">
               <h2
                 id="task-detail-modal-title"
-                className="truncate text-base md:text-lg font-bold text-white"
+                className="truncate text-base md:text-lg font-bold text-fg"
               >
                 {editForm.title ||
                   (internalMode === 'edit' ? '詳細編集' : '新規作成')}
               </h2>
-              <p className="text-[11px] font-medium text-gray-500">
+              <p className="text-[11px] font-medium text-fg-subtle">
                 {editForm.source === 'NOTION' ? 'Notion Piece' : 'Local Piece'}
               </p>
             </div>
@@ -247,7 +247,7 @@ export default function TaskDetailView({
                 isNoteTooLong
               }
               title="Save Task (Ctrl+Enter)"
-              className="bg-neon text-white font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-xs md:text-sm shadow-[0_0_15px_rgba(0,112,243,0.3)] hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="bg-neon text-on-accent font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-xs md:text-sm shadow-accent-md hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               <Save className="h-4 w-4" />
               <span className="hidden sm:inline">Save</span>
@@ -270,7 +270,7 @@ export default function TaskDetailView({
           <div className="grid w-full flex-1 grid-cols-1 gap-4 pb-10 md:h-full md:grid-cols-12 md:gap-5 md:overflow-hidden md:pb-0">
             {/* Left Pane: Basic Info & Schedule */}
             <div className="md:col-span-5 lg:col-span-4 space-y-4 md:overflow-y-auto noir-scrollbar md:pr-1">
-              <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-4">
+              <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-4">
                 <span className="noir-label block">Basic Info</span>
 
                 <input
@@ -281,11 +281,11 @@ export default function TaskDetailView({
                   }
                   placeholder="Task title..."
                   aria-label="Title"
-                  className="w-full bg-transparent font-bold text-xl text-white placeholder:text-gray-600 focus:outline-none border-b border-white/10 focus:border-neon pb-2 transition-colors"
+                  className="w-full bg-transparent font-bold text-xl text-fg placeholder:text-fg-faint focus:outline-none border-b border-line focus:border-neon pb-2 transition-colors"
                 />
 
                 {internalMode === 'create' && (
-                  <div className="flex gap-2 p-1 bg-black/50 rounded-xl border border-white/10">
+                  <div className="flex gap-2 p-1 bg-inset rounded-xl border border-line">
                     {(['LOCAL', 'NOTION'] as const).map((src) => (
                       <button
                         key={src}
@@ -295,8 +295,8 @@ export default function TaskDetailView({
                         }
                         className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold tracking-[0.2em] transition-all ${
                           editForm.source === src
-                            ? 'bg-white/10 text-white shadow-sm'
-                            : 'text-gray-500 hover:text-gray-300'
+                            ? 'bg-surface-hover text-fg shadow-sm'
+                            : 'text-fg-subtle hover:text-fg-secondary'
                         }`}
                       >
                         {src}
@@ -307,13 +307,13 @@ export default function TaskDetailView({
 
                 {/* Area */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-gray-400">
+                  <span className="text-[11px] font-semibold text-fg-muted">
                     Area
                   </span>
                   <div
                     role="group"
                     aria-label="Area"
-                    className="grid grid-cols-2 gap-1.5 p-1 bg-black/50 rounded-xl border border-white/10"
+                    className="grid grid-cols-2 gap-1.5 p-1 bg-inset rounded-xl border border-line"
                   >
                     {PIECE_AREAS.map((area) => {
                       const isSelected = editForm.area === area;
@@ -325,14 +325,14 @@ export default function TaskDetailView({
                           onClick={() => setEditForm({ ...editForm, area })}
                           className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
                             isSelected
-                              ? 'bg-white/12 text-white shadow-sm'
-                              : 'text-gray-500 hover:text-gray-300'
+                              ? 'bg-surface-hover text-fg shadow-sm'
+                              : 'text-fg-subtle hover:text-fg-secondary'
                           }`}
                         >
                           {area === 'Work' ? (
-                            <Briefcase className="w-3.5 h-3.5 text-sky-400" />
+                            <Briefcase className="w-3.5 h-3.5 text-status-info" />
                           ) : (
-                            <Leaf className="w-3.5 h-3.5 text-emerald-400" />
+                            <Leaf className="w-3.5 h-3.5 text-status-success" />
                           )}
                           {area}
                         </button>
@@ -344,7 +344,7 @@ export default function TaskDetailView({
                 {/* Status & Type */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1.5 min-w-0">
-                    <span className="text-[11px] font-semibold text-gray-400">
+                    <span className="text-[11px] font-semibold text-fg-muted">
                       Status
                     </span>
                     {renderStatusSelect()}
@@ -353,12 +353,12 @@ export default function TaskDetailView({
                   <div className="space-y-1.5 min-w-0">
                     <label
                       htmlFor="gleis-detail-type-select"
-                      className="block text-[11px] font-semibold text-gray-400"
+                      className="block text-[11px] font-semibold text-fg-muted"
                     >
                       Type
                     </label>
                     <div className="relative">
-                      <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+                      <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
                       <select
                         id="gleis-detail-type-select"
                         aria-label="Type"
@@ -366,19 +366,19 @@ export default function TaskDetailView({
                         onChange={(e) =>
                           setEditForm({ ...editForm, type: e.target.value })
                         }
-                        className="w-full appearance-none rounded-xl border border-white/10 bg-black/50 py-3 pl-9 pr-8 text-sm font-medium text-white scheme-dark transition-colors hover:border-white/30 focus:border-neon focus:outline-none"
+                        className="w-full appearance-none rounded-xl border border-line bg-inset py-3 pl-9 pr-8 text-sm font-medium text-fg transition-colors hover:border-line-strong focus:border-neon focus:outline-none"
                       >
                         {PIECE_TYPES.map((pieceType) => (
                           <option
                             key={pieceType}
                             value={pieceType}
-                            className="bg-zinc-900 text-white"
+                            className="bg-popover text-fg"
                           >
                             {pieceType}
                           </option>
                         ))}
                       </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
                     </div>
                   </div>
                 </div>
@@ -399,7 +399,7 @@ export default function TaskDetailView({
             {/* Right Pane: Note & Notion Body */}
             <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto noir-scrollbar md:pr-1">
               <section
-                className={`rounded-2xl border border-white/10 bg-white/[0.04] p-5 md:p-6 flex flex-col gap-3 ${
+                className={`rounded-2xl border border-line bg-surface-faint p-5 md:p-6 flex flex-col gap-3 ${
                   isExistingNotionPiece ? '' : 'flex-1'
                 }`}
               >
@@ -415,25 +415,25 @@ export default function TaskDetailView({
                     <span
                       className={`font-mono text-[11px] ${
                         isNoteTooLong
-                          ? 'text-red-400 font-bold'
+                          ? 'text-status-danger font-bold'
                           : noteLength >= 800
-                            ? 'text-amber-400'
-                            : 'text-gray-500'
+                            ? 'text-status-warning'
+                            : 'text-fg-subtle'
                       }`}
                     >
                       {noteLength} / {PIECE_NOTE_MAX_LENGTH}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <div className="flex items-center bg-black/40 p-0.5 rounded-xl border border-white/10">
+                    <div className="flex items-center bg-inset p-0.5 rounded-xl border border-line">
                       <button
                         type="button"
                         onClick={() => setNoteEditorMode('edit')}
                         disabled={isFormattingNote}
                         className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
                           noteEditorMode === 'edit'
-                            ? 'bg-white/15 text-white'
-                            : 'text-gray-400 hover:text-gray-200'
+                            ? 'bg-surface-strong text-fg'
+                            : 'text-fg-muted hover:text-fg-secondary'
                         }`}
                         title="編集モード"
                       >
@@ -447,7 +447,7 @@ export default function TaskDetailView({
                         className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
                           noteEditorMode === 'preview'
                             ? 'bg-neon/20 text-neon'
-                            : 'text-gray-400 hover:text-gray-200'
+                            : 'text-fg-muted hover:text-fg-secondary'
                         }`}
                         title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
                       >
@@ -461,7 +461,7 @@ export default function TaskDetailView({
                         <button
                           type="button"
                           onClick={handleInsertDetailNoteChecklist}
-                          className="p-1.5 text-gray-400 hover:text-neon hover:bg-white/5 rounded-lg transition-colors"
+                          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors"
                           title="チェックリスト行を挿入 (- [ ])"
                           aria-label="チェックリスト行を挿入"
                         >
@@ -475,7 +475,7 @@ export default function TaskDetailView({
                             isMovingNoteToBody ||
                             !editForm.note.trim()
                           }
-                          className="p-1.5 text-gray-400 hover:text-neon hover:bg-white/5 rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
                           title="Markdown を整形 (Prettier)"
                           aria-label="Markdown を整形"
                         >
@@ -493,7 +493,7 @@ export default function TaskDetailView({
                         type="button"
                         onClick={() => void handleMoveNoteToBody()}
                         disabled={isMovingNoteToBody || isFormattingNote}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-neon/20 disabled:opacity-50 transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-status-info hover:bg-neon/20 disabled:opacity-50 transition-colors"
                         title="Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします"
                       >
                         {isMovingNoteToBody ? (
@@ -515,10 +515,10 @@ export default function TaskDetailView({
                       setEditForm({ ...editForm, note: e.target.value })
                     }
                     placeholder="Add a note... (- [ ] でチェックリスト作成)"
-                    className={`w-full rounded-xl border bg-black/40 p-3.5 text-sm md:text-base leading-relaxed text-gray-100 placeholder:text-gray-600 focus:outline-none noir-scrollbar ${
+                    className={`w-full rounded-xl border bg-inset p-3.5 text-sm md:text-base leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar ${
                       isNoteTooLong
                         ? 'border-red-500/60 focus:border-red-400'
-                        : 'border-white/10 focus:border-neon'
+                        : 'border-line focus:border-neon'
                     } ${
                       isExistingNotionPiece
                         ? 'min-h-[160px] resize-y'
@@ -527,8 +527,8 @@ export default function TaskDetailView({
                   />
                 ) : (
                   <div
-                    className={`w-full rounded-xl border bg-black/40 p-3.5 overflow-y-auto noir-scrollbar ${
-                      isNoteTooLong ? 'border-red-500/60' : 'border-white/10'
+                    className={`w-full rounded-xl border bg-inset p-3.5 overflow-y-auto noir-scrollbar ${
+                      isNoteTooLong ? 'border-red-500/60' : 'border-line'
                     } ${
                       isExistingNotionPiece
                         ? 'min-h-[160px] max-h-[360px]'
@@ -542,7 +542,7 @@ export default function TaskDetailView({
                   </div>
                 )}
                 {isNoteTooLong && (
-                  <p role="alert" className="text-xs text-red-400">
+                  <p role="alert" className="text-xs text-status-danger">
                     メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
                     {isExistingNotionPiece
                       ? '「Bodyへ移動」で Notion 本文へ退避できます。'
@@ -564,7 +564,7 @@ export default function TaskDetailView({
               )}
 
               {internalMode === 'create' && editForm.source === 'NOTION' && (
-                <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-gray-400">
+                <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface-faint px-4 py-3 text-xs text-fg-muted">
                   <Info className="w-4 h-4 shrink-0 text-neon" />
                   <span>
                     保存後に Notion 本文の閲覧が利用できるようになります。

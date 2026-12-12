@@ -349,7 +349,7 @@ export default function AiAgentPanel({
       <div
         onClick={onClose}
         aria-hidden="true"
-        className={`sm:hidden fixed inset-0 z-[45] bg-black/60 backdrop-blur-sm transition-opacity duration-200 ${
+        className={`sm:hidden fixed inset-0 z-[45] bg-backdrop backdrop-blur-sm transition-opacity duration-200 ${
           isOpen
             ? 'opacity-100 pointer-events-auto'
             : 'opacity-0 pointer-events-none'
@@ -361,7 +361,7 @@ export default function AiAgentPanel({
         role="dialog"
         aria-label="AI Agent"
         aria-hidden={!isOpen}
-        className={`fixed z-[45] inset-x-2 bottom-2 h-[82dvh] sm:inset-x-auto sm:bottom-5 sm:right-5 flex flex-col overflow-hidden rounded-2xl noir-subglass border border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.8)] transition-[opacity,transform,width,height,visibility] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`fixed z-[45] inset-x-2 bottom-2 h-[82dvh] sm:inset-x-auto sm:bottom-5 sm:right-5 flex flex-col overflow-hidden rounded-2xl noir-subglass border border-line-strong transition-[opacity,transform,width,height,visibility] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isExpanded
             ? 'sm:w-[min(780px,calc(100vw-2.5rem))] sm:h-[min(84vh,860px)]'
             : 'sm:w-[460px] sm:max-w-[calc(100vw-2.5rem)] sm:h-[min(680px,calc(100vh-5.5rem))]'
@@ -372,17 +372,17 @@ export default function AiAgentPanel({
         }`}
       >
         {/* 1. Floating Panel Header */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 bg-white/[0.03] shrink-0">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line bg-surface-faint shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+            <div className="w-7 h-7 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-status-warning shrink-0">
               <Bot className="w-4 h-4" />
             </div>
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm font-bold tracking-wide text-white truncate">
+              <h2 className="text-sm font-bold tracking-wide text-fg truncate">
                 AI Agent
               </h2>
               {activeAgent && (
-                <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-400 truncate max-w-32">
+                <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-status-warning truncate max-w-32">
                   {activeAgent.name}
                 </span>
               )}
@@ -393,7 +393,7 @@ export default function AiAgentPanel({
             <button
               type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
-              className="hidden sm:flex w-7 h-7 items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="hidden sm:flex w-7 h-7 items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
               title={isExpanded ? '通常サイズに戻す' : 'ワイド表示に拡大'}
               aria-label={isExpanded ? '通常サイズに戻す' : 'ワイド表示に拡大'}
             >
@@ -406,7 +406,7 @@ export default function AiAgentPanel({
             <button
               type="button"
               onClick={onClose}
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
               title="閉じる (Esc)"
               aria-label="AI Agentパネルを閉じる"
             >
@@ -421,14 +421,14 @@ export default function AiAgentPanel({
           className="flex-1 min-h-0 overflow-y-auto noir-scrollbar px-4 py-4"
         >
           {!submittedPrompt && !responseObj && !isSending ? (
-            <div className="h-full flex flex-col items-center justify-center text-gray-500 space-y-2.5 text-center px-4">
-              <div className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-amber-400/80 mb-1">
+            <div className="h-full flex flex-col items-center justify-center text-fg-subtle space-y-2.5 text-center px-4">
+              <div className="w-11 h-11 rounded-2xl bg-surface-subtle border border-line flex items-center justify-center text-amber-400/80 mb-1">
                 <Sparkles className="w-5 h-5" />
               </div>
-              <p className="text-sm font-medium text-gray-300">
+              <p className="text-sm font-medium text-fg-secondary">
                 Ready to execute.
               </p>
-              <p className="text-xs text-gray-500 max-w-xs leading-relaxed">
+              <p className="text-xs text-fg-subtle max-w-xs leading-relaxed">
                 1回完結モードで実行します。実行結果はそのまま Note に保存できます。
               </p>
             </div>
@@ -437,7 +437,7 @@ export default function AiAgentPanel({
               {/* ユーザープロンプトバルーン */}
               {submittedPrompt && (
                 <div className="flex flex-col items-end gap-1">
-                  <div className="max-w-[90%] bg-white/10 border border-white/15 rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm text-gray-100 leading-relaxed whitespace-pre-wrap break-words select-text shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
+                  <div className="max-w-[90%] bg-surface-hover border border-line-strong rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm text-fg leading-relaxed whitespace-pre-wrap break-words select-text shadow-sm">
                     {submittedPrompt}
                   </div>
                   <div className="flex items-center gap-2 pr-1">
@@ -446,13 +446,13 @@ export default function AiAgentPanel({
                       onClick={() =>
                         void handleCopyText(submittedPrompt, 'prompt')
                       }
-                      className="flex items-center gap-1 text-[11px] text-gray-500 hover:text-gray-200 transition-colors px-1.5 py-0.5 rounded-md hover:bg-white/5"
+                      className="flex items-center gap-1 text-[11px] text-fg-subtle hover:text-fg-secondary transition-colors px-1.5 py-0.5 rounded-md hover:bg-surface-subtle"
                       title="プロンプトをコピー"
                     >
                       {copiedTarget === 'prompt' ? (
                         <>
-                          <Check className="w-3 h-3 text-emerald-400" />
-                          <span className="text-emerald-400">コピー済み</span>
+                          <Check className="w-3 h-3 text-status-success" />
+                          <span className="text-status-success">コピー済み</span>
                         </>
                       ) : (
                         <>
@@ -467,9 +467,9 @@ export default function AiAgentPanel({
 
               {/* エージェントレスポンスバルーン */}
               {(isSending || responseObj) && (
-                <div className="w-full bg-white/[0.04] border border-white/10 rounded-2xl rounded-tl-sm overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.4)]">
+                <div className="w-full bg-surface-faint border border-line rounded-2xl rounded-tl-sm overflow-hidden shadow-sm">
                   {/* バルーンヘッダー */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-white/5 bg-white/[0.02]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-line-subtle bg-surface-faint">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Cpu className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                       <span className="text-xs font-mono uppercase tracking-wider text-amber-500 truncate">
@@ -478,8 +478,8 @@ export default function AiAgentPanel({
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded border font-medium shrink-0 ${
                           (responseObj?.isCharged ?? isCharged)
-                            ? 'bg-sky-500/15 border-sky-500/30 text-sky-400'
-                            : 'bg-white/5 border-white/10 text-gray-400'
+                            ? 'bg-sky-500/15 border-sky-500/30 text-status-info'
+                            : 'bg-surface-subtle border-line text-fg-muted'
                         }`}
                       >
                         {(responseObj?.isCharged ?? isCharged)
@@ -494,7 +494,7 @@ export default function AiAgentPanel({
                           <button
                             type="button"
                             onClick={() => onOpenNote(savedNote)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 transition-colors"
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-status-success transition-colors"
                             title="保存したNoteを開く"
                           >
                             <Check className="w-3.5 h-3.5" />
@@ -507,8 +507,8 @@ export default function AiAgentPanel({
                             onClick={handleOpenSaveForm}
                             className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium border transition-colors ${
                               isSaveFormOpen
-                                ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                                : 'bg-white/5 hover:bg-amber-500/15 border-white/10 hover:border-amber-500/30 text-gray-300 hover:text-amber-300'
+                                ? 'bg-amber-500/20 border-amber-500/40 text-status-warning'
+                                : 'bg-surface-subtle hover:bg-amber-500/15 border-line hover:border-amber-500/30 text-fg-secondary hover:text-status-warning'
                             }`}
                             title="Noteに保存"
                           >
@@ -522,13 +522,13 @@ export default function AiAgentPanel({
                           onClick={() =>
                             void handleCopyText(responseObj.content, 'response')
                           }
-                          className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-colors"
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-surface-subtle hover:bg-surface-hover border border-line text-fg-secondary hover:text-fg transition-colors"
                           title="レスポンスをコピー"
                         >
                           {copiedTarget === 'response' ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                              <span className="text-emerald-400">済</span>
+                              <Check className="w-3.5 h-3.5 text-status-success" />
+                              <span className="text-status-success">済</span>
                             </>
                           ) : (
                             <>
@@ -541,7 +541,7 @@ export default function AiAgentPanel({
                         <button
                           type="button"
                           onClick={handleClear}
-                          className="p-1.5 rounded-lg text-gray-500 hover:text-red-400 hover:bg-white/5 transition-colors"
+                          className="p-1.5 rounded-lg text-fg-subtle hover:text-status-danger hover:bg-surface-subtle transition-colors"
                           title="表示をクリア"
                           aria-label="表示をクリア"
                         >
@@ -557,7 +557,7 @@ export default function AiAgentPanel({
                       onSubmit={(e) => void handleSaveToNote(e)}
                       className="flex items-center gap-2 px-3.5 py-2.5 border-b border-amber-500/20 bg-amber-500/[0.06]"
                     >
-                      <FileText className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <FileText className="w-3.5 h-3.5 text-status-warning shrink-0" />
                       <input
                         ref={noteTitleInputRef}
                         type="text"
@@ -571,7 +571,7 @@ export default function AiAgentPanel({
                         }}
                         placeholder="ノートのタイトルを入力..."
                         disabled={isSavingNote}
-                        className="flex-1 min-w-0 bg-black/50 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 py-1 text-xs text-white placeholder:text-gray-500 focus:outline-none"
+                        className="flex-1 min-w-0 bg-inset border border-line-strong focus:border-amber-500/60 rounded-lg px-2.5 py-1 text-xs text-fg placeholder:text-fg-subtle focus:outline-none"
                       />
                       <button
                         type="submit"
@@ -588,7 +588,7 @@ export default function AiAgentPanel({
                         type="button"
                         onClick={() => setIsSaveFormOpen(false)}
                         disabled={isSavingNote}
-                        className="shrink-0 p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                        className="shrink-0 p-1 rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
                         aria-label="保存をキャンセル"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -597,9 +597,9 @@ export default function AiAgentPanel({
                   )}
 
                   {/* バルーン本文 */}
-                  <div className="px-4 py-3.5 text-sm text-gray-200 select-text">
+                  <div className="px-4 py-3.5 text-sm text-fg-secondary select-text">
                     {isSending ? (
-                      <div className="flex items-center gap-3 py-4 text-gray-400">
+                      <div className="flex items-center gap-3 py-4 text-fg-muted">
                         <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
                         <span className="text-sm animate-pulse">
                           Generating response...
@@ -616,12 +616,12 @@ export default function AiAgentPanel({
 
                   {/* 長文レスポンス向けのバルーン下部アクションバー */}
                   {responseObj && responseObj.content.length > 300 && (
-                    <div className="flex items-center justify-end gap-1.5 px-3.5 py-2 border-t border-white/5 bg-white/[0.015]">
+                    <div className="flex items-center justify-end gap-1.5 px-3.5 py-2 border-t border-line-subtle bg-white/[0.015]">
                       {savedNote ? (
                         <button
                           type="button"
                           onClick={() => onOpenNote(savedNote)}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 transition-colors"
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-status-success hover:bg-emerald-500/15 transition-colors"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>保存したNoteを開く</span>
@@ -631,7 +631,7 @@ export default function AiAgentPanel({
                         <button
                           type="button"
                           onClick={handleOpenSaveForm}
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-fg-muted hover:text-status-warning hover:bg-surface-hover transition-colors"
                         >
                           <FilePlus2 className="w-3.5 h-3.5" />
                           <span>Noteに保存</span>
@@ -642,13 +642,13 @@ export default function AiAgentPanel({
                         onClick={() =>
                           void handleCopyText(responseObj.content, 'response')
                         }
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
                         title="レスポンスをコピー"
                       >
                         {copiedTarget === 'response' ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="text-emerald-400">コピー済み</span>
+                            <Check className="w-3.5 h-3.5 text-status-success" />
+                            <span className="text-status-success">コピー済み</span>
                           </>
                         ) : (
                           <>
@@ -666,19 +666,19 @@ export default function AiAgentPanel({
         </div>
 
         {/* 3. Bottom Input Composer */}
-        <div className="shrink-0 px-3 pt-2 pb-3 border-t border-white/10 bg-black/60">
-          <div className="w-full bg-white/5 border border-white/10 rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.4)] flex flex-col transition-all focus-within:border-white/25 focus-within:bg-white/[0.08] relative overflow-hidden">
+        <div className="shrink-0 px-3 pt-2 pb-3 border-t border-line bg-inset-subtle">
+          <div className="w-full bg-surface-subtle border border-line rounded-xl shadow-sm flex flex-col transition-all focus-within:border-line-strong focus-within:bg-surface-hover relative overflow-hidden">
             <textarea
               ref={textareaRef}
               value={prompt}
               onChange={handleInput}
               onKeyDown={handleKeyDown}
               placeholder="プロンプトを入力... (Cmd/Ctrl + Enter で送信)"
-              className="w-full bg-transparent border-none text-gray-200 text-sm placeholder:text-gray-600 focus:outline-none resize-none px-3.5 pt-3 pb-2 min-h-12 noir-scrollbar"
+              className="w-full bg-transparent border-none text-fg-secondary text-sm placeholder:text-fg-faint focus:outline-none resize-none px-3.5 pt-3 pb-2 min-h-12 noir-scrollbar"
               rows={2}
             />
 
-            <div className="flex items-center justify-between px-2.5 pb-2.5 pt-1.5 border-t border-white/5 gap-2">
+            <div className="flex items-center justify-between px-2.5 pb-2.5 pt-1.5 border-t border-line-subtle gap-2">
               <div className="flex-1 flex items-center gap-1.5 overflow-x-auto noir-scrollbar-hidden pr-1">
                 {/* 有料/無料モデルの切り替えトグルバッジ */}
                 <button
@@ -686,23 +686,23 @@ export default function AiAgentPanel({
                   onClick={toggleChargedModel}
                   className={`shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-all border ${
                     isCharged
-                      ? 'bg-sky-500/20 border-sky-500/50 text-sky-400'
-                      : 'bg-black/40 border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-200'
+                      ? 'bg-sky-500/20 border-sky-500/50 text-status-info'
+                      : 'bg-inset border-line text-fg-muted hover:bg-surface-hover hover:text-fg-secondary'
                   }`}
                   title="有料/無料モデル切り替え"
                 >
                   {isCharged ? (
-                    <Zap className="w-3 h-3 text-sky-400" />
+                    <Zap className="w-3 h-3 text-status-info" />
                   ) : (
-                    <ShieldCheck className="w-3 h-3 text-gray-400" />
+                    <ShieldCheck className="w-3 h-3 text-fg-muted" />
                   )}
                   <span>{isCharged ? 'Charged' : 'Standard'}</span>
                 </button>
 
-                <div className="h-3.5 w-px bg-white/10 shrink-0 mx-0.5" />
+                <div className="h-3.5 w-px bg-surface-hover shrink-0 mx-0.5" />
 
                 {isFetchingAgents ? (
-                  <div className="text-[11px] text-gray-500 flex items-center gap-1 px-1.5">
+                  <div className="text-[11px] text-fg-subtle flex items-center gap-1 px-1.5">
                     <Loader2 className="w-3 h-3 animate-spin" /> Loading...
                   </div>
                 ) : (
@@ -717,8 +717,8 @@ export default function AiAgentPanel({
                         }
                         className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all border ${
                           isActive
-                            ? 'bg-amber-500/20 border-amber-500/50 text-amber-400'
-                            : 'bg-black/40 border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-200'
+                            ? 'bg-amber-500/20 border-amber-500/50 text-status-warning'
+                            : 'bg-inset border-line text-fg-muted hover:bg-surface-hover hover:text-fg-secondary'
                         }`}
                       >
                         <Cpu className="w-3 h-3" />
@@ -739,7 +739,7 @@ export default function AiAgentPanel({
                 aria-label="送信"
                 className={`shrink-0 p-2 rounded-xl flex items-center justify-center transition-all ${
                   !prompt.trim() || isSending
-                    ? 'bg-white/5 text-gray-600 cursor-not-allowed border border-white/5'
+                    ? 'bg-surface-subtle text-fg-faint cursor-not-allowed border border-line-subtle'
                     : 'bg-amber-500 text-black hover:bg-amber-400 active:scale-95 shadow-[0_0_15px_rgba(245,158,11,0.3)] border border-amber-300/50'
                 }`}
               >

@@ -134,7 +134,7 @@ export default function CalendarView({
         {WEEKDAYS.map((day) => (
           <div
             key={day}
-            className="text-center text-xs font-medium text-gray-500 uppercase tracking-wider"
+            className="text-center text-xs font-medium text-fg-subtle uppercase tracking-wider"
           >
             {day}
           </div>
@@ -144,7 +144,7 @@ export default function CalendarView({
       {/* カレンダーグリッド */}
       <div className="flex-1 overflow-y-auto px-2 pb-24 noir-scrollbar-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-full w-full text-gray-400 animate-pulse">
+          <div className="flex items-center justify-center h-full w-full text-fg-muted animate-pulse">
             Loading Calendar...
           </div>
         ) : (
@@ -153,7 +153,7 @@ export default function CalendarView({
             {Array.from({ length: startingDayOfWeek }).map((_, i) => (
               <div
                 key={`empty-${i}`}
-                className="p-2 rounded-xl border border-transparent bg-white/2 opacity-50"
+                className="p-2 rounded-xl border border-transparent bg-surface-faint opacity-50"
               />
             ))}
 
@@ -176,10 +176,10 @@ export default function CalendarView({
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => onDrop(dateStr)}
                   onContextMenu={(e) => handleRightClick(e, dateStr)}
-                  className={`p-2 rounded-xl border ${isToday ? 'border-neon/50 bg-neon/5' : 'border-white/5 noir-glass'} flex flex-col gap-1.5 transition-colors hover:border-white/10 min-h-25 overflow-hidden`}
+                  className={`p-2 rounded-xl border ${isToday ? 'border-neon/50 bg-neon/5' : 'border-line-subtle noir-glass'} flex flex-col gap-1.5 transition-colors hover:border-line min-h-25 overflow-hidden`}
                 >
                   <div
-                    className={`text-xs font-medium text-right cursor-pointer ${isToday ? 'text-neon' : 'text-gray-400'}`}
+                    className={`text-xs font-medium text-right cursor-pointer ${isToday ? 'text-neon' : 'text-fg-muted'}`}
                     title="Open Stats"
                     onClick={() => {
                       onOpenStats(new Date(year, month, day));
@@ -202,7 +202,7 @@ export default function CalendarView({
                           {...getDropTargetProps(task.id, !isCompleted)}
                           onClick={() => openTaskModal(task)}
                           className={`text-[10px] leading-tight p-1 rounded border border-transparent transition-all truncate flex items-center justify-between gap-1 group 
-                            ${isCompleted ? 'opacity-50 cursor-pointer hover:bg-white/5' : 'hover:bg-white/10 cursor-grab active:cursor-grabbing'} 
+                            ${isCompleted ? 'opacity-50 cursor-pointer hover:bg-surface-subtle' : 'hover:bg-surface-hover cursor-grab active:cursor-grabbing'} 
                             ${draggingTaskId === task.id ? 'opacity-30' : ''}
                             ${isNestTarget ? NEST_DROP_TARGET_CLASS : ''}`}
                           style={{
@@ -216,7 +216,7 @@ export default function CalendarView({
                               className={`noir-dot ${getStatusColor(task.status)}`}
                             />
                             <span
-                              className={`truncate overflow-hidden ${isCompleted ? 'text-gray-400 line-through' : 'text-gray-200'}`}
+                              className={`truncate overflow-hidden ${isCompleted ? 'text-fg-muted line-through' : 'text-fg-secondary'}`}
                             >
                               {task.title}
                             </span>

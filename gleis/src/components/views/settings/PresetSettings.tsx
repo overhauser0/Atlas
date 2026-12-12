@@ -37,9 +37,9 @@ const EMPTY_FORM: PresetForm = {
 };
 
 const inputClass =
-  'w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm focus:border-neon/50 focus:outline-none transition-colors';
+  'w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm focus:border-neon/50 focus:outline-none transition-colors';
 const labelClass =
-  'text-xs font-medium text-gray-400 uppercase tracking-wider';
+  'text-xs font-medium text-fg-muted uppercase tracking-wider';
 
 const toForm = (preset: TaskPreset): PresetForm => ({
   label: preset.label,
@@ -258,7 +258,7 @@ export default function PresetSettings() {
         {!isCreating && (
           <button
             onClick={startCreate}
-            className="text-xs flex items-center gap-1 font-bold text-neon hover:bg-white/10 px-3 py-1.5 rounded-lg transition-colors border border-white/10"
+            className="text-xs flex items-center gap-1 font-bold text-neon hover:bg-surface-hover px-3 py-1.5 rounded-lg transition-colors border border-line"
           >
             <Plus className="w-3.5 h-3.5" /> Add Preset
           </button>
@@ -266,14 +266,14 @@ export default function PresetSettings() {
       </div>
 
       {(isCreating || editingId) && (
-        <div className="noir-glass rounded-2xl border border-white/10 p-4 md:p-5 space-y-5">
+        <div className="noir-glass rounded-2xl border border-line p-4 md:p-5 space-y-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-fg">
               {isCreating ? 'Create Preset' : 'Edit Preset'}
             </h3>
             <button
               onClick={cancelEdit}
-              className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-white/10"
+              className="p-1.5 text-fg-muted hover:text-fg rounded-lg hover:bg-surface-hover"
               aria-label="Close editor"
             >
               <X className="w-4 h-4" />
@@ -316,13 +316,13 @@ export default function PresetSettings() {
               <h4 className={labelClass}>Child Tasks</h4>
               <button
                 onClick={addChild}
-                className="text-[11px] flex items-center gap-1 text-gray-300 hover:text-white px-2 py-1 rounded-md hover:bg-white/10"
+                className="text-[11px] flex items-center gap-1 text-fg-secondary hover:text-fg px-2 py-1 rounded-md hover:bg-surface-hover"
               >
                 <Plus className="w-3 h-3" /> Add Task
               </button>
             </div>
             {form.children.length === 0 ? (
-              <div className="text-xs text-gray-500 text-center py-4 border border-dashed border-white/10 rounded-xl">
+              <div className="text-xs text-fg-subtle text-center py-4 border border-dashed border-line rounded-xl">
                 No child tasks. Add at least one task to use this preset.
               </div>
             ) : (
@@ -337,7 +337,7 @@ export default function PresetSettings() {
                   {form.children.map((child, index) => (
                     <div
                       key={child.id || `new-${index}`}
-                      className="grid grid-cols-[minmax(0,1fr)_110px_170px_36px] gap-2 items-center bg-black/25 border border-white/5 rounded-xl p-3"
+                      className="grid grid-cols-[minmax(0,1fr)_110px_170px_36px] gap-2 items-center bg-inset-subtle border border-line-subtle rounded-xl p-3"
                     >
                       <div className="min-w-0">
                         <input
@@ -366,7 +366,7 @@ export default function PresetSettings() {
                           aria-label={`Date offset ${index + 1}`}
                           className={inputClass}
                         />
-                        <span className="text-[10px] text-gray-500">days</span>
+                        <span className="text-[10px] text-fg-subtle">days</span>
                       </div>
                       <div>
                         <button
@@ -381,10 +381,10 @@ export default function PresetSettings() {
                           }}
                           aria-label={`State ${index + 1}`}
                           aria-expanded={statusMenu?.index === index}
-                          className={`w-full p-2.5 rounded-xl border bg-black/50 text-white flex items-center justify-between transition-colors focus:outline-none ${
+                          className={`w-full p-2.5 rounded-xl border bg-inset text-fg flex items-center justify-between transition-colors focus:outline-none ${
                             statusMenu?.index === index
                               ? 'border-neon'
-                              : 'border-white/10 hover:border-white/30'
+                              : 'border-line hover:border-line-strong'
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
@@ -396,7 +396,7 @@ export default function PresetSettings() {
                             </span>
                           </span>
                           <ChevronDown
-                            className={`w-4 h-4 text-gray-500 transition-transform duration-300 ${
+                            className={`w-4 h-4 text-fg-subtle transition-transform duration-300 ${
                               statusMenu?.index === index
                                 ? 'rotate-180 text-neon'
                                 : ''
@@ -406,7 +406,7 @@ export default function PresetSettings() {
                       </div>
                       <button
                         onClick={() => removeChild(index)}
-                        className="p-2 text-gray-500 hover:text-red-400 hover:bg-white/10 rounded-lg transition-colors"
+                        className="p-2 text-fg-subtle hover:text-status-danger hover:bg-surface-hover rounded-lg transition-colors"
                         title="Remove task"
                         aria-label={`Remove child task ${index + 1}`}
                       >
@@ -423,14 +423,14 @@ export default function PresetSettings() {
             <button
               onClick={cancelEdit}
               disabled={isSaving}
-              className="px-4 py-2 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+              className="px-4 py-2 text-xs font-bold text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors"
             >
               Cancel
             </button>
             <button
               onClick={handleSave}
               disabled={isSaving}
-              className="px-4 py-2 text-xs font-bold text-black bg-neon hover:brightness-110 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-1.5"
+              className="px-4 py-2 text-xs font-bold text-on-accent bg-neon hover:brightness-110 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-1.5"
             >
               <Save className="w-3.5 h-3.5" />
               {isSaving ? 'Saving...' : 'Save Preset'}
@@ -439,22 +439,22 @@ export default function PresetSettings() {
         </div>
       )}
 
-      <div className="noir-glass rounded-2xl border border-white/5 border-t-white/10 overflow-hidden">
+      <div className="noir-glass rounded-2xl border border-line-subtle border-t-line overflow-hidden">
         {isLoading ? (
-          <div className="p-5 text-sm text-gray-500 text-center">
+          <div className="p-5 text-sm text-fg-subtle text-center">
             Loading presets...
           </div>
         ) : presets.length === 0 ? (
-          <div className="p-8 text-sm text-gray-500 text-center">
+          <div className="p-8 text-sm text-fg-subtle text-center">
             No task presets yet
           </div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-line-subtle">
             {presets.map((preset) => (
               <div
                 key={preset.id}
-                className={`flex items-center justify-between gap-3 p-4 hover:bg-white/2 group ${
-                  editingId === preset.id ? 'bg-white/5' : ''
+                className={`flex items-center justify-between gap-3 p-4 hover:bg-surface-faint group ${
+                  editingId === preset.id ? 'bg-surface-subtle' : ''
                 }`}
               >
                 <button
@@ -462,14 +462,14 @@ export default function PresetSettings() {
                   className="flex-1 min-w-0 text-left"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-gray-200 truncate">
+                    <span className="text-sm font-bold text-fg-secondary truncate">
                       {preset.label}
                     </span>
-                    <span className="shrink-0 text-[10px] text-gray-500 bg-white/5 px-2 py-0.5 rounded-full">
+                    <span className="shrink-0 text-[10px] text-fg-subtle bg-surface-subtle px-2 py-0.5 rounded-full">
                       {preset.children.length} tasks
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 mt-1 truncate">
+                  <p className="text-xs text-fg-subtle mt-1 truncate">
                     {preset.children
                       .map((child) => child.title_suffix)
                       .join(' · ') || 'No child tasks'}
@@ -478,13 +478,13 @@ export default function PresetSettings() {
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={() => startEdit(preset)}
-                    className="px-3 py-1.5 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                    className="px-3 py-1.5 text-xs font-bold text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors"
                   >
                     Edit
                   </button>
                   <button
                     onClick={() => handleDelete(preset)}
-                    className="p-2 text-gray-500 hover:text-red-400 hover:bg-white/10 rounded-lg transition-colors"
+                    className="p-2 text-fg-subtle hover:text-status-danger hover:bg-surface-hover rounded-lg transition-colors"
                     title="Delete preset"
                     aria-label={`Delete ${preset.label}`}
                   >
@@ -524,8 +524,8 @@ export default function PresetSettings() {
                 className={`p-2.5 rounded-lg flex items-center gap-3 transition-all ${
                   (form.children[statusMenu.index]?.default_status || 'INBOX') ===
                   status
-                    ? 'bg-white/10 text-white'
-                    : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                    ? 'bg-surface-hover text-fg'
+                    : 'text-fg-muted hover:bg-surface-subtle hover:text-fg'
                 }`}
               >
                 <span

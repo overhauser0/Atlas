@@ -110,7 +110,7 @@ export default function GleisSidebar({
     <>
       {isDrawerOpen && (
         <div
-          className={`fixed inset-0 bg-black/60 z-30 backdrop-blur-sm ${
+          className={`fixed inset-0 bg-backdrop z-30 backdrop-blur-sm ${
             isDrawer ? '' : 'sm:hidden'
           }`}
           onClick={onCloseDrawer}
@@ -135,11 +135,11 @@ export default function GleisSidebar({
           }`}
         >
           <div className="flex items-center gap-4 min-w-0">
-            <div className="w-8 h-8 bg-neon rounded-xl flex items-center justify-center text-white font-bold text-lg shrink-0">
+            <div className="w-8 h-8 bg-neon rounded-xl flex items-center justify-center text-on-accent font-bold text-lg shrink-0">
               G
             </div>
             <div
-              className={`text-xl font-bold text-white whitespace-nowrap ${labelVisibilityClass}`}
+              className={`text-xl font-bold text-fg whitespace-nowrap ${labelVisibilityClass}`}
             >
               Gleis
             </div>
@@ -157,7 +157,7 @@ export default function GleisSidebar({
                   type="button"
                   onClick={() => onSidebarModeChange('compact')}
                   aria-label="Switch to icon rail"
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-hover transition-colors"
                 >
                   <PanelLeftClose className="w-4 h-4" />
                 </button>
@@ -171,7 +171,7 @@ export default function GleisSidebar({
                   type="button"
                   onClick={() => onSidebarModeChange('drawer')}
                   aria-label="Hide sidebar to drawer"
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-hover transition-colors"
                 >
                   <Menu className="w-4 h-4" />
                 </button>
@@ -192,7 +192,7 @@ export default function GleisSidebar({
                   type="button"
                   onClick={() => onSidebarModeChange('full')}
                   aria-label="Expand sidebar"
-                  className="w-full flex items-center justify-center py-2 rounded-xl text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                  className="w-full flex items-center justify-center py-2 rounded-xl text-fg-subtle hover:text-fg hover:bg-surface-hover transition-colors"
                 >
                   <PanelLeftOpen className="w-4 h-4" />
                 </button>
@@ -211,7 +211,7 @@ export default function GleisSidebar({
                   type="button"
                   onClick={() => onSidebarModeChange('compact')}
                   aria-label="Pin icon rail"
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-hover transition-colors"
                 >
                   <PanelLeftClose className="w-4 h-4" />
                 </button>
@@ -225,7 +225,7 @@ export default function GleisSidebar({
                   type="button"
                   onClick={() => onSidebarModeChange('full')}
                   aria-label="Pin full sidebar"
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-hover transition-colors"
                 >
                   <PanelLeft className="w-4 h-4" />
                 </button>
@@ -239,7 +239,7 @@ export default function GleisSidebar({
                   type="button"
                   onClick={onCloseDrawer}
                   aria-label="Close sidebar"
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-fg-subtle hover:text-fg hover:bg-surface-hover transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -255,12 +255,12 @@ export default function GleisSidebar({
               key={group.label}
               className={
                 groupIndex > 0
-                  ? 'pt-3 border-t border-white/5 space-y-1'
+                  ? 'pt-3 border-t border-line-subtle space-y-1'
                   : 'space-y-1'
               }
             >
               <div
-                className={`px-3 mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600 whitespace-nowrap ${labelVisibilityClass}`}
+                className={`px-3 mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-fg-faint whitespace-nowrap ${labelVisibilityClass}`}
               >
                 {group.label}
               </div>
@@ -270,7 +270,7 @@ export default function GleisSidebar({
                 const tooltipContent = shortcut ? (
                   <span className="flex items-center gap-2">
                     <span>{item.label}</span>
-                    <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-gray-400">
+                    <kbd className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
                       {shortcut}
                     </kbd>
                   </span>
@@ -297,8 +297,8 @@ export default function GleisSidebar({
                         isCompact ? 'sm:justify-center sm:px-0 sm:gap-0' : ''
                       } ${
                         isActive
-                          ? 'bg-white/10 text-white'
-                          : 'text-gray-400 hover:text-white hover:bg-white/5'
+                          ? 'bg-surface-hover text-fg'
+                          : 'text-fg-muted hover:text-fg hover:bg-surface-subtle'
                       }`}
                     >
                       <item.icon
@@ -320,7 +320,7 @@ export default function GleisSidebar({
         </nav>
 
         {/* Footer Actions */}
-        <div className="mt-auto pt-4 border-t border-white/5 shrink-0">
+        <div className="mt-auto pt-4 border-t border-line-subtle shrink-0">
           <Tooltip
             content="Lock"
             placement="right"
@@ -333,7 +333,7 @@ export default function GleisSidebar({
               type="button"
               onClick={onLogout}
               aria-label="Lock"
-              className={`w-full flex items-center gap-4 px-3 py-2.5 rounded-xl text-gray-400 hover:text-red-400 hover:bg-white/5 transition-colors ${
+              className={`w-full flex items-center gap-4 px-3 py-2.5 rounded-xl text-fg-muted hover:text-status-danger hover:bg-surface-subtle transition-colors ${
                 isCompact ? 'sm:justify-center sm:px-0 sm:gap-0' : ''
               }`}
             >

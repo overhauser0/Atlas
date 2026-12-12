@@ -23,7 +23,7 @@ export function IconButton({
 }: IconButtonProps) {
   // 1. ボタン全体（外枠）のデフォルトスタイル
   const baseButtonClass =
-    'p-2 text-gray-500 hover:text-white hover:bg-white/10 rounded-lg transition-colors shrink-0';
+    'p-2 text-fg-subtle hover:text-fg hover:bg-surface-hover rounded-lg transition-colors shrink-0';
   const mergedButtonClass = `${baseButtonClass} ${className}`.trim();
   // 2. アイコンのスタイル決定
   // iconClassName が渡されていればそれをそのまま使い、渡されていなければ w-5 h-5 を使う

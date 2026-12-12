@@ -93,37 +93,37 @@ const TONE_STYLES: Record<
     text: 'text-neon',
     border: 'border-neon/30',
     primaryBtn:
-      'bg-neon/20 hover:bg-neon/30 border-neon/40 text-blue-200',
-    progressFrom: '#0070f3',
-    progressTo: '#38bdf8',
+      'bg-neon/15 hover:bg-neon/25 border-neon/40 text-neon',
+    progressFrom: 'var(--theme-accent)',
+    progressTo: 'var(--theme-accent-soft)',
   },
   amber: {
     ping: 'bg-amber-400',
     dot: 'bg-amber-500',
-    text: 'text-amber-400',
+    text: 'text-status-warning',
     border: 'border-amber-500/30',
     primaryBtn:
-      'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/30 text-amber-300',
+      'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/30 text-status-warning',
     progressFrom: '#d97706',
     progressTo: '#fbbf24',
   },
   red: {
     ping: 'bg-red-400',
     dot: 'bg-red-500',
-    text: 'text-red-400',
+    text: 'text-status-danger',
     border: 'border-red-500/30',
     primaryBtn:
-      'bg-red-500/20 hover:bg-red-500/30 border-red-500/30 text-red-300',
+      'bg-red-500/20 hover:bg-red-500/30 border-red-500/30 text-status-danger',
     progressFrom: '#dc2626',
     progressTo: '#f87171',
   },
   emerald: {
     ping: 'bg-emerald-400',
     dot: 'bg-emerald-500',
-    text: 'text-emerald-400',
+    text: 'text-status-success',
     border: 'border-emerald-500/30',
     primaryBtn:
-      'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/30 text-emerald-300',
+      'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/30 text-status-success',
     progressFrom: '#059669',
     progressTo: '#34d399',
   },
@@ -283,11 +283,11 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
                         ? 'Wake Lock'
                         : 'Live Activity'}
               </span>
-              <h4 className="text-sm font-bold text-white truncate">
+              <h4 className="text-sm font-bold text-fg truncate">
                 {activity.title}
               </h4>
               {activity.subtitle && (
-                <p className="text-xs text-zinc-400 mt-0.5 truncate">
+                <p className="text-xs text-fg-muted mt-0.5 truncate">
                   {activity.subtitle}
                 </p>
               )}
@@ -302,7 +302,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
                   activity.onDismiss?.();
                 }}
                 aria-label="閉じる"
-                className="w-6 h-6 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 transition-colors shrink-0"
+                className="w-6 h-6 flex items-center justify-center rounded-full bg-surface-subtle hover:bg-surface-hover text-fg-muted transition-colors shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -313,7 +313,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
           {activity.progress && progressPercent !== null && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className="text-zinc-400 truncate">
+                <span className="text-fg-muted truncate">
                   {activity.progress.label ??
                     `${activity.progress.current} / ${activity.progress.total}`}
                 </span>
@@ -358,8 +358,8 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
                   }}
                   className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 border ${
                     activity.secondaryAction.variant === 'danger'
-                      ? 'bg-red-500/10 hover:bg-red-500/20 border-red-500/20 text-red-400'
-                      : 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300'
+                      ? 'bg-red-500/10 hover:bg-red-500/20 border-red-500/20 text-status-danger'
+                      : 'bg-surface-subtle hover:bg-surface-hover border-line text-fg-secondary'
                   }`}
                 >
                   {renderActionIcon(activity.secondaryAction.icon)}
@@ -388,7 +388,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
 
           {/* 複数アクティビティがある場合の切替リスト */}
           {hasMultiple && (
-            <div className="pt-2 border-t border-white/10 flex flex-wrap gap-1.5">
+            <div className="pt-2 border-t border-line flex flex-wrap gap-1.5">
               {activities.map((item) => {
                 const isSelected = item.id === activity.id;
                 const itemTone = TONE_STYLES[item.tone];
@@ -403,8 +403,8 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
                     }}
                     className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border transition-colors ${
                       isSelected
-                        ? `bg-white/10 text-white ${itemTone.border}`
-                        : 'bg-white/5 text-gray-400 border-transparent hover:text-gray-200'
+                        ? `bg-surface-hover text-fg ${itemTone.border}`
+                        : 'bg-surface-subtle text-fg-muted border-transparent hover:text-fg-secondary'
                     }`}
                   >
                     <span
@@ -430,7 +430,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
             handlePillClick();
           }
         }}
-        className={`noir-subglass cursor-pointer flex items-center gap-2.5 px-4 py-2 rounded-full border ${toneStyle.border} shadow-2xl hover:border-white/25 transition-all active:scale-98 select-none`}
+        className={`noir-subglass cursor-pointer flex items-center gap-2.5 px-4 py-2 rounded-full border ${toneStyle.border} shadow-2xl hover:border-line-strong transition-all active:scale-98 select-none`}
       >
         {/* 左インジケーター（スピナー or ドット） */}
         {activity.isSpinner ? (
@@ -449,19 +449,19 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
         )}
 
         {/* バッジ & タイトル */}
-        <div className="flex items-center gap-2 text-xs font-bold text-zinc-200 min-w-0">
+        <div className="flex items-center gap-2 text-xs font-bold text-fg-secondary min-w-0">
           {displayBadge && (
             <>
               <span
                 className={`font-mono text-xs shrink-0 ${
                   countdownInfo?.isOverdue
-                    ? 'text-red-400 animate-pulse'
+                    ? 'text-status-danger animate-pulse'
                     : toneStyle.text
                 }`}
               >
                 {displayBadge}
               </span>
-              <span className="text-zinc-600 shrink-0">|</span>
+              <span className="text-fg-faint shrink-0">|</span>
             </>
           )}
           <span className="truncate max-w-40 sm:max-w-56">
@@ -479,7 +479,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
               triggerHaptics(8);
               activity.inlineAction?.onClick();
             }}
-            className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors shrink-0"
+            className="p-1 rounded-full bg-surface-hover hover:bg-surface-strong text-fg transition-colors shrink-0"
           >
             {activity.inlineAction.icon === 'pause' ? (
               <Pause className="w-3 h-3 fill-current" />
@@ -495,7 +495,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
             type="button"
             onClick={handleCycleActivity}
             title="次のアクティビティへ切替"
-            className="px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-mono font-bold text-gray-300 shrink-0 transition-colors"
+            className="px-1.5 py-0.5 rounded-full bg-surface-hover hover:bg-surface-strong text-[10px] font-mono font-bold text-fg-secondary shrink-0 transition-colors"
           >
             +{activities.length - 1}
           </button>
@@ -503,7 +503,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
 
         {/* 展開インジケーター */}
         {isExpandable && (
-          <div className="text-zinc-400 shrink-0">
+          <div className="text-fg-muted shrink-0">
             {isExpanded ? (
               <ChevronDown className="w-4 h-4" />
             ) : (

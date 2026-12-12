@@ -62,8 +62,8 @@ export function DashboardQueueList({
 }: DashboardQueueListProps) {
   if (tasks.length === 0) {
     return (
-      <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 px-4 text-center">
-        <p className="text-sm text-gray-400">
+      <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-inset-subtle px-4 text-center">
+        <p className="text-sm text-fg-muted">
           {queueFilter === 'done'
             ? '今日完了したタスクはまだありません'
             : 'この条件に一致する今日のタスクはありません'}
@@ -72,7 +72,7 @@ export function DashboardQueueList({
           <button
             type="button"
             onClick={() => onAddTodayTask(todayKey)}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 transition-colors hover:border-neon/40 hover:text-white"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-neon/40 hover:text-fg"
           >
             <Plus className="h-3.5 w-3.5 text-neon" />
             <span>今日のタスクを追加</span>
@@ -105,8 +105,8 @@ export function DashboardQueueList({
         const toneClass = happeningNow
           ? 'border-emerald-400/35 bg-emerald-500/10 hover:bg-emerald-500/15'
           : isDone
-            ? 'border-white/5 bg-white/[0.02] opacity-70 hover:opacity-100'
-            : 'border-white/5 bg-black/30 hover:border-neon/30 hover:bg-white/[0.06]';
+            ? 'border-line-subtle bg-surface-faint opacity-70 hover:opacity-100'
+            : 'border-line-subtle bg-inset-subtle hover:border-neon/30 hover:bg-surface-subtle';
 
         return (
           <div
@@ -128,7 +128,7 @@ export function DashboardQueueList({
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 {isDone ? (
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-status-success">
                     <Check className="h-3 w-3" />
                   </span>
                 ) : (
@@ -141,7 +141,7 @@ export function DashboardQueueList({
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all ${
                       isCompleting
                         ? 'border-neon bg-neon/20 text-neon animate-pulse'
-                        : 'border-white/20 bg-white/5 text-transparent hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300'
+                        : 'border-line-strong bg-surface-subtle text-transparent hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-status-success'
                     }`}
                   >
                     <Check className="h-3 w-3" />
@@ -159,15 +159,15 @@ export function DashboardQueueList({
                     <span
                       className={
                         isDone
-                          ? 'truncate text-sm font-medium line-through text-gray-400'
-                          : 'truncate text-sm font-medium text-gray-100 group-hover:text-white transition-colors'
+                          ? 'truncate text-sm font-medium line-through text-fg-muted'
+                          : 'truncate text-sm font-medium text-fg group-hover:text-fg transition-colors'
                       }
                     >
                       {task.title || 'Untitled'}
                     </span>
 
                     {happeningNow && (
-                      <span className="shrink-0 rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+                      <span className="shrink-0 rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-status-success">
                         NOW
                       </span>
                     )}
@@ -182,7 +182,7 @@ export function DashboardQueueList({
                         </span>
                       )}
                       {isMeeting && (
-                        <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+                        <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-status-info">
                           <Video className="h-2.5 w-2.5" />
                           Meeting
                         </span>
@@ -190,7 +190,7 @@ export function DashboardQueueList({
                       {otherTopics.map((topic) => (
                         <span
                           key={topic}
-                          className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-gray-400"
+                          className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] text-fg-muted"
                         >
                           {topic}
                         </span>
@@ -214,7 +214,7 @@ export function DashboardQueueList({
                     }}
                     title="フォーカスモードで開始"
                     aria-label={`${task.title}でフォーカスを開始`}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-gray-400 opacity-75 transition-all hover:border-neon/50 hover:bg-neon/20 hover:text-white group-hover:opacity-100"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface-subtle text-fg-muted opacity-75 transition-all hover:border-neon/50 hover:bg-neon/20 hover:text-fg group-hover:opacity-100"
                   >
                     <Play className="h-3 w-3 fill-current" />
                   </button>
@@ -254,12 +254,12 @@ export function DashboardCompactTaskList({
   const toneClass =
     tone === 'amber'
       ? 'border-amber-500/20 bg-amber-500/[0.06] hover:border-amber-400/40 hover:bg-amber-500/10'
-      : 'border-white/5 bg-black/30 hover:border-neon/30 hover:bg-white/[0.06]';
+      : 'border-line-subtle bg-inset-subtle hover:border-neon/30 hover:bg-surface-subtle';
 
   const titleClass =
     tone === 'amber'
-      ? 'truncate text-xs font-medium text-gray-100'
-      : 'text-xs font-medium text-gray-200 group-hover:text-white transition-colors truncate';
+      ? 'truncate text-xs font-medium text-fg'
+      : 'text-xs font-medium text-fg-secondary group-hover:text-fg transition-colors truncate';
 
   return (
     <div className={listClassName}>
@@ -327,7 +327,7 @@ export function DashboardProjectList({
 }: DashboardProjectListProps) {
   if (projects.length === 0) {
     return (
-      <div className="flex h-full min-h-[140px] items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 text-xs text-gray-500">
+      <div className="flex h-full min-h-[140px] items-center justify-center rounded-xl border border-dashed border-line bg-inset-subtle text-xs text-fg-subtle">
         進行中のプロジェクトはありません
       </div>
     );
@@ -352,15 +352,15 @@ export function DashboardProjectList({
             onClick={() => onOpenProject(project)}
             onKeyDown={(e) => handleRowKeyDown(e, () => onOpenProject(project))}
             {...dropProps}
-            className={`w-full group text-left cursor-pointer p-3 rounded-xl border border-white/5 bg-black/30 hover:border-neon/35 hover:bg-white/[0.06] transition-all ${
+            className={`w-full group text-left cursor-pointer p-3 rounded-xl border border-line-subtle bg-inset-subtle hover:border-neon/35 hover:bg-surface-subtle transition-all ${
               isNestTarget ? NEST_DROP_TARGET_CLASS : ''
             }`}
           >
             <div className="flex items-center justify-between gap-2.5">
-              <span className="truncate text-xs font-semibold text-gray-100">
+              <span className="truncate text-xs font-semibold text-fg">
                 {project.title || 'Untitled'}
               </span>
-              <span className="font-mono text-[10px] text-gray-400 shrink-0">
+              <span className="font-mono text-[10px] text-fg-muted shrink-0">
                 {progress
                   ? `${progress.done}/${progress.total}`
                   : project.start_date
@@ -372,9 +372,9 @@ export function DashboardProjectList({
             <div className="mt-2">
               <ProgressBar
                 percent={percent}
-                fromColor="#3b82f6"
-                toColor="#0070f3"
-                fillClassName="rounded-full shadow-[0_0_6px_rgba(0,112,243,0.45)] duration-500"
+                fromColor="var(--theme-accent-soft)"
+                toColor="var(--theme-accent)"
+                fillClassName="rounded-full shadow-accent-sm duration-500"
               />
             </div>
           </div>

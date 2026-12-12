@@ -72,7 +72,7 @@ export default function TaskScheduleSection({
   };
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-3.5">
+    <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-3.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Calendar className="w-3.5 h-3.5 text-neon" />
@@ -82,7 +82,7 @@ export default function TaskScheduleSection({
           <button
             type="button"
             onClick={() => handleStartDateChange('')}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-gray-400 hover:bg-white/10 hover:text-white transition-colors"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
           >
             <X className="w-3 h-3" />
             クリア
@@ -92,10 +92,10 @@ export default function TaskScheduleSection({
 
       {/* Start Date & Time */}
       <div className="space-y-1.5">
-        <span className="text-[11px] font-semibold text-gray-400">開始</span>
+        <span className="text-[11px] font-semibold text-fg-muted">開始</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="relative min-w-0">
-            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
             <input
               aria-label="Start Date"
               type="date"
@@ -105,7 +105,7 @@ export default function TaskScheduleSection({
             />
           </div>
           <div className="relative min-w-0">
-            <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+            <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
             <input
               aria-label="Start Time"
               type="time"
@@ -122,10 +122,10 @@ export default function TaskScheduleSection({
 
       {/* End Date & Time */}
       <div className="space-y-1.5">
-        <span className="text-[11px] font-semibold text-gray-400">終了</span>
+        <span className="text-[11px] font-semibold text-fg-muted">終了</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="relative min-w-0">
-            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
             <input
               aria-label="End Date"
               type="date"
@@ -137,7 +137,7 @@ export default function TaskScheduleSection({
             />
           </div>
           <div className="relative min-w-0">
-            <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+            <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
             <input
               aria-label="End Time"
               type="time"
@@ -151,12 +151,12 @@ export default function TaskScheduleSection({
       </div>
 
       {isDateRangeInvalid && (
-        <p role="alert" className="text-xs font-medium text-red-400">
+        <p role="alert" className="text-xs font-medium text-status-danger">
           終了日は開始日以降を指定してください
         </p>
       )}
       {!isDateRangeInvalid && isTimeRangeInvalid && (
-        <p role="alert" className="text-xs font-medium text-red-400">
+        <p role="alert" className="text-xs font-medium text-status-danger">
           終了時刻は開始時刻以降を指定してください
         </p>
       )}

@@ -97,7 +97,7 @@ export default function KanbanView({
     <>
       <div className="flex-1 overflow-x-auto overflow-y-hidden px-2 flex gap-5 pb-2 noir-scrollbar">
         {loading ? (
-          <div className="flex items-center justify-center h-full w-full text-gray-400 animate-pulse">
+          <div className="flex items-center justify-center h-full w-full text-fg-muted animate-pulse">
             Loading Kanban...
           </div>
         ) : (
@@ -116,12 +116,12 @@ export default function KanbanView({
                 className="w-80 md:w-[calc(25%-15px)] shrink-0 flex flex-col gap-4 h-full"
               >
                 <div
-                  className={`text-sm font-medium pb-2 border-b ${isDoneColumn ? 'border-green-500 text-green-500' : 'border-glass-border text-gray-400'} flex justify-between items-center`}
+                  className={`text-sm font-medium pb-2 border-b ${isDoneColumn ? 'border-green-500 text-green-500' : 'border-glass-border text-fg-muted'} flex justify-between items-center`}
                 >
                   <span>{status}</span>
                   {/* Doneカラムは件数を表示しない */}
                   {!isDoneColumn && (
-                    <span className="text-xs bg-white/10 px-2 py-0.5 rounded-full">
+                    <span className="text-xs bg-surface-hover px-2 py-0.5 rounded-full">
                       {colTasks.length}
                     </span>
                   )}
@@ -131,7 +131,7 @@ export default function KanbanView({
                   {/* Doneカラム専用のドロップゾーン表示 */}
                   {isDoneColumn && (
                     <div
-                      className={`absolute inset-x-0 inset-y-0 mr-2 mb-12 flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl bg-white/2 text-green-500`}
+                      className={`absolute inset-x-0 inset-y-0 mr-2 mb-12 flex flex-col items-center justify-center border-2 border-dashed border-line rounded-xl bg-surface-faint text-green-500`}
                     >
                       <span className="text-sm font-medium">
                         Drop to Complete
@@ -174,7 +174,7 @@ export default function KanbanView({
                         {/* --- 2行目: 日付 + Detailボタン --- */}
                         <div className="flex items-center justify-between mt-auto h-6">
                           <div className="flex gap-1.5 overflow-hidden">
-                            <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                            <div className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
                               <Calendar className="w-3 h-3" />
                               <span>
                                 {getDateShortString(task.start_date)}
@@ -188,7 +188,7 @@ export default function KanbanView({
 
                           <button
                             onClick={() => openTaskModal(task)}
-                            className="shrink-0 text-[10px] font-medium uppercase px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white"
+                            className="shrink-0 text-[10px] font-medium uppercase px-2 py-1 rounded bg-surface-subtle hover:bg-surface-hover text-fg-muted hover:text-fg"
                           >
                             Detail
                           </button>

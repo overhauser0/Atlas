@@ -14,12 +14,12 @@ interface MarkdownPreviewProps {
 }
 
 const HEADING_CLASSES: Record<number, string> = {
-  1: 'mt-6 mb-2.5 text-2xl font-bold text-white border-b border-white/10 pb-2 tracking-tight',
-  2: 'mt-5 mb-2 text-xl font-bold text-white tracking-tight',
-  3: 'mt-4 mb-1.5 text-lg font-bold text-gray-100',
-  4: 'mt-3 mb-1 text-base font-bold text-gray-200',
-  5: 'mt-2.5 mb-1 text-sm font-bold text-gray-300 uppercase tracking-wide',
-  6: 'mt-2 mb-1 text-xs font-bold text-gray-400 uppercase tracking-wider',
+  1: 'mt-6 mb-2.5 text-2xl font-bold text-fg border-b border-line pb-2 tracking-tight',
+  2: 'mt-5 mb-2 text-xl font-bold text-fg tracking-tight',
+  3: 'mt-4 mb-1.5 text-lg font-bold text-fg',
+  4: 'mt-3 mb-1 text-base font-bold text-fg-secondary',
+  5: 'mt-2.5 mb-1 text-sm font-bold text-fg-secondary uppercase tracking-wide',
+  6: 'mt-2 mb-1 text-xs font-bold text-fg-muted uppercase tracking-wider',
 };
 
 function renderInline(text: string): React.ReactNode[] {
@@ -29,26 +29,26 @@ function renderInline(text: string): React.ReactNode[] {
         return (
           <code
             key={idx}
-            className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em] text-amber-300"
+            className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-[0.85em] text-status-warning"
           >
             {token.value}
           </code>
         );
       case 'strong':
         return (
-          <strong key={idx} className="font-bold text-white">
+          <strong key={idx} className="font-bold text-fg">
             {token.value}
           </strong>
         );
       case 'strike':
         return (
-          <del key={idx} className="text-gray-500">
+          <del key={idx} className="text-fg-subtle">
             {token.value}
           </del>
         );
       case 'em':
         return (
-          <em key={idx} className="italic text-gray-200">
+          <em key={idx} className="italic text-fg-secondary">
             {token.value}
           </em>
         );
@@ -89,7 +89,7 @@ export default function MarkdownPreview({
 }: MarkdownPreviewProps) {
   if (!content.trim()) {
     return (
-      <div className="py-12 text-center text-sm text-gray-600">
+      <div className="py-12 text-center text-sm text-fg-faint">
         プレビューする内容がありません
       </div>
     );
@@ -105,14 +105,14 @@ export default function MarkdownPreview({
             return (
               <div
                 key={`code-${block.lineIndex}`}
-                className="my-3 overflow-hidden rounded-xl border border-white/10 bg-white/5"
+                className="my-3 overflow-hidden rounded-xl border border-line bg-surface-subtle"
               >
                 {block.lang && (
-                  <div className="border-b border-white/5 px-3.5 py-1 text-[10px] font-mono uppercase tracking-wider text-gray-500">
+                  <div className="border-b border-line-subtle px-3.5 py-1 text-[10px] font-mono uppercase tracking-wider text-fg-subtle">
                     {block.lang}
                   </div>
                 )}
-                <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-gray-200 noir-scrollbar">
+                <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-fg-secondary noir-scrollbar">
                   <code>{block.code}</code>
                 </pre>
               </div>
@@ -122,24 +122,24 @@ export default function MarkdownPreview({
             return (
               <div
                 key={`table-${block.lineIndex}`}
-                className="my-3 overflow-x-auto rounded-xl border border-white/10 noir-scrollbar"
+                className="my-3 overflow-x-auto rounded-xl border border-line noir-scrollbar"
               >
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="bg-white/5 text-gray-300">
+                  <thead className="bg-surface-subtle text-fg-secondary">
                     <tr>
                       {block.headers.map((header, idx) => (
                         <th
                           key={idx}
-                          className="border-b border-white/10 px-3 py-2 font-bold"
+                          className="border-b border-line px-3 py-2 font-bold"
                         >
                           {renderInline(header)}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 text-gray-300">
+                  <tbody className="divide-y divide-line-subtle text-fg-secondary">
                     {block.rows.map((row, rowIdx) => (
-                      <tr key={rowIdx} className="hover:bg-white/3">
+                      <tr key={rowIdx} className="hover:bg-surface-faint">
                         {block.headers.map((_, colIdx) => (
                           <td key={colIdx} className="px-3 py-2">
                             {renderInline(row[colIdx] ?? '')}
@@ -159,7 +159,7 @@ export default function MarkdownPreview({
             return (
               <hr
                 key={`hr-${block.lineIndex}`}
-                className="my-4 border-t border-white/10"
+                className="my-4 border-t border-line"
               />
             );
 
@@ -183,13 +183,13 @@ export default function MarkdownPreview({
                   onToggleChecklist?.(block.lineIndex);
                 }}
                 style={{ paddingLeft: `${block.indentLevel * 20}px` }}
-                className="group flex w-full items-start gap-3 rounded-lg py-1.5 px-1 text-left transition-colors hover:bg-white/5"
+                className="group flex w-full items-start gap-3 rounded-lg py-1.5 px-1 text-left transition-colors hover:bg-surface-subtle"
               >
                 <span
                   className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition-all ${
                     block.checked
-                      ? 'border-neon bg-neon text-white shadow-[0_0_8px_rgba(0,112,243,0.45)]'
-                      : 'border-white/25 bg-black/40 group-hover:border-neon/70'
+                      ? 'border-neon bg-neon text-on-accent shadow-accent-sm'
+                      : 'border-line-strong bg-inset group-hover:border-neon/70'
                   }`}
                 >
                   {block.checked && <Check className="h-3 w-3 stroke-[3]" />}
@@ -197,8 +197,8 @@ export default function MarkdownPreview({
                 <span
                   className={`flex-1 text-sm leading-relaxed transition-colors ${
                     block.checked
-                      ? 'text-gray-500 line-through'
-                      : 'text-gray-200'
+                      ? 'text-fg-subtle line-through'
+                      : 'text-fg-secondary'
                   }`}
                 >
                   {renderInline(block.label)}
@@ -210,7 +210,7 @@ export default function MarkdownPreview({
             return (
               <blockquote
                 key={`quote-${block.lineIndex}`}
-                className="my-2 space-y-1 rounded-r-lg border-l-2 border-neon/60 bg-white/3 py-2 pl-3.5 pr-3 text-sm leading-relaxed text-gray-400"
+                className="my-2 space-y-1 rounded-r-lg border-l-2 border-neon/60 bg-surface-faint py-2 pl-3.5 pr-3 text-sm leading-relaxed text-fg-muted"
               >
                 {block.lines.map((qLine, qIdx) => (
                   <p key={qIdx}>{renderInline(qLine)}</p>
@@ -223,13 +223,13 @@ export default function MarkdownPreview({
               block.indentLevel === 0
                 ? 'h-1.5 w-1.5 rounded-full bg-neon/80'
                 : block.indentLevel === 1
-                  ? 'h-1.5 w-1.5 rounded-full border border-gray-400 bg-transparent'
-                  : 'h-1.5 w-1.5 rounded-[2px] bg-gray-500';
+                  ? 'h-1.5 w-1.5 rounded-full border border-fg-muted bg-transparent'
+                  : 'h-1.5 w-1.5 rounded-[2px] bg-fg-subtle';
             return (
               <div
                 key={`ul-${block.lineIndex}`}
                 style={{ paddingLeft: `${block.indentLevel * 20}px` }}
-                className="flex items-start gap-2.5 py-0.5 text-sm leading-relaxed text-gray-200"
+                className="flex items-start gap-2.5 py-0.5 text-sm leading-relaxed text-fg-secondary"
               >
                 <span className={`mt-2 shrink-0 ${bulletStyle}`} />
                 <span className="flex-1">{renderInline(block.text)}</span>
@@ -242,7 +242,7 @@ export default function MarkdownPreview({
               <div
                 key={`ol-${block.lineIndex}`}
                 style={{ paddingLeft: `${block.indentLevel * 20}px` }}
-                className="flex items-start gap-2 py-0.5 text-sm leading-relaxed text-gray-200"
+                className="flex items-start gap-2 py-0.5 text-sm leading-relaxed text-fg-secondary"
               >
                 <span className="min-w-5 shrink-0 pt-0.5 font-mono text-xs text-neon/80">
                   {block.marker}.
@@ -256,7 +256,7 @@ export default function MarkdownPreview({
             return (
               <p
                 key={`p-${block.lineIndex}`}
-                className="py-0.5 text-sm leading-relaxed text-gray-200"
+                className="py-0.5 text-sm leading-relaxed text-fg-secondary"
               >
                 {renderInline(block.text)}
               </p>

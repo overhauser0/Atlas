@@ -49,19 +49,19 @@ export default function QuickAlarmModal({
 
       {/* ポップオーバー本体 */}
       <div className="absolute top-0 right-0 z-80 animate-in fade-in zoom-in-95 duration-200">
-        <div className="noir-glass p-2 rounded-xl border border-white/20 shadow-2xl flex items-center gap-2">
+        <div className="noir-glass p-2 rounded-xl border border-line-strong shadow-2xl flex items-center gap-2">
           <input
             type="time"
             value={currentAlarm}
             autoFocus
             onChange={(e) => handleUpdate(e.target.value)}
-            className="bg-black/60 border border-white/10 rounded-lg p-2 text-white text-lg font-mono focus:border-neon focus:outline-none scheme-dark"
+            className="bg-inset border border-line rounded-lg p-2 text-fg text-lg font-mono focus:border-neon focus:outline-none"
           />
 
           {currentAlarm && (
             <button
               onClick={handleClear}
-              className="text-[10px] text-gray-500 hover:text-red-400 font-bold px-2 tracking-tighter transition-colors"
+              className="text-[10px] text-fg-subtle hover:text-status-danger font-bold px-2 tracking-tighter transition-colors"
             >
               CLEAR
             </button>

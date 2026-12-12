@@ -188,7 +188,7 @@ export default function StatsView({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full w-full text-gray-400 animate-pulse">
+      <div className="flex items-center justify-center h-full w-full text-fg-muted animate-pulse">
         Loading Stats...
       </div>
     );
@@ -199,10 +199,10 @@ export default function StatsView({
   const weekTotalSum = stats.thisMonthDaily.reduce((acc, cur) => acc + cur, 0);
 
   const getContributionColor = (count: number) => {
-    if (count === 0) return 'bg-white/5 border border-white/10';
+    if (count === 0) return 'bg-surface-subtle border border-line';
     if (count <= 2) return 'bg-neon/30 border border-neon/40';
     if (count <= 5) return 'bg-neon/60 border border-neon/70';
-    return 'bg-neon shadow-[0_0_8px_rgba(0,112,243,0.6)] border-neon';
+    return 'bg-neon shadow-accent-sm border-neon';
   };
 
   return (
@@ -225,17 +225,17 @@ export default function StatsView({
               {stats.currentMonthName}
             </span>
             <div className="flex items-end gap-4 flex-wrap">
-              <span className="text-6xl font-black text-white leading-none">
+              <span className="text-6xl font-black text-fg leading-none">
                 {stats.thisMonthTotal}
               </span>
               <div className="flex flex-col gap-1 pb-1">
                 <div
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border w-max ${
                     stats.diff > 0
-                      ? 'text-green-400 bg-green-400/10 border-green-400/20'
+                      ? 'text-status-success bg-green-400/10 border-green-400/20'
                       : stats.diff < 0
-                        ? 'text-red-400 bg-red-400/10 border-red-400/20'
-                        : 'text-gray-400 bg-gray-400/10 border-gray-400/20'
+                        ? 'text-status-danger bg-red-400/10 border-red-400/20'
+                        : 'text-fg-muted bg-surface-subtle border-line'
                   }`}
                 >
                   {stats.diff > 0 ? (
@@ -250,7 +250,7 @@ export default function StatsView({
                     <>±0</>
                   )}
                 </div>
-                <span className="text-xs text-gray-400 font-medium tracking-wide">
+                <span className="text-xs text-fg-muted font-medium tracking-wide">
                   {stats.isCurrentMonth
                     ? 'vs last month same day'
                     : 'vs prev month total'}
@@ -267,34 +267,34 @@ export default function StatsView({
         >
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-xs text-gray-400 font-bold tracking-widest uppercase mb-1 flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-yellow-500" />
+              <span className="text-xs text-fg-muted font-bold tracking-widest uppercase mb-1 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-status-warning" />
                 Average Pace
               </span>
-              <div className="text-2xl font-bold text-gray-200">
+              <div className="text-2xl font-bold text-fg-secondary">
                 {stats.averagePace}{' '}
-                <span className="text-sm font-normal text-gray-500 tracking-wide">
+                <span className="text-sm font-normal text-fg-subtle tracking-wide">
                   / day
                 </span>
               </div>
             </div>
           </div>
-          <hr className="border-white/5" />
+          <hr className="border-line-subtle" />
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-xs text-gray-400 font-bold tracking-widest uppercase mb-1 flex items-center gap-1.5">
+              <span className="text-xs text-fg-muted font-bold tracking-widest uppercase mb-1 flex items-center gap-1.5">
                 <Trophy className="w-3.5 h-3.5 text-neon" />
                 Peak Day
               </span>
-              <div className="text-2xl font-bold text-gray-200">
+              <div className="text-2xl font-bold text-fg-secondary">
                 {stats.peakCount}{' '}
-                <span className="text-sm font-normal text-gray-500 tracking-wide">
+                <span className="text-sm font-normal text-fg-subtle tracking-wide">
                   tasks
                 </span>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-xs font-bold text-gray-500 bg-white/5 px-2 py-1 rounded-md border border-white/10">
+              <span className="text-xs font-bold text-fg-subtle bg-surface-subtle px-2 py-1 rounded-md border border-line">
                 {stats.currentMonthNum}/{stats.peakDateNum}
               </span>
             </div>
@@ -305,7 +305,7 @@ export default function StatsView({
       {/* グラフ関連 */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4 shrink-0">
         <Card size="lg" className="md:col-span-2 flex flex-col gap-4">
-          <h3 className="text-sm text-gray-300 font-bold tracking-widest uppercase flex items-center gap-2">
+          <h3 className="text-sm text-fg-secondary font-bold tracking-widest uppercase flex items-center gap-2">
             <Grid className="w-4 h-4 text-neon" />
             Activity
           </h3>
@@ -315,7 +315,7 @@ export default function StatsView({
               {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
                 <div
                   key={`head-${i}`}
-                  className="text-center text-[10px] text-gray-500 font-bold"
+                  className="text-center text-[10px] text-fg-subtle font-bold"
                 >
                   {d}
                 </div>
@@ -342,7 +342,7 @@ export default function StatsView({
                     <div
                       key={dateNum}
                       onClick={() => onOpenStats(date)}
-                      className={`w-full aspect-square rounded-[3px] transition-all hover:scale-110 relative group ${getContributionColor(count)} ${isToday ? 'ring-1 ring-white/50 ring-offset-1 ring-offset-[#111]' : ''}`}
+                      className={`w-full aspect-square rounded-[3px] transition-all hover:scale-110 relative group ${getContributionColor(count)} ${isToday ? 'ring-1 ring-fg/50 ring-offset-1 ring-offset-ring-canvas' : ''}`}
                     />
                   </Tooltip>
                 );
@@ -352,7 +352,7 @@ export default function StatsView({
         </Card>
 
         <Card size="lg" className="md:col-span-3 flex flex-col gap-6">
-          <h3 className="text-sm text-gray-300 font-bold tracking-widest uppercase flex items-center gap-2">
+          <h3 className="text-sm text-fg-secondary font-bold tracking-widest uppercase flex items-center gap-2">
             <SportShoe className="w-3.5 h-3.5 text-neon" />
             <span>Pace Comparison</span>
           </h3>
@@ -370,14 +370,14 @@ export default function StatsView({
                   y1={100 - ratio * 100}
                   x2="100"
                   y2={100 - ratio * 100}
-                  stroke="rgba(255,255,255,0.05)"
+                  stroke="var(--theme-chart-grid)"
                   strokeWidth="1"
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
               <polyline
                 fill="none"
-                stroke="rgba(255,255,255,0.2)"
+                stroke="var(--theme-chart-axis)"
                 strokeWidth="2"
                 strokeDasharray="4 4"
                 vectorEffect="non-scaling-stroke"
@@ -391,11 +391,11 @@ export default function StatsView({
               />
               <polyline
                 fill="none"
-                stroke="var(--neon-color, #0070f3)"
+                stroke="var(--theme-accent)"
                 strokeWidth="3"
                 vectorEffect="non-scaling-stroke"
                 style={{
-                  filter: 'drop-shadow(0px 0px 4px rgba(0,112,243,0.6))',
+                  filter: 'var(--theme-accent-drop-shadow)',
                 }}
                 points={stats.thisMonthTrend
                   .map((val, i) => {
@@ -427,12 +427,12 @@ export default function StatsView({
                   }}
                 >
                   {/* ホバーしたときだけうっすら光るポイント（普段は透明でもOK） */}
-                  <div className="w-1.5 h-1.5 rounded-full bg-white opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_8px_rgba(0,112,243,1)]" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-neon ring-2 ring-popover opacity-0 group-hover:opacity-100 transition-opacity shadow-accent-sm" />
 
                   {/* ツールチップ本体の表示 */}
-                  <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2.5 py-1 bg-[#1a1a1a] border border-white/15 text-gray-200 text-[10px] font-mono rounded-md shadow-[0_4px_20px_rgba(0,0,0,0.8)] whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2.5 py-1 bg-popover border border-line-strong text-fg-secondary text-[10px] font-mono rounded-md shadow-lg whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
                     {tooltipText}
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1a1a1a]" />
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-popover" />
                   </div>
                 </div>
               );
@@ -442,7 +442,7 @@ export default function StatsView({
             {stats.isCurrentMonth &&
               stats.thisMonthTrend[stats.todayDate - 1] !== null && (
                 <div
-                  className="absolute w-2.5 h-2.5 bg-white rounded-full shadow-[0_0_12px_rgba(0,112,243,1)] z-10 pointer-events-none"
+                  className="absolute w-2.5 h-2.5 bg-neon ring-2 ring-popover rounded-full shadow-accent-sm z-10 pointer-events-none"
                   style={{
                     left: `${((stats.todayDate - 1) / (stats.daysInThisMonth - 1)) * 100}%`,
                     bottom: `${(stats.thisMonthTrend[stats.todayDate - 1]! / stats.maxVal) * 100}%`,
@@ -461,7 +461,7 @@ export default function StatsView({
           className="md:col-span-2 flex flex-col justify-between gap-4"
         >
           <div className="flex items-center">
-            <h3 className="text-sm text-gray-300 font-bold tracking-widest uppercase flex items-center gap-2">
+            <h3 className="text-sm text-fg-secondary font-bold tracking-widest uppercase flex items-center gap-2">
               <ChartBar className="w-4 h-4 text-neon" />
               Day of Week Breakdown
             </h3>
@@ -474,17 +474,17 @@ export default function StatsView({
 
               return (
                 <div key={day} className="flex items-center gap-2 text-xs">
-                  <span className="w-8 font-mono text-gray-500 text-[11px]">
+                  <span className="w-8 font-mono text-fg-subtle text-[11px]">
                     {day}
                   </span>
                   <ProgressBar
                     percent={percent}
-                    fromColor="var(--color-neon)"
-                    toColor="var(--color-neon)"
+                    fromColor="var(--theme-accent)"
+                    toColor="var(--theme-accent)"
                     className="flex-1"
-                    fillClassName="rounded-full shadow-[0_0_6px_rgba(0,112,243,0.6)] duration-500"
+                    fillClassName="rounded-full shadow-accent-sm duration-500"
                   />
-                  <span className="w-6 text-right font-mono text-gray-400 text-[10px]">
+                  <span className="w-6 text-right font-mono text-fg-muted text-[10px]">
                     {count}
                   </span>
                 </div>
@@ -499,7 +499,7 @@ export default function StatsView({
           className="md:col-span-3 flex flex-col justify-between gap-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-sm text-gray-300 font-bold tracking-widest uppercase flex items-center gap-2">
+            <h3 className="text-sm text-fg-secondary font-bold tracking-widest uppercase flex items-center gap-2">
               <PieChart className="w-4 h-4 text-neon" />
               Task Progress Status
             </h3>
@@ -511,28 +511,28 @@ export default function StatsView({
           {/* 全体プログレスバー */}
           <ProgressBar
             percent={stats.completionRate}
-            fromColor="var(--color-neon)"
-            toColor="var(--color-neon)"
+            fromColor="var(--theme-accent)"
+            toColor="var(--theme-accent)"
             className="h-2"
-            fillClassName="shadow-[0_0_8px_rgba(0,112,243,0.6)] duration-1000 ease-out"
+            fillClassName="shadow-accent-sm duration-1000 ease-out"
           />
 
           {/* ステータス別の内訳グリッド */}
           <div className="grid grid-cols-2 gap-2 pt-2">
-            <div className="bg-black/20 border border-white/5 rounded-xl p-3 flex flex-col gap-1">
+            <div className="bg-inset-subtle border border-line-subtle rounded-xl p-3 flex flex-col gap-1">
               <span className="text-[10px] text-yellow-500/80 font-bold tracking-wider uppercase flex items-center gap-1">
-                <PlayCircle className="w-3 h-3 text-yellow-400" /> In Progress
+                <PlayCircle className="w-3 h-3 text-status-warning" /> In Progress
               </span>
-              <span className="text-xl font-bold text-yellow-400">
+              <span className="text-xl font-bold text-status-warning">
                 {stats.inProgressCount}
               </span>
             </div>
 
-            <div className="bg-black/20 border border-white/5 rounded-xl p-3 flex flex-col gap-1">
+            <div className="bg-inset-subtle border border-line-subtle rounded-xl p-3 flex flex-col gap-1">
               <span className="text-[10px] text-neon font-bold tracking-wider uppercase flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-neon" /> Done (Month)
               </span>
-              <span className="text-xl font-bold text-white">
+              <span className="text-xl font-bold text-fg">
                 {stats.doneCount}
               </span>
             </div>
@@ -541,12 +541,12 @@ export default function StatsView({
       </div>
 
       <Card size="lg" className="flex flex-col gap-4 shrink-0">
-        <h3 className="text-sm text-gray-300 font-bold tracking-widest uppercase flex items-center justify-between">
+        <h3 className="text-sm text-fg-secondary font-bold tracking-widest uppercase flex items-center justify-between">
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-gray-400" />
+            <CheckCircle2 className="w-4 h-4 text-fg-muted" />
             Cleared in {stats.currentMonthName}
           </span>
-          <span className="text-xs bg-white/5 px-2 py-1 rounded-full text-gray-500">
+          <span className="text-xs bg-surface-subtle px-2 py-1 rounded-full text-fg-subtle">
             {stats.thisMonthCompletedTasks.length} items
           </span>
         </h3>

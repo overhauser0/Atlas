@@ -19,7 +19,7 @@ export default function SearchBar({
   return (
     <div className={`relative group ${className}`}>
       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-        <Search className="h-4 w-4 text-gray-500 transition-colors group-focus-within:text-neon" />
+        <Search className="h-4 w-4 text-fg-subtle transition-colors group-focus-within:text-neon" />
       </div>
       <input
         type="text"
@@ -33,7 +33,7 @@ export default function SearchBar({
           type="button"
           onClick={() => onChange('')}
           aria-label="検索をクリア"
-          className="absolute inset-y-0 right-2 flex items-center rounded-lg px-1.5 text-gray-500 transition-colors hover:text-white"
+          className="absolute inset-y-0 right-2 flex items-center rounded-lg px-1.5 text-fg-subtle transition-colors hover:text-fg"
         >
           <X className="h-4 w-4" />
         </button>

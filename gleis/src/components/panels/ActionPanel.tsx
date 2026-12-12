@@ -152,7 +152,7 @@ export default function ActionPanel({
   return (
     <div className="fixed inset-0 z-50 overflow-hidden pointer-events-none">
       <div
-        className={`absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-400 pointer-events-auto ${
+        className={`absolute inset-0 bg-backdrop backdrop-blur-sm transition-opacity duration-400 pointer-events-auto ${
           isVisible ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={onClose}
@@ -164,7 +164,7 @@ export default function ActionPanel({
         }`}
       >
         <div className="flex items-center justify-between p-6 pb-4">
-          <div className="flex items-center gap-2 text-white">
+          <div className="flex items-center gap-2 text-fg">
             <Zap className="w-5 h-5 text-primary-500 fill-primary-500" />
             <h2 className="text-xl font-black tracking-tight">
               Control Center
@@ -172,7 +172,7 @@ export default function ActionPanel({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center bg-white/5 hover:bg-white/10 rounded-full text-zinc-400 transition-colors border border-white/5"
+            className="w-8 h-8 flex items-center justify-center bg-surface-subtle hover:bg-surface-hover rounded-full text-fg-muted transition-colors border border-line-subtle"
           >
             <X className="w-5 h-5" />
           </button>
@@ -185,14 +185,14 @@ export default function ActionPanel({
               className={`p-3 rounded-xl border flex items-center gap-3 transition-colors ${
                 isWakeLockActive
                   ? 'bg-amber-500/10 border-amber-500/20'
-                  : 'bg-white/5 border-white/10'
+                  : 'bg-surface-subtle border-line'
               }`}
             >
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                   isWakeLockActive
-                    ? 'bg-amber-500/20 text-amber-400'
-                    : 'bg-white/5 text-zinc-500'
+                    ? 'bg-amber-500/20 text-status-warning'
+                    : 'bg-surface-subtle text-fg-subtle'
                 }`}
               >
                 {isWakeLockActive ? (
@@ -202,11 +202,11 @@ export default function ActionPanel({
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider truncate">
+                <p className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider truncate">
                   Wake Lock
                 </p>
                 <p
-                  className={`text-xs font-bold truncate ${isWakeLockActive ? 'text-amber-400' : 'text-zinc-300'}`}
+                  className={`text-xs font-bold truncate ${isWakeLockActive ? 'text-status-warning' : 'text-fg-secondary'}`}
                 >
                   {isWakeLockActive ? 'Active' : 'Standby'}
                 </p>
@@ -225,10 +225,10 @@ export default function ActionPanel({
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                   wsStatus === 'connected'
-                    ? 'bg-green-500/20 text-green-400'
+                    ? 'bg-green-500/20 text-status-success'
                     : wsStatus === 'connecting'
-                      ? 'bg-yellow-500/20 text-yellow-400'
-                      : 'bg-red-500/20 text-red-400'
+                      ? 'bg-yellow-500/20 text-status-warning'
+                      : 'bg-red-500/20 text-status-danger'
                 }`}
               >
                 {wsStatus === 'connected' && <Activity className="w-4 h-4" />}
@@ -240,16 +240,16 @@ export default function ActionPanel({
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider truncate">
+                <p className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider truncate">
                   Remote Sync
                 </p>
                 <p
                   className={`text-xs font-bold truncate ${
                     wsStatus === 'connected'
-                      ? 'text-green-400'
+                      ? 'text-status-success'
                       : wsStatus === 'connecting'
-                        ? 'text-yellow-400'
-                        : 'text-red-400'
+                        ? 'text-status-warning'
+                        : 'text-status-danger'
                   }`}
                 >
                   {wsStatus === 'connected'
@@ -264,29 +264,29 @@ export default function ActionPanel({
 
           <section>
             <div className="flex items-center justify-between mb-3 px-1">
-              <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest">
+              <h3 className="text-xs font-bold text-fg-subtle uppercase tracking-widest">
                 Latest Update
               </h3>
             </div>
 
             <div className="flex flex-col gap-3">
-              <div className="bg-white/5 border border-white/10 rounded-3xl p-5 shadow-sm flex flex-col gap-4 relative overflow-hidden">
+              <div className="bg-surface-subtle border border-line rounded-3xl p-5 shadow-sm flex flex-col gap-4 relative overflow-hidden">
                 {/* 1. Notion Sync */}
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
-                      <RefreshCw className="w-4 h-4 text-zinc-400" />
-                      <span className="text-sm font-bold text-zinc-300">
+                      <RefreshCw className="w-4 h-4 text-fg-muted" />
+                      <span className="text-sm font-bold text-fg-secondary">
                         Notion Sync
                       </span>
                     </div>
-                    <p className="text-[10px] text-zinc-500 font-medium pl-6">
+                    <p className="text-[10px] text-fg-subtle font-medium pl-6">
                       Last: {formatSyncTime(lastSyncTime)}
                     </p>
                   </div>
                   <button
                     onClick={handleNotionSync}
-                    className="bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 active:scale-95"
+                    className="bg-surface-subtle hover:bg-surface-hover border border-line text-fg-secondary px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 active:scale-95"
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Sync Now</span>
@@ -294,22 +294,22 @@ export default function ActionPanel({
                 </div>
 
                 {/* 2. Paperless Sync */}
-                <div className="h-px w-full bg-white/10" />
+                <div className="h-px w-full bg-surface-hover" />
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
-                      <FileStack className="w-4 h-4 text-zinc-400" />
-                      <span className="text-sm font-bold text-zinc-300">
+                      <FileStack className="w-4 h-4 text-fg-muted" />
+                      <span className="text-sm font-bold text-fg-secondary">
                         Paperless Sync
                       </span>
                     </div>
-                    <p className="text-[10px] text-zinc-500 font-medium pl-6">
+                    <p className="text-[10px] text-fg-subtle font-medium pl-6">
                       Sync all documents & tags
                     </p>
                   </div>
                   <button
                     onClick={handlePaperlessSync}
-                    className="bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 active:scale-95"
+                    className="bg-surface-subtle hover:bg-surface-hover border border-line text-fg-secondary px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 active:scale-95"
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Sync Now</span>
@@ -318,9 +318,9 @@ export default function ActionPanel({
 
                 {overdueTasks.length > 0 && (
                   <>
-                    <div className="h-px w-full bg-white/10" />
+                    <div className="h-px w-full bg-surface-hover" />
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-amber-400">
+                      <div className="flex items-center gap-2 text-status-warning">
                         <AlertTriangle className="w-4 h-4" />
                         <span className="text-sm font-bold">
                           {overdueTasks.length} Overdue Tasks
@@ -328,7 +328,7 @@ export default function ActionPanel({
                       </div>
                       <button
                         onClick={handleRescheduleClick}
-                        className="bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 active:scale-95"
+                        className="bg-amber-500/20 text-status-warning hover:bg-amber-500/30 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 active:scale-95"
                       >
                         <CalendarDays className="w-3 h-3" />
                         <span>Move to Today</span>
@@ -339,7 +339,7 @@ export default function ActionPanel({
               </div>
 
               {/* 通知リスト */}
-              <div className="bg-white/5 border border-white/10 rounded-3xl p-5 shadow-sm relative overflow-hidden flex flex-col gap-4">
+              <div className="bg-surface-subtle border border-line rounded-3xl p-5 shadow-sm relative overflow-hidden flex flex-col gap-4">
                 {recentUnreadNotifications.length > 0 ? (
                   <div className="flex flex-col gap-5">
                     {recentUnreadNotifications.map((n) => {
@@ -357,7 +357,7 @@ export default function ActionPanel({
                             className={`absolute -left-5 top-0 w-1 h-full rounded-r-md ${isAlert ? 'bg-red-500' : 'bg-blue-500'}`}
                           />
                           <div
-                            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${isAlert ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'}`}
+                            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${isAlert ? 'bg-red-500/20 text-status-danger' : 'bg-blue-500/20 text-status-info'}`}
                           >
                             {isAlert ? (
                               <AlertTriangle className="w-5 h-5" />
@@ -366,13 +366,13 @@ export default function ActionPanel({
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <h4 className="text-sm font-bold text-zinc-100 mb-1 truncate">
+                            <h4 className="text-sm font-bold text-fg mb-1 truncate">
                               {n.title}
                             </h4>
-                            <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                            <p className="text-xs text-fg-muted leading-relaxed line-clamp-2">
                               {n.content}
                             </p>
-                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-zinc-600 mt-2">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-fg-faint mt-2">
                               <Clock className="w-3 h-3" />
                               {new Date(n.created_at).toLocaleString('ja-JP', {
                                 month: 'short',
@@ -388,7 +388,7 @@ export default function ActionPanel({
                                 e.stopPropagation();
                                 onMarkAsRead(n.id);
                               }}
-                              className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400 border border-white/5 transition-colors"
+                              className="w-8 h-8 flex items-center justify-center rounded-full bg-surface-subtle hover:bg-emerald-500/20 text-fg-muted hover:text-status-success border border-line-subtle transition-colors"
                             >
                               <Check className="w-4 h-4" />
                             </button>
@@ -399,7 +399,7 @@ export default function ActionPanel({
                   </div>
                 ) : (
                   <div
-                    className="py-2 flex flex-col items-center justify-center text-zinc-500"
+                    className="py-2 flex flex-col items-center justify-center text-fg-subtle"
                     onClick={() => {
                       onClose();
                       onOpenSetting('notifications');
@@ -414,27 +414,27 @@ export default function ActionPanel({
           </section>
 
           <section>
-            <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-3 px-1">
+            <h3 className="text-xs font-bold text-fg-subtle uppercase tracking-widest mb-3 px-1">
               Actions
             </h3>
             <div className="grid grid-cols-2 gap-3">
-              <button className="bg-white/5 border border-white/10 p-4 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-white/10 transition-all active:scale-95 group">
-                <div className="w-12 h-12 bg-white/10 text-zinc-300 rounded-full flex items-center justify-center group-hover:bg-primary-500 group-hover:text-white transition-colors">
+              <button className="bg-surface-subtle border border-line p-4 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-surface-hover transition-all active:scale-95 group">
+                <div className="w-12 h-12 bg-surface-hover text-fg-secondary rounded-full flex items-center justify-center group-hover:bg-primary-500 group-hover:text-fg transition-colors">
                   <QrCode className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-bold text-zinc-300">Scan QR</span>
+                <span className="text-xs font-bold text-fg-secondary">Scan QR</span>
               </button>
               <button
                 onClick={() => {
                   onClose();
                   onOpenVoiceCapture();
                 }}
-                className="bg-white/5 border border-white/10 p-4 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-white/10 transition-all active:scale-95 group"
+                className="bg-surface-subtle border border-line p-4 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-surface-hover transition-all active:scale-95 group"
               >
-                <div className="w-12 h-12 bg-white/10 text-zinc-300 rounded-full flex items-center justify-center group-hover:bg-primary-500 group-hover:text-white transition-colors">
+                <div className="w-12 h-12 bg-surface-hover text-fg-secondary rounded-full flex items-center justify-center group-hover:bg-primary-500 group-hover:text-fg transition-colors">
                   <Mic className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-bold text-zinc-300">
+                <span className="text-xs font-bold text-fg-secondary">
                   Voice Note
                 </span>
               </button>

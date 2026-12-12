@@ -69,7 +69,7 @@ export default function SettingsView({
   return (
     <div className="flex flex-col h-full mx-auto w-full overflow-hidden">
       {/* --- Tab Navigation --- */}
-      <div className="flex-none px-4 pb-4 border-b border-white/5 overflow-x-auto noir-scrollbar-hidden">
+      <div className="flex-none px-4 pb-4 border-b border-line-subtle overflow-x-auto noir-scrollbar-hidden">
         <div className="flex space-x-2">
           {tabs.map((tab) => (
             <button
@@ -78,8 +78,8 @@ export default function SettingsView({
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap
                 ${
                   activeTab === tab.id
-                    ? 'bg-white/10 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)] border border-white/10'
-                    : 'text-gray-500 hover:text-gray-300 hover:bg-white/5 border border-transparent'
+                    ? 'bg-surface-hover text-fg shadow-sm border border-line'
+                    : 'text-fg-subtle hover:text-fg-secondary hover:bg-surface-subtle border border-transparent'
                 }`}
             >
               <tab.icon

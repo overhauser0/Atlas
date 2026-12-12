@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { DEFAULT_THEME_ID, getThemeInitScript } from '@/lib/themes';
 import './globals.css';
 
 export const viewport: Viewport = {
   themeColor: '#000000',
   width: 'device-width',
-  colorScheme: 'dark',
+  colorScheme: 'dark light',
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
@@ -13,7 +14,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: 'Gleis WorkOS',
-  description: 'Noir Glass Personal Dashboard',
+  description: 'Personal Dashboard',
   icons: {
     icon: [
       { url: '/icon.svg', type: 'image/svg+xml' },
@@ -38,7 +39,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ja">
+    <html
+      lang="ja"
+      data-theme={DEFAULT_THEME_ID}
+      data-color-scheme="dark"
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: getThemeInitScript() }}
+        />
+      </head>
       <body className="antialiased">
         <div className="ios-pwa-blur-fix" aria-hidden="true" />
         {children}

@@ -12,8 +12,8 @@ export default function ToggleSwitch({ checked, onChange }: ToggleSwitchProps) {
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-all duration-300 ${
         checked
-          ? 'bg-neon shadow-[0_0_10px_rgba(0,112,243,0.4)]'
-          : 'bg-gray-600'
+          ? 'bg-neon shadow-accent-sm'
+          : 'bg-toggle-off'
       }`}
     >
       <span

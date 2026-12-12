@@ -110,26 +110,26 @@ export default function StatsModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* オーバーレイ */}
       <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-backdrop backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
       {/* モーダル本体 */}
-      <div className="relative w-full max-w-md bg-[#0a0a0a]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] animate-scale-up overflow-hidden">
+      <div className="relative w-full max-w-md noir-subglass rounded-2xl shadow-2xl flex flex-col max-h-[90vh] animate-scale-up overflow-hidden">
         {/* 装飾用アンビエントライト */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-24 bg-neon/10 blur-[50px] pointer-events-none" />
 
         {/* ヘッダー */}
-        <div className="relative flex items-center justify-between p-5 border-b border-white/5 shrink-0 z-10">
+        <div className="relative flex items-center justify-between p-5 border-b border-line-subtle shrink-0 z-10">
           <div className="flex items-center gap-3">
             <BarChart3 className="w-5 h-5 text-neon" />
-            <h2 className="text-lg font-bold text-white tracking-wider">
+            <h2 className="text-lg font-bold text-fg tracking-wider">
               Weekly Performance
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-2 -mr-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+            className="p-2 -mr-2 text-fg-muted hover:text-fg hover:bg-surface-subtle rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -139,21 +139,21 @@ export default function StatsModal({
         <div className="relative p-5 overflow-y-auto noir-scrollbar flex-1 flex flex-col gap-6 z-10">
           {/* サマリー（今週 vs 先週） */}
           <div className="grid grid-cols-2 gap-4">
-            <div className="bg-white/5 border border-white/5 rounded-2xl p-4 flex flex-col justify-center">
-              <span className="text-xs text-gray-400 font-bold tracking-widest uppercase mb-2">
+            <div className="bg-surface-subtle border border-line-subtle rounded-2xl p-4 flex flex-col justify-center">
+              <span className="text-xs text-fg-muted font-bold tracking-widest uppercase mb-2">
                 Last Week
               </span>
-              <span className="text-2xl font-black text-gray-500">
+              <span className="text-2xl font-black text-fg-subtle">
                 {stats.lastWeekTotal}
               </span>
             </div>
 
-            <div className="bg-white/5 border border-neon/30 rounded-2xl p-4 relative overflow-hidden shadow-[0_0_15px_rgba(0,112,243,0.05)] flex flex-col justify-center">
+            <div className="bg-surface-subtle border border-neon/30 rounded-2xl p-4 relative overflow-hidden shadow-card-active flex flex-col justify-center">
               <span className="text-xs text-neon font-bold tracking-widest uppercase mb-2 relative z-10">
                 This Week
               </span>
               <div className="flex items-end gap-3 relative z-10">
-                <span className="text-4xl font-black text-white leading-none">
+                <span className="text-4xl font-black text-fg leading-none">
                   {stats.thisWeekTotal}
                 </span>
 
@@ -161,10 +161,10 @@ export default function StatsModal({
                 <div
                   className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border mb-1 ${
                     stats.diff > 0
-                      ? 'text-green-400 bg-green-400/10 border-green-400/20'
+                      ? 'text-status-success bg-green-400/10 border-green-400/20'
                       : stats.diff < 0
-                        ? 'text-red-400 bg-red-400/10 border-red-400/20'
-                        : 'text-gray-400 bg-gray-400/10 border-gray-400/20'
+                        ? 'text-status-danger bg-red-400/10 border-red-400/20'
+                        : 'text-fg-muted bg-surface-subtle border-line'
                   }`}
                 >
                   {stats.diff > 0 ? (
@@ -186,8 +186,8 @@ export default function StatsModal({
           </div>
 
           {/* 簡易棒グラフ（曜日別） */}
-          <div className="bg-white/5 border border-white/5 rounded-2xl p-5">
-            <h3 className="text-xs text-gray-400 font-bold tracking-widest uppercase mb-4 text-center">
+          <div className="bg-surface-subtle border border-line-subtle rounded-2xl p-5">
+            <h3 className="text-xs text-fg-muted font-bold tracking-widest uppercase mb-4 text-center">
               Activity Chart
             </h3>
             <div className="flex justify-between h-28 px-1 gap-2">
@@ -199,18 +199,18 @@ export default function StatsModal({
                     className="flex flex-col items-center gap-2 flex-1 h-full group"
                   >
                     {/* 棒の上の数字 */}
-                    <span className="text-[10px] text-gray-500 group-hover:text-neon transition-colors font-bold h-4">
+                    <span className="text-[10px] text-fg-subtle group-hover:text-neon transition-colors font-bold h-4">
                       {count > 0 ? count : ''}
                     </span>
                     {/* 棒 */}
-                    <div className="w-full max-w-6 bg-black/40 rounded-md relative flex-1 overflow-hidden border border-white/5">
+                    <div className="w-full max-w-6 bg-inset rounded-md relative flex-1 overflow-hidden border border-line-subtle">
                       <div
-                        className="absolute bottom-0 w-full bg-neon shadow-[0_0_10px_rgba(0,112,243,0.5)] transition-all duration-700 ease-out rounded-sm"
+                        className="absolute bottom-0 w-full bg-neon shadow-accent-sm transition-all duration-700 ease-out rounded-sm"
                         style={{ height: `${heightPercent}%` }}
                       />
                     </div>
                     {/* 曜日ラベル */}
-                    <span className="text-[10px] text-gray-500 font-bold uppercase mt-1">
+                    <span className="text-[10px] text-fg-subtle font-bold uppercase mt-1">
                       {weekLabels[index]}
                     </span>
                   </div>
@@ -221,11 +221,11 @@ export default function StatsModal({
 
           {/* 当該日のタスクリスト */}
           <div className="flex flex-col gap-3">
-            <h3 className="text-xs text-gray-400 font-bold tracking-widest uppercase flex items-center gap-2">
-              <CalendarCheck className="w-4 h-4 text-gray-400" />
+            <h3 className="text-xs text-fg-muted font-bold tracking-widest uppercase flex items-center gap-2">
+              <CalendarCheck className="w-4 h-4 text-fg-muted" />
               Cleared on {stats.targetDateStr}
             </h3>
-            <div className="bg-white/5 border border-white/5 rounded-2xl p-3">
+            <div className="bg-surface-subtle border border-line-subtle rounded-2xl p-3">
               <SimpleList
                 tasks={stats.targetDayTasks}
                 onTaskClick={openTaskModal}

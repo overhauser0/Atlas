@@ -130,7 +130,7 @@ export default function ApplyTaskPresetModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-backdrop backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !isApplying) onClose();
       }}
@@ -138,11 +138,11 @@ export default function ApplyTaskPresetModal({
       <div className="noir-glass w-full max-w-lg rounded-2xl p-5 md:p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto noir-scrollbar">
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+            <h2 className="text-lg font-bold text-fg flex items-center gap-2">
               <ClipboardList className="w-5 h-5 text-neon" />
               プリセットを追加
             </h2>
-            <p className="text-xs text-gray-500 mt-1 truncate">
+            <p className="text-xs text-fg-subtle mt-1 truncate">
               親タスク: {parentTask.title}
             </p>
           </div>
@@ -158,28 +158,28 @@ export default function ApplyTaskPresetModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+          <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
             Preset
           </label>
           <select
             value={presetId}
             onChange={(event) => setPresetId(event.target.value)}
             disabled={isLoading || presets.length === 0}
-            className="w-full bg-black/50 border border-white/10 rounded-xl p-3 text-sm text-white focus:border-neon focus:outline-none"
+            className="w-full bg-inset border border-line rounded-xl p-3 text-sm text-fg focus:border-neon focus:outline-none"
           >
             {presets.length === 0 && (
-              <option value="" className="bg-gray-900">
+              <option value="" className="bg-popover text-fg">
                 {isLoading ? 'Loading presets...' : 'プリセットがありません'}
               </option>
             )}
             {presets.map((preset) => (
-              <option key={preset.id} value={preset.id} className="bg-gray-900">
+              <option key={preset.id} value={preset.id} className="bg-popover text-fg">
                 {preset.label}
               </option>
             ))}
           </select>
           {selectedPreset?.description && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-subtle">
               {selectedPreset.description}
             </p>
           )}
@@ -187,26 +187,26 @@ export default function ApplyTaskPresetModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+            <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
               Base Date
             </label>
             <div className="relative">
-              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" />
+              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle pointer-events-none" />
               <input
                 type="date"
                 value={baseDate}
                 onChange={(event) => setBaseDate(event.target.value)}
-                className="w-full bg-black/50 border border-white/10 rounded-xl py-2.5 pl-9 pr-3 text-sm text-white focus:border-neon focus:outline-none"
+                className="w-full bg-inset border border-line rounded-xl py-2.5 pl-9 pr-3 text-sm text-fg focus:border-neon focus:outline-none"
               />
             </div>
             {!baseDate && (
-              <p className="text-[11px] text-amber-400">
+              <p className="text-[11px] text-status-warning">
                 親タスクに日付がないため、基準日を指定してください
               </p>
             )}
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+            <label className="text-xs font-medium text-fg-muted uppercase tracking-wider">
               Title Prefix (optional)
             </label>
             <input
@@ -214,35 +214,35 @@ export default function ApplyTaskPresetModal({
               onChange={(event) => setTitlePrefix(event.target.value)}
               maxLength={200}
               placeholder="例: [旅行] "
-              className="w-full bg-black/50 border border-white/10 rounded-xl py-2.5 px-3 text-sm text-white focus:border-neon focus:outline-none"
+              className="w-full bg-inset border border-line rounded-xl py-2.5 px-3 text-sm text-fg focus:border-neon focus:outline-none"
             />
           </div>
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+          <h3 className="text-xs font-medium text-fg-muted uppercase tracking-wider">
             追加されるタスク
           </h3>
           {isLoading ? (
-            <div className="py-5 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
+            <div className="py-5 text-center text-xs text-fg-subtle flex items-center justify-center gap-2">
               <LoaderCircle className="w-4 h-4 animate-spin" />
               Loading presets...
             </div>
           ) : !selectedPreset || previewTasks.length === 0 ? (
-            <div className="py-5 text-center text-xs text-gray-500 border border-dashed border-white/10 rounded-xl">
+            <div className="py-5 text-center text-xs text-fg-subtle border border-dashed border-line rounded-xl">
               子タスクはありません
             </div>
           ) : (
-            <div className="max-h-48 overflow-y-auto noir-scrollbar rounded-xl border border-white/5 divide-y divide-white/5">
+            <div className="max-h-48 overflow-y-auto noir-scrollbar rounded-xl border border-line-subtle divide-y divide-line-subtle">
               {previewTasks.map((preview) => (
                 <div
                   key={preview.id}
                   className="flex items-center justify-between gap-3 px-3 py-2.5"
                 >
-                  <span className="text-sm text-gray-200 truncate">
+                  <span className="text-sm text-fg-secondary truncate">
                     {preview.title}
                   </span>
-                  <span className="text-xs text-gray-500 font-mono shrink-0">
+                  <span className="text-xs text-fg-subtle font-mono shrink-0">
                     {formatDate(preview.start_date)}
                   </span>
                 </div>
@@ -256,7 +256,7 @@ export default function ApplyTaskPresetModal({
             type="button"
             onClick={onClose}
             disabled={isApplying}
-            className="px-4 py-2.5 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+            className="px-4 py-2.5 text-xs font-bold text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors"
           >
             キャンセル
           </button>
@@ -264,7 +264,7 @@ export default function ApplyTaskPresetModal({
             type="button"
             onClick={handleApply}
             disabled={isApplying || isLoading || !selectedPreset}
-            className="px-4 py-2.5 text-xs font-bold text-white bg-neon hover:brightness-110 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2"
+            className="px-4 py-2.5 text-xs font-bold text-on-accent bg-neon hover:brightness-110 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2"
           >
             {isApplying && <LoaderCircle className="w-4 h-4 animate-spin" />}
             {isApplying ? '追加中...' : '子タスクを追加'}

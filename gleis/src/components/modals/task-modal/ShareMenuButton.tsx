@@ -52,7 +52,7 @@ export default function ShareMenuButton({
       <button
         type="button"
         onClick={onToggle}
-        className={`noir-icon-btn ${isOpen ? 'bg-white/10 text-white' : ''}`}
+        className={`noir-icon-btn ${isOpen ? 'bg-surface-hover text-fg' : ''}`}
         title="共有"
         aria-label="共有"
         aria-haspopup="menu"
@@ -80,9 +80,9 @@ export default function ShareMenuButton({
                     onCloseMenu();
                   }}
                   title="Notionで開く (Ctrl+O)"
-                  className="w-full text-left px-4 py-3 text-sm text-gray-200 hover:bg-white/10 flex items-center gap-3 transition-colors"
+                  className="w-full text-left px-4 py-3 text-sm text-fg-secondary hover:bg-surface-hover flex items-center gap-3 transition-colors"
                 >
-                  <ExternalLink className="w-4 h-4 shrink-0 text-gray-400" />
+                  <ExternalLink className="w-4 h-4 shrink-0 text-fg-muted" />
                   <span className="truncate">{action.label}</span>
                 </a>
               );
@@ -101,7 +101,7 @@ export default function ShareMenuButton({
                     onAfterSendToPC?.();
                   }}
                   title="PCのブラウザでNotionを開く (Ctrl+E)"
-                  className="w-full text-left px-4 py-3 text-sm text-sky-400 hover:bg-white/10 flex items-center gap-3 transition-colors"
+                  className="w-full text-left px-4 py-3 text-sm text-status-info hover:bg-surface-hover flex items-center gap-3 transition-colors"
                 >
                   <MonitorUp className="w-4 h-4 shrink-0" />
                   <span className="truncate">{action.label}</span>
@@ -129,8 +129,8 @@ export default function ShareMenuButton({
                     action.source,
                   );
                 }}
-                className={`w-full text-left px-4 py-3 text-sm text-emerald-400 hover:bg-white/10 flex items-center gap-3 transition-colors ${
-                  needsDivider ? 'border-t border-white/5' : ''
+                className={`w-full text-left px-4 py-3 text-sm text-status-success hover:bg-surface-hover flex items-center gap-3 transition-colors ${
+                  needsDivider ? 'border-t border-line-subtle' : ''
                 }`}
               >
                 <DeviceIcon className="w-4 h-4 shrink-0" />

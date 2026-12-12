@@ -225,38 +225,38 @@ export default function ReviewView({
       <div className="flex-1 overflow-y-auto noir-scrollbar w-full">
         <div className="p-4 md:p-6 max-w-4xl mx-auto w-full space-y-6">
           {loading ? (
-            <div className="p-8 text-center text-gray-500 text-sm">
+            <div className="p-8 text-center text-fg-subtle text-sm">
               Loading...
             </div>
           ) : errorMessage ? (
-            <div className="noir-glass rounded-2xl border border-white/10 p-8 text-center space-y-4">
-              <p className="text-sm text-red-400">{errorMessage}</p>
+            <div className="noir-glass rounded-2xl border border-line p-8 text-center space-y-4">
+              <p className="text-sm text-status-danger">{errorMessage}</p>
               <button
                 type="button"
                 onClick={() => void fetchReviews(targetYearMonth)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-200 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-line text-xs text-fg-secondary transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 再読み込み
               </button>
             </div>
           ) : !data ? (
-            <div className="p-8 text-center text-gray-500 text-sm">
+            <div className="p-8 text-center text-fg-subtle text-sm">
               No data found.
             </div>
           ) : (
             <div className="space-y-6">
               {/* Monthly Focus */}
-              <section className="noir-glass rounded-2xl border border-white/10 overflow-hidden">
-                <div className="px-6 py-4 border-b border-white/10 bg-white/2 flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+              <section className="noir-glass rounded-2xl border border-line overflow-hidden">
+                <div className="px-6 py-4 border-b border-line bg-surface-faint flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
                     Monthly Focus
                   </h3>
-                  <span className="text-[11px] font-mono text-gray-600">
+                  <span className="text-[11px] font-mono text-fg-faint">
                     {data.monthly.yearMonth}
                   </span>
                 </div>
-                <div className="divide-y divide-white/5">
+                <div className="divide-y divide-line-subtle">
                   {monthlyItems.map((item) => (
                     <button
                       key={item.field}
@@ -273,12 +273,12 @@ export default function ReviewView({
                         })
                       }
                       aria-label={`Edit ${item.modalTitle}`}
-                      className="w-full text-left p-6 flex gap-4 transition-all group hover:bg-white/3 focus:outline-none focus-visible:bg-white/5 cursor-pointer"
+                      className="w-full text-left p-6 flex gap-4 transition-all group hover:bg-surface-faint focus:outline-none focus-visible:bg-surface-subtle cursor-pointer"
                     >
                       <div className="flex-1 min-w-0 space-y-1.5">
                         <h4
                           className={`text-[10px] font-bold uppercase tracking-wider ${
-                            item.accent ? 'text-neon' : 'text-gray-500'
+                            item.accent ? 'text-neon' : 'text-fg-subtle'
                           }`}
                         >
                           {item.label}
@@ -287,13 +287,13 @@ export default function ReviewView({
                           <p
                             className={`text-sm leading-relaxed whitespace-pre-wrap break-words ${
                               item.value
-                                ? 'text-gray-200'
-                                : 'text-gray-600'
+                                ? 'text-fg-secondary'
+                                : 'text-fg-faint'
                             }`}
                           >
                             {item.value || '未入力'}
                           </p>
-                          <span className="shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 transition-opacity text-gray-500 group-hover:text-neon mt-0.5">
+                          <span className="shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 transition-opacity text-fg-subtle group-hover:text-neon mt-0.5">
                             <Edit2 className="w-4 h-4" />
                           </span>
                         </div>
@@ -304,13 +304,13 @@ export default function ReviewView({
               </section>
 
               {/* Weekly Log */}
-              <section className="noir-glass rounded-2xl border border-white/10 overflow-hidden">
-                <div className="px-6 py-4 border-b border-white/10 bg-white/2">
-                  <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+              <section className="noir-glass rounded-2xl border border-line overflow-hidden">
+                <div className="px-6 py-4 border-b border-line bg-surface-faint">
+                  <h3 className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
                     Weekly Log
                   </h3>
                 </div>
-                <div className="divide-y divide-white/5">
+                <div className="divide-y divide-line-subtle">
                   {data.weekly.map((week) => {
                     const current = isCurrentWeek(week.startDate, week.endDate);
                     const dateRange = formatWeekDateRange(
@@ -332,10 +332,10 @@ export default function ReviewView({
                           })
                         }
                         aria-label={`Edit Weekly Summary for ${week.weekKey}`}
-                        className={`w-full text-left p-6 flex gap-4 transition-all group focus:outline-none focus-visible:bg-white/5 cursor-pointer ${
+                        className={`w-full text-left p-6 flex gap-4 transition-all group focus:outline-none focus-visible:bg-surface-subtle cursor-pointer ${
                           current
                             ? 'bg-neon/4 border-l-2 border-l-neon hover:bg-neon/8'
-                            : 'hover:bg-white/3'
+                            : 'hover:bg-surface-faint'
                         }`}
                       >
                         <div className="flex-1 min-w-0 space-y-1.5">
@@ -343,7 +343,7 @@ export default function ReviewView({
                             <span className="text-xs font-bold text-neon font-mono">
                               {formatWeekTitle(week.weekKey)}
                             </span>
-                            <span className="text-[11px] text-gray-500 font-mono">
+                            <span className="text-[11px] text-fg-subtle font-mono">
                               {dateRange}
                             </span>
                             {current && (
@@ -356,13 +356,13 @@ export default function ReviewView({
                             <p
                               className={`text-sm leading-relaxed whitespace-pre-wrap break-words ${
                                 week.summary
-                                  ? 'text-gray-200'
-                                  : 'text-gray-600'
+                                  ? 'text-fg-secondary'
+                                  : 'text-fg-faint'
                               }`}
                             >
                               {week.summary || '未入力'}
                             </p>
-                            <span className="shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 transition-opacity text-gray-500 group-hover:text-neon mt-0.5">
+                            <span className="shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 transition-opacity text-fg-subtle group-hover:text-neon mt-0.5">
                               <Edit2 className="w-4 h-4" />
                             </span>
                           </div>

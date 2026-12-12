@@ -976,7 +976,7 @@ function HomeContent() {
   // 7. Render (UI描画)
   // ============================================================================
 
-  if (isAuthChecking) return <div className="h-full bg-black" />;
+  if (isAuthChecking) return <div className="h-full bg-canvas" />;
   if (!isAuthenticated) {
     return (
       <AuthView
@@ -992,7 +992,7 @@ function HomeContent() {
   return (
       <div
         id="appwindow"
-        className="flex h-full overflow-hidden text-gray-200 relative bg-black"
+        className="flex h-full overflow-hidden text-fg-secondary relative bg-canvas"
       >
         <AlarmHandler
           appSettings={appSettings}

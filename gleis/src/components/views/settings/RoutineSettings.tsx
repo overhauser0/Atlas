@@ -311,9 +311,9 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
     if (!is_active)
       return {
         color: 'white',
-        text: 'text-white/10',
-        bg: 'bg-white/5',
-        border: 'border-white/10',
+        text: 'text-fg/20',
+        bg: 'bg-surface-subtle',
+        border: 'border-line',
       };
     return frequency === 'monthly'
       ? {
@@ -333,7 +333,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
   return (
     <>
       {isLoading ? (
-        <div className="p-8 text-sm text-gray-500 text-center noir-glass rounded-2xl border border-white/5">
+        <div className="p-8 text-sm text-fg-subtle text-center noir-glass rounded-2xl border border-line-subtle">
           Loading routines...
         </div>
       ) : (
@@ -345,16 +345,16 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
             {/* =========================================
               Top Section: Weekly & Nth Weekday Grid
             ========================================= */}
-            <div className="noir-glass rounded-2xl border border-white/5 flex flex-col gap-3">
+            <div className="noir-glass rounded-2xl border border-line-subtle flex flex-col gap-3">
               <div className="overflow-x-auto noir-scrollbar pb-1">
                 <div className="w-max">
                   {/* Header Row */}
-                  <div className="grid grid-cols-[80px_repeat(7,100px)] md:grid-cols-[80px_repeat(7,140px)] bg-white/5 border-b border-white/10 text-xs font-bold text-gray-400">
-                    <div className="p-2 text-center border-r border-white/10"></div>
+                  <div className="grid grid-cols-[80px_repeat(7,100px)] md:grid-cols-[80px_repeat(7,140px)] bg-surface-subtle border-b border-line text-xs font-bold text-fg-muted">
+                    <div className="p-2 text-center border-r border-line"></div>
                     {DAYS.map((d) => (
                       <div
                         key={d.value}
-                        className="p-2 text-center border-r border-white/10 last:border-r-0 uppercase tracking-wider"
+                        className="p-2 text-center border-r border-line last:border-r-0 uppercase tracking-wider"
                       >
                         {d.label}
                       </div>
@@ -365,10 +365,10 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                   {GRID_ROWS.map((row, rowIndex) => (
                     <div
                       key={row.id}
-                      className="grid grid-cols-[80px_repeat(7,100px)] md:grid-cols-[80px_repeat(7,140px)] border-b border-white/10 last:border-b-0"
+                      className="grid grid-cols-[80px_repeat(7,100px)] md:grid-cols-[80px_repeat(7,140px)] border-b border-line last:border-b-0"
                     >
                       {/* Row Label */}
-                      <div className="p-2 flex items-center justify-center font-bold text-[10px] text-gray-400 border-r border-white/10 bg-white/2 uppercase text-center tracking-wider leading-tight">
+                      <div className="p-2 flex items-center justify-center font-bold text-[10px] text-fg-muted border-r border-line bg-surface-faint uppercase text-center tracking-wider leading-tight">
                         {row.label}
                       </div>
                       {/* Cells */}
@@ -381,7 +381,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                         return (
                           <div
                             key={day.value}
-                            className="p-1.5 border-r border-white/10 last:border-r-0 min-h-15 group flex flex-col gap-1.5 hover:bg-white/2 transition-colors relative"
+                            className="p-1.5 border-r border-line last:border-r-0 min-h-15 group flex flex-col gap-1.5 hover:bg-surface-faint transition-colors relative"
                           >
                             {cellRoutines.map((r) => {
                               const theme = getTheme(r.frequency, r.is_active);
@@ -402,7 +402,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                                     </div>
                                     {r.source === 'NOTION' && (
                                       <span
-                                        className="shrink-0 rounded bg-white/10 border border-white/15 px-1 py-px font-mono text-[8px] font-bold text-gray-200 leading-none"
+                                        className="shrink-0 rounded bg-surface-hover border border-line-strong px-1 py-px font-mono text-[8px] font-bold text-fg-secondary leading-none"
                                         title="作成先: NOTION"
                                       >
                                         N
@@ -423,7 +423,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                             {/* Quick Add Button */}
                             <button
                               onClick={() => handleQuickAdd(row, day.value)}
-                              className="mt-auto mx-auto w-6 h-6 rounded-full bg-white/5 hover:bg-white/20 text-gray-500 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all border border-dashed border-white/20"
+                              className="mt-auto mx-auto w-6 h-6 rounded-full bg-surface-subtle hover:bg-surface-strong text-fg-subtle hover:text-fg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all border border-dashed border-line-strong"
                             >
                               <Plus className="w-3.5 h-3.5" />
                             </button>
@@ -444,18 +444,18 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
             <h2 className="flex items-center gap-2 px-1 noir-label">
               <Calendar className="w-4 h-4" /> Day Task
             </h2>
-            <div className="noir-glass rounded-2xl border border-white/5 p-4 flex flex-col gap-4">
+            <div className="noir-glass rounded-2xl border border-line-subtle p-4 flex flex-col gap-4">
               <div className="flex items-center justify-between px-1">
                 <button
                   onClick={handleAddDateRoutine}
-                  className="text-xs flex items-center gap-1 font-bold text-sky-500 hover:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 rounded-lg transition-colors border border-sky-500/20 uppercase tracking-wider"
+                  className="text-xs flex items-center gap-1 font-bold text-sky-500 hover:text-status-info bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 rounded-lg transition-colors border border-sky-500/20 uppercase tracking-wider"
                 >
                   <Plus className="w-3 h-3" /> Add Day Task
                 </button>
               </div>
 
               {dateRoutines.length === 0 ? (
-                <div className="text-xs text-gray-500 p-4 text-center">
+                <div className="text-xs text-fg-subtle p-4 text-center">
                   No Day Tasks
                 </div>
               ) : (
@@ -464,9 +464,9 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                     <button
                       key={r.id}
                       onClick={() => handleEdit(r)}
-                      className="flex items-center bg-black/40 border border-sky-500/20 rounded-xl p-3 hover:bg-white/5 hover:border-sky-500/50 transition-all text-left"
+                      className="flex items-center bg-inset border border-sky-500/20 rounded-xl p-3 hover:bg-surface-subtle hover:border-sky-500/50 transition-all text-left"
                     >
-                      <div className="w-12 shrink-0 text-center border-r border-white/10 pr-3">
+                      <div className="w-12 shrink-0 text-center border-r border-line pr-3">
                         <div className="text-2xl font-black text-sky-500 tracking-tighter">
                           {r.day}
                         </div>
@@ -477,13 +477,13 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                       <div className="flex-1 pl-3 min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <div
-                            className={`text-sm font-bold text-gray-200 truncate ${!r.is_active && 'opacity-40 line-through'}`}
+                            className={`text-sm font-bold text-fg-secondary truncate ${!r.is_active && 'opacity-40 line-through'}`}
                           >
                             {r.title}
                           </div>
                           {r.source === 'NOTION' && (
                             <span
-                              className="shrink-0 rounded bg-white/10 border border-white/15 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-gray-200 leading-none"
+                              className="shrink-0 rounded bg-surface-hover border border-line-strong px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-fg-secondary leading-none"
                               title="作成先: NOTION"
                             >
                               NOTION
@@ -491,7 +491,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                           )}
                         </div>
                         {r.parent_id && (
-                          <div className="mt-0.5 flex items-center gap-1 text-[10px] text-violet-400 truncate">
+                          <div className="mt-0.5 flex items-center gap-1 text-[10px] text-status-violet truncate">
                             <FolderKanban className="w-3 h-3 shrink-0" />
                             <span className="truncate">
                               {taskTitleById.get(r.parent_id) ?? r.parent_id}
@@ -499,7 +499,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                           </div>
                         )}
                         {r.note && (
-                          <div className="text-[10px] text-gray-500 truncate mt-0.5">
+                          <div className="text-[10px] text-fg-subtle truncate mt-0.5">
                             {r.note}
                           </div>
                         )}
@@ -517,10 +517,10 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
           Edit/Create Modal
       ========================================= */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-[#111] border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between p-4 border-b border-white/5 bg-white/2">
-              <h3 className="font-bold text-white flex items-center gap-2 text-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-backdrop backdrop-blur-sm">
+          <div className="w-full max-w-md noir-subglass rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-4 border-b border-line-subtle bg-surface-faint">
+              <h3 className="font-bold text-fg flex items-center gap-2 text-sm">
                 {isCreating ? (
                   <Plus className="w-4 h-4 text-emerald-500" />
                 ) : (
@@ -530,7 +530,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
               </h3>
               <button
                 onClick={handleCloseModal}
-                className="text-gray-400 hover:text-white transition-colors"
+                className="text-fg-muted hover:text-fg transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -538,8 +538,8 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
 
             <div className="p-5 space-y-4 overflow-y-auto max-h-[70vh] noir-scrollbar">
               {/* Context Info (Read Only appearance for matrix context) */}
-              <div className="flex gap-4 text-sm font-mono text-gray-400  p-2.5 border-b border-white/5">
-                <span className="uppercase text-white/70 font-bold">
+              <div className="flex gap-4 text-sm font-mono text-fg-muted  p-2.5 border-b border-line-subtle">
+                <span className="uppercase text-fg/70 font-bold">
                   {editData.frequency}
                 </span>
                 {editData.frequency === 'weekly' ? (
@@ -560,7 +560,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                           day: Number(e.target.value),
                         })
                       }
-                      className="bg-transparent border-b border-white/20 w-10 text-center text-white focus:border-sky-500 outline-none px-1"
+                      className="bg-transparent border-b border-line-strong w-10 text-center text-fg focus:border-sky-500 outline-none px-1"
                     />
                     <span>of month</span>
                   </div>
@@ -573,10 +573,10 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-400">
+                <label className="text-xs font-medium text-fg-muted">
                   Source
                 </label>
-                <div className="flex gap-2 p-1 bg-black/50 rounded-xl border border-white/10">
+                <div className="flex gap-2 p-1 bg-inset rounded-xl border border-line">
                   {(['LOCAL', 'NOTION'] as const).map((src) => {
                     const isSelected = (editData.source ?? 'LOCAL') === src;
                     return (
@@ -589,9 +589,9 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                         className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold tracking-[0.2em] transition-all ${
                           isSelected
                             ? src === 'NOTION'
-                              ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-sm'
-                              : 'bg-white/10 text-white shadow-sm'
-                            : 'text-gray-500 hover:text-gray-300'
+                              ? 'bg-sky-500/20 text-status-info border border-sky-500/30 shadow-sm'
+                              : 'bg-surface-hover text-fg shadow-sm'
+                            : 'text-fg-subtle hover:text-fg-secondary'
                         }`}
                       >
                         {src}
@@ -602,7 +602,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-400">
+                <label className="text-xs font-medium text-fg-muted">
                   Title <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -612,7 +612,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                     setEditData({ ...editData, title: e.target.value })
                   }
                   placeholder="Task Name (例: 締め作業 { yymm })"
-                  className="w-full bg-black/50 border border-white/10 rounded-lg py-2.5 px-3 text-white text-sm focus:border-emerald-500/50 outline-none transition-colors"
+                  className="w-full bg-inset border border-line rounded-lg py-2.5 px-3 text-fg text-sm focus:border-emerald-500/50 outline-none transition-colors"
                   autoFocus
                 />
                 {titlePreview && (
@@ -621,7 +621,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                  <span className="text-[10px] text-gray-500 mr-0.5">
+                  <span className="text-[10px] text-fg-subtle mr-0.5">
                     日付差込:
                   </span>
                   {QUICK_DATE_TOKENS.map((token) => (
@@ -636,7 +636,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                             : token,
                         }))
                       }
-                      className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-gray-300 hover:border-emerald-500/40 hover:text-emerald-300 transition-colors"
+                      className="rounded border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary hover:border-emerald-500/40 hover:text-status-success transition-colors"
                       title={`Title に ${token} を挿入（Note / URL でも使用可）`}
                     >
                       {token}
@@ -646,7 +646,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-400">
+                <label className="text-xs font-medium text-fg-muted">
                   Note
                 </label>
                 <input
@@ -656,12 +656,12 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                     setEditData({ ...editData, note: e.target.value })
                   }
                   placeholder="Optional details"
-                  className="w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm focus:border-emerald-500/50 outline-none transition-colors"
+                  className="w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm focus:border-emerald-500/50 outline-none transition-colors"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-400">URL</label>
+                <label className="text-xs font-medium text-fg-muted">URL</label>
                 <input
                   type="text"
                   value={editData.url || ''}
@@ -669,12 +669,12 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                     setEditData({ ...editData, url: e.target.value })
                   }
                   placeholder="https://..."
-                  className="w-full bg-black/50 border border-white/10 rounded-lg py-2 px-3 text-white text-sm font-mono focus:border-emerald-500/50 outline-none transition-colors"
+                  className="w-full bg-inset border border-line rounded-lg py-2 px-3 text-fg text-sm font-mono focus:border-emerald-500/50 outline-none transition-colors"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-400">
+                <label className="text-xs font-medium text-fg-muted">
                   Parent Project
                 </label>
                 <div className="flex items-center gap-2">
@@ -684,15 +684,15 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                       setParentSearchQuery('');
                       setIsParentSelectorOpen(true);
                     }}
-                    className={`flex-1 min-w-0 flex items-center gap-2 bg-black/50 border rounded-lg py-2 px-3 text-sm text-left transition-colors ${
+                    className={`flex-1 min-w-0 flex items-center gap-2 bg-inset border rounded-lg py-2 px-3 text-sm text-left transition-colors ${
                       editData.parent_id
-                        ? 'border-violet-500/40 text-violet-300 hover:border-violet-400'
-                        : 'border-white/10 text-gray-500 hover:text-gray-300 hover:border-white/20'
+                        ? 'border-violet-500/40 text-status-violet hover:border-violet-400'
+                        : 'border-line text-fg-subtle hover:text-fg-secondary hover:border-line-strong'
                     }`}
                   >
                     <FolderKanban
                       className={`w-4 h-4 shrink-0 ${
-                        editData.parent_id ? 'text-violet-400' : 'text-gray-500'
+                        editData.parent_id ? 'text-status-violet' : 'text-fg-subtle'
                       }`}
                     />
                     <span className="truncate">
@@ -707,7 +707,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                       }
                       title="プロジェクト設定を解除"
                       aria-label="プロジェクト設定を解除"
-                      className="p-2 rounded-lg border border-white/10 bg-black/50 text-gray-400 hover:text-red-400 hover:border-red-400/30 transition-colors shrink-0"
+                      className="p-2 rounded-lg border border-line bg-inset text-fg-muted hover:text-status-danger hover:border-red-400/30 transition-colors shrink-0"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -716,7 +716,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
               </div>
 
               <div className="flex gap-2 pt-2">
-                <label className="text-sm text-gray-300 cursor-pointer">
+                <label className="text-sm text-fg-secondary cursor-pointer">
                   Active
                 </label>
                 <ToggleSwitch
@@ -728,11 +728,11 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
               </div>
             </div>
 
-            <div className="p-4 border-t border-white/5 bg-white/2 flex justify-between items-center">
+            <div className="p-4 border-t border-line-subtle bg-surface-faint flex justify-between items-center">
               {!isCreating && editData.id ? (
                 <button
                   onClick={() => handleDelete(editData.id!)}
-                  className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                  className="p-2 text-fg-muted hover:text-status-danger hover:bg-red-400/10 rounded-lg transition-colors"
                   title="Delete"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -743,7 +743,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
               <div className="flex gap-2">
                 <button
                   onClick={handleCloseModal}
-                  className="px-4 py-2 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                  className="px-4 py-2 text-xs font-bold text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg transition-colors"
                 >
                   Cancel
                 </button>
@@ -772,7 +772,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
           onClose={() => setIsParentSelectorOpen(false)}
         />
       )}
-      <div className="text-sm font-medium text-gray-500 px-1">
+      <div className="text-sm font-medium text-fg-subtle px-1">
         Tasks are generated every Monday at 9:00 AM.
       </div>
     </>

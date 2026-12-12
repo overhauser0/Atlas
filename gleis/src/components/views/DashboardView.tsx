@@ -229,7 +229,7 @@ export default function DashboardView({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full w-full text-gray-400 animate-pulse">
+      <div className="flex items-center justify-center h-full w-full text-fg-muted animate-pulse">
         Loading Dashboard...
       </div>
     );
@@ -257,12 +257,12 @@ export default function DashboardView({
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-neon/30 bg-neon/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-neon">
-                <span className="h-1.5 w-1.5 rounded-full bg-neon shadow-[0_0_8px_#0070f3]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-neon shadow-accent-sm" />
                 {greeting.badge}
               </span>
               {appSettings.alarmTime && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-gray-300">
-                  <Clock className="h-3 w-3 text-rose-400" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-1 font-mono text-[10px] text-fg-secondary">
+                  <Clock className="h-3 w-3 text-status-danger" />
                   {appSettings.alarmTime}
                 </span>
               )}
@@ -272,7 +272,7 @@ export default function DashboardView({
               <button
                 type="button"
                 onClick={onNotionSync}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-gray-300 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-2.5 py-1.5 text-xs text-fg-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-fg"
                 title="Notionと同期"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -281,7 +281,7 @@ export default function DashboardView({
               <button
                 type="button"
                 onClick={() => openTaskModal({ start_date: data.todayKey })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-neon px-3 py-1.5 text-xs font-semibold text-white shadow-[0_0_14px_rgba(0,112,243,0.35)] transition-all hover:brightness-110 active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-neon px-3 py-1.5 text-xs font-semibold text-on-accent shadow-accent-md transition-all hover:brightness-110 active:scale-95"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>New Task</span>
@@ -291,30 +291,30 @@ export default function DashboardView({
 
           {/* Center Focus Spotlight */}
           {hasActiveFocusSession && focusSession.task ? (
-            <div className="relative z-10 rounded-2xl border border-neon/30 bg-black/40 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="relative z-10 rounded-2xl border border-neon/30 bg-inset p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-md bg-neon/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-neon">
                     <Timer className="h-3 w-3" />
                     {focusSession.mode === 'pomodoro' ? 'Pomodoro' : 'Stopwatch'}
                   </span>
-                  <span className="text-[11px] text-gray-400">
+                  <span className="text-[11px] text-fg-muted">
                     {focusSession.isActive ? 'フォーカス実行中' : '一時停止中'}
                   </span>
                 </div>
-                <p className="truncate text-lg font-semibold text-white">
+                <p className="truncate text-lg font-semibold text-fg">
                   {focusSession.task.title || 'Focus Session'}
                 </p>
               </div>
 
               <div className="flex items-center gap-3 shrink-0">
-                <span className="font-mono text-2xl font-bold tracking-wider text-white tabular-nums">
+                <span className="font-mono text-2xl font-bold tracking-wider text-fg tabular-nums">
                   {formatFocusTime(focusSession.seconds)}
                 </span>
                 <button
                   type="button"
                   onClick={focusSession.toggleRunning}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-neon text-white shadow-[0_0_16px_rgba(0,112,243,0.45)] transition-transform hover:scale-105 active:scale-95"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-neon text-on-accent shadow-accent-md transition-transform hover:scale-105 active:scale-95"
                   aria-label={focusSession.isActive ? 'Pause focus' : 'Resume focus'}
                 >
                   {focusSession.isActive ? (
@@ -326,7 +326,7 @@ export default function DashboardView({
                 <button
                   type="button"
                   onClick={focusSession.restoreFocus}
-                  className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-gray-200 transition-colors hover:bg-white/10"
+                  className="rounded-xl border border-line bg-surface-subtle px-3 py-2 text-xs font-medium text-fg-secondary transition-colors hover:bg-surface-hover"
                 >
                   Open
                 </button>
@@ -335,30 +335,30 @@ export default function DashboardView({
           ) : heroTask ? (
             <div className="relative z-10 space-y-3">
               <div>
-                <p className="text-xs font-medium text-gray-400">
+                <p className="text-xs font-medium text-fg-muted">
                   {greeting.headline}
                 </p>
-                <p className="mt-0.5 text-[11px] text-gray-500">
+                <p className="mt-0.5 text-[11px] text-fg-subtle">
                   {greeting.subline}
                 </p>
               </div>
 
               <div
                 onClick={() => openTaskModal(heroTask)}
-                className="group cursor-pointer rounded-2xl border border-white/10 bg-black/35 p-4 transition-all hover:border-neon/40 hover:bg-black/50 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                className="group cursor-pointer rounded-2xl border border-line bg-inset-subtle p-4 transition-all hover:border-neon/40 hover:bg-inset flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-400">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-fg-muted">
                       Up Next
                     </span>
                     {isTaskHappeningNow(heroTask, now) && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-status-success">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         Now
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-gray-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-2 py-0.5 text-[10px] font-medium text-fg-secondary">
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${getStatusColor(heroTask.status)}`}
                       />
@@ -377,7 +377,7 @@ export default function DashboardView({
                       </span>
                     )}
                   </div>
-                  <h2 className="truncate text-lg font-semibold text-white group-hover:text-neon transition-colors">
+                  <h2 className="truncate text-lg font-semibold text-fg group-hover:text-neon transition-colors">
                     {heroTask.title}
                   </h2>
                 </div>
@@ -388,7 +388,7 @@ export default function DashboardView({
                     e.stopPropagation();
                     onStartFocus(heroTask);
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-neon/40 bg-neon/15 px-4 py-2.5 text-xs font-semibold text-white transition-all hover:bg-neon hover:shadow-[0_0_18px_rgba(0,112,243,0.4)] active:scale-95 shrink-0"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-neon/40 bg-neon/15 px-4 py-2.5 text-xs font-semibold text-neon transition-all hover:bg-neon hover:text-on-accent hover:shadow-accent-md active:scale-95 shrink-0"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                   <span>Start Focus</span>
@@ -398,21 +398,21 @@ export default function DashboardView({
           ) : (
             <div className="relative z-10 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-400">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-status-success">
                   <Sparkles className="h-3.5 w-3.5" />
                   All Clear Today
                 </div>
-                <p className="text-base font-semibold text-white">
+                <p className="text-base font-semibold text-fg">
                   今日の未完了タスクはすべて片付いています
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-fg-muted">
                   先取りして明日のタスクを進めるか、新しいアイデアをメモしましょう。
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('weekly')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-gray-200 transition-colors hover:bg-white/10 shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-3.5 py-2 text-xs font-medium text-fg-secondary transition-colors hover:bg-surface-hover shrink-0"
               >
                 <span>Weeklyを見る</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -421,30 +421,30 @@ export default function DashboardView({
           )}
 
           {/* Footer Quick Pulse */}
-          <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/5 pt-3 text-xs text-gray-400">
+          <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-subtle pt-3 text-xs text-fg-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-purple-500" />
               Going{' '}
-              <strong className="font-mono text-gray-200">
+              <strong className="font-mono text-fg-secondary">
                 {data.goingCount}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-gray-500" />
+              <Clock className="h-3.5 w-3.5 text-fg-subtle" />
               Timed{' '}
-              <strong className="font-mono text-gray-200">
+              <strong className="font-mono text-fg-secondary">
                 {data.todayTimedTasks.length}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="h-3.5 w-3.5 text-gray-500" />
+              <CalendarDays className="h-3.5 w-3.5 text-fg-subtle" />
               Next 7d{' '}
-              <strong className="font-mono text-gray-200">
+              <strong className="font-mono text-fg-secondary">
                 {data.upcomingCount}
               </strong>
             </span>
             {unreadNotificationsCount > 0 && (
-              <span className="ml-auto inline-flex items-center gap-1.5 text-amber-400">
+              <span className="ml-auto inline-flex items-center gap-1.5 text-status-warning">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
                 未読通知 {unreadNotificationsCount}
               </span>
@@ -460,14 +460,14 @@ export default function DashboardView({
           className="md:col-span-5 flex flex-col justify-between gap-4 min-h-[228px]"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-[0.18em] text-gray-400 flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.18em] text-fg-muted flex items-center gap-2">
               <Flame className="h-3.5 w-3.5 text-neon" />
               Daily Momentum
             </span>
             <button
               type="button"
               onClick={() => onOpenStats(now)}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 transition-colors hover:text-neon"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-fg-muted transition-colors hover:text-neon"
             >
               <span>Today&apos;s Log</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -487,7 +487,7 @@ export default function DashboardView({
                   cy="50"
                   r={ringRadius}
                   fill="none"
-                  stroke="rgba(255,255,255,0.08)"
+                  stroke="var(--theme-chart-grid)"
                   strokeWidth="8"
                 />
                 <circle
@@ -495,22 +495,22 @@ export default function DashboardView({
                   cy="50"
                   r={ringRadius}
                   fill="none"
-                  stroke="var(--color-neon, #0070f3)"
+                  stroke="var(--theme-accent)"
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
                   className="transition-all duration-700 ease-out"
                   style={{
-                    filter: 'drop-shadow(0 0 6px rgba(0, 112, 243, 0.55))',
+                    filter: 'var(--theme-accent-drop-shadow)',
                   }}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-mono text-2xl font-black text-white tabular-nums leading-none">
+                <span className="font-mono text-2xl font-black text-fg tabular-nums leading-none">
                   {data.todayCompletionRate}%
                 </span>
-                <span className="mt-1 font-mono text-[10px] text-gray-400">
+                <span className="mt-1 font-mono text-[10px] text-fg-muted">
                   {data.todayCompletedTasks.length}/{data.todayTotalCount}
                 </span>
               </div>
@@ -518,11 +518,11 @@ export default function DashboardView({
 
             {/* Side KPI Mini Grid */}
             <div className="grid grid-cols-2 gap-2.5 w-full flex-1 min-w-0">
-              <div className="rounded-xl border border-white/5 bg-black/30 p-3">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+              <div className="rounded-xl border border-line-subtle bg-inset-subtle p-3">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
                   Remaining
                 </div>
-                <div className="mt-1 font-mono text-xl font-bold text-white tabular-nums">
+                <div className="mt-1 font-mono text-xl font-bold text-fg tabular-nums">
                   {data.todayActiveTasks.length}
                 </div>
               </div>
@@ -531,14 +531,14 @@ export default function DashboardView({
                 className={`rounded-xl border p-3 ${
                   overdueTasks.length > 0
                     ? 'border-amber-500/30 bg-amber-500/10'
-                    : 'border-white/5 bg-black/30'
+                    : 'border-line-subtle bg-inset-subtle'
                 }`}
               >
                 <div
                   className={`text-[10px] font-bold uppercase tracking-wider ${
                     overdueTasks.length > 0
-                      ? 'text-amber-400'
-                      : 'text-gray-500'
+                      ? 'text-status-warning'
+                      : 'text-fg-subtle'
                   }`}
                 >
                   Overdue
@@ -546,8 +546,8 @@ export default function DashboardView({
                 <div
                   className={`mt-1 font-mono text-xl font-bold tabular-nums ${
                     overdueTasks.length > 0
-                      ? 'text-amber-300'
-                      : 'text-emerald-400'
+                      ? 'text-status-warning'
+                      : 'text-status-success'
                   }`}
                 >
                   {overdueTasks.length}
@@ -555,12 +555,12 @@ export default function DashboardView({
               </div>
 
               {/* 7-Day Mini Spark Bars */}
-              <div className="col-span-2 rounded-xl border border-white/5 bg-black/30 px-3 py-2.5">
+              <div className="col-span-2 rounded-xl border border-line-subtle bg-inset-subtle px-3 py-2.5">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
                     7-Day Cleared
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-gray-300 tabular-nums">
+                  <span className="font-mono text-[11px] font-semibold text-fg-secondary tabular-nums">
                     {data.last7DaysTotal} tasks
                   </span>
                 </div>
@@ -588,12 +588,12 @@ export default function DashboardView({
                             <div
                               className={`w-full rounded-sm transition-all duration-300 ${
                                 point.isToday
-                                  ? 'bg-neon shadow-[0_0_8px_rgba(0,112,243,0.65)]'
+                                  ? 'bg-neon shadow-accent-sm'
                                   : point.count > 0
-                                    ? 'bg-white/25 group-hover:bg-neon/70'
+                                    ? 'bg-surface-strong group-hover:bg-neon/70'
                                     : point.isFuture
-                                      ? 'bg-white/[0.03] group-hover:bg-white/10'
-                                      : 'bg-white/5 group-hover:bg-white/15'
+                                      ? 'bg-surface-faint group-hover:bg-surface-hover'
+                                      : 'bg-surface-subtle group-hover:bg-surface-strong'
                               }`}
                               style={{ height: `${heightPct}%` }}
                             />
@@ -602,7 +602,7 @@ export default function DashboardView({
                             className={`font-mono text-[9px] leading-none ${
                               point.isToday
                                 ? 'text-neon font-bold'
-                                : 'text-gray-600'
+                                : 'text-fg-faint'
                             }`}
                           >
                             {point.weekday.slice(0, 1)}
@@ -626,17 +626,17 @@ export default function DashboardView({
         >
           <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2.5">
-              <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-gray-200 flex items-center gap-2">
+              <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-fg-secondary flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-neon" />
                 Today&apos;s Queue
               </h3>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] text-gray-300">
+              <span className="rounded-full bg-surface-hover px-2 py-0.5 font-mono text-[11px] text-fg-secondary">
                 {data.todayActiveTasks.length}
               </span>
             </div>
 
             {/* Segmented Filter Pills */}
-            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-1">
+            <div className="flex items-center gap-1 rounded-xl border border-line bg-inset p-1">
               {(
                 [
                   { id: 'all', label: 'All', count: data.todayActiveTasks.length },
@@ -661,8 +661,8 @@ export default function DashboardView({
                     onClick={() => setQueueFilter(tab.id)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors flex items-center gap-1.5 ${
                       isActive
-                        ? 'bg-white/15 text-white'
-                        : 'text-gray-400 hover:text-gray-200'
+                        ? 'bg-surface-strong text-fg'
+                        : 'text-fg-muted hover:text-fg-secondary'
                     }`}
                   >
                     <span>{tab.label}</span>
@@ -710,7 +710,7 @@ export default function DashboardView({
           className="md:col-span-5 flex flex-col gap-4 min-h-[340px] max-h-[460px]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-gray-200 flex items-center gap-2">
+            <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-fg-secondary flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-neon" />
               Upcoming 7 Days
             </h3>
@@ -718,14 +718,14 @@ export default function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('weekly')}
-                className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-gray-300 transition-colors hover:border-white/20 hover:text-white"
+                className="rounded-lg border border-line bg-surface-subtle px-2 py-1 text-[11px] text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
               >
                 Weekly
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('calendar')}
-                className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-gray-300 transition-colors hover:border-white/20 hover:text-white"
+                className="rounded-lg border border-line bg-surface-subtle px-2 py-1 text-[11px] text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
               >
                 Calendar
               </button>
@@ -740,19 +740,19 @@ export default function DashboardView({
               className="shrink-0 w-full text-left rounded-xl border border-sky-400/25 bg-sky-500/10 px-3.5 py-2.5 transition-all hover:border-sky-400/45 hover:bg-sky-500/15 flex items-center justify-between gap-3"
             >
               <div className="min-w-0 flex items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-sky-300">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-status-info">
                   <Video className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-status-info">
                     Next Meeting
                   </div>
-                  <div className="truncate text-xs font-semibold text-white">
+                  <div className="truncate text-xs font-semibold text-fg">
                     {data.nextMeeting.title}
                   </div>
                 </div>
               </div>
-              <div className="text-right font-mono text-[11px] text-sky-200 shrink-0">
+              <div className="text-right font-mono text-[11px] text-status-info shrink-0">
                 <div>{getDateShortString(data.nextMeeting.start_date)}</div>
                 {formatTaskTimeRange(
                   data.nextMeeting.start_time,
@@ -772,8 +772,8 @@ export default function DashboardView({
           {/* Day-Grouped Upcoming List */}
           <div className="flex-1 overflow-y-auto noir-scrollbar space-y-3.5 pr-1">
             {data.upcomingGroups.length === 0 ? (
-              <div className="flex h-44 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 px-4 text-center">
-                <p className="text-sm text-gray-400">
+              <div className="flex h-44 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-inset-subtle px-4 text-center">
+                <p className="text-sm text-fg-muted">
                   直近7日間に予定されているタスクはありません
                 </p>
               </div>
@@ -789,19 +789,19 @@ export default function DashboardView({
                         isDateDropTarget
                           ? 'border-neon'
                           : draggingTaskId
-                            ? 'border-dashed border-white/15'
+                            ? 'border-dashed border-line-strong'
                             : 'border-transparent'
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-gray-200">
+                        <span className="text-xs font-bold text-fg-secondary">
                           {group.dayLabel}
                         </span>
-                        <span className="font-mono text-[11px] text-gray-500">
+                        <span className="font-mono text-[11px] text-fg-subtle">
                           {group.shortDate}
                         </span>
                       </div>
-                      <span className="rounded-md bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-gray-400">
+                      <span className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
                         {group.relativeLabel}
                       </span>
                     </div>
@@ -819,7 +819,7 @@ export default function DashboardView({
                           task.end_time,
                         );
                         return timeRange ? (
-                          <span className="font-mono text-[10px] text-gray-400">
+                          <span className="font-mono text-[10px] text-fg-muted">
                             {timeRange}
                           </span>
                         ) : null;
@@ -840,9 +840,9 @@ export default function DashboardView({
           className="md:col-span-6 lg:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
         >
           <div className="flex items-center justify-between gap-2 shrink-0">
-            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-gray-300 flex items-center gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-fg-secondary flex items-center gap-2">
               {overdueTasks.length > 0 ? (
-                <AlertTriangle className="h-4 w-4 text-amber-400" />
+                <AlertTriangle className="h-4 w-4 text-status-warning" />
               ) : (
                 <Inbox className="h-4 w-4 text-neon" />
               )}
@@ -854,7 +854,7 @@ export default function DashboardView({
                 type="button"
                 disabled={isRescheduling}
                 onClick={() => void handleRescheduleClick()}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-status-warning transition-colors hover:bg-amber-500/20 disabled:opacity-50"
               >
                 <RotateCcw
                   className={`h-3 w-3 ${isRescheduling ? 'animate-spin' : ''}`}
@@ -867,11 +867,11 @@ export default function DashboardView({
           <div className="flex-1 overflow-y-auto noir-scrollbar space-y-2 pr-1">
             {overdueTasks.length === 0 &&
             data.unscheduledInboxTasks.length === 0 ? (
-              <div className="flex h-full min-h-[140px] flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 text-center px-3">
-                <p className="text-xs text-emerald-400 font-medium">
+              <div className="flex h-full min-h-[140px] flex-col items-center justify-center rounded-xl border border-dashed border-line bg-inset-subtle text-center px-3">
+                <p className="text-xs text-status-success font-medium">
                   期限切れ・未整理タスクはゼロです
                 </p>
-                <p className="mt-1 text-[11px] text-gray-500">
+                <p className="mt-1 text-[11px] text-fg-subtle">
                   クリーンな状態をキープできています
                 </p>
               </div>
@@ -888,7 +888,7 @@ export default function DashboardView({
                     getDragProps={(task) => getDragSourceProps(task.id)}
                     getDropProps={(task) => getDropTargetProps(task.id)}
                     renderTrailing={(task) => (
-                      <span className="font-mono text-[10px] text-amber-300">
+                      <span className="font-mono text-[10px] text-status-warning">
                         {getDateShortString(task.start_date)}
                       </span>
                     )}
@@ -905,7 +905,7 @@ export default function DashboardView({
                     getDragProps={(task) => getDragSourceProps(task.id)}
                     getDropProps={(task) => getDropTargetProps(task.id)}
                     renderTrailing={() => (
-                      <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gray-400">
+                      <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-fg-muted">
                         Inbox
                       </span>
                     )}
@@ -924,11 +924,11 @@ export default function DashboardView({
           className="md:col-span-6 lg:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
         >
           <div className="flex items-center justify-between shrink-0">
-            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-gray-300 flex items-center gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-fg-secondary flex items-center gap-2">
               <FolderKanban className="h-4 w-4 text-neon" />
               Active Projects
             </h3>
-            <span className="font-mono text-[11px] text-gray-500">
+            <span className="font-mono text-[11px] text-fg-subtle">
               {wrapperTasks.length}
             </span>
           </div>
@@ -952,14 +952,14 @@ export default function DashboardView({
           className="md:col-span-12 lg:col-span-4 flex flex-col gap-3.5 min-h-[240px] max-h-[320px]"
         >
           <div className="flex items-center justify-between shrink-0">
-            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-gray-300 flex items-center gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-fg-secondary flex items-center gap-2">
               <FileText className="h-4 w-4 text-neon" />
               Notes
             </h3>
             <button
               type="button"
               onClick={() => onNavigate('note')}
-              className="inline-flex items-center gap-1 text-[11px] text-gray-400 transition-colors hover:text-neon"
+              className="inline-flex items-center gap-1 text-[11px] text-fg-muted transition-colors hover:text-neon"
             >
               <span>All Notes</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -968,7 +968,7 @@ export default function DashboardView({
 
           <div className="flex-1 overflow-y-auto noir-scrollbar space-y-2 pr-1">
             {data.pinnedOrRecentNotes.length === 0 ? (
-              <div className="flex h-full min-h-[140px] items-center justify-center rounded-xl border border-dashed border-white/10 bg-black/20 text-xs text-gray-500">
+              <div className="flex h-full min-h-[140px] items-center justify-center rounded-xl border border-dashed border-line bg-inset-subtle text-xs text-fg-subtle">
                 ノートはまだありません
               </div>
             ) : (
@@ -977,18 +977,18 @@ export default function DashboardView({
                   key={note.id}
                   type="button"
                   onClick={() => onSelectNote(note)}
-                  className="w-full text-left rounded-xl border border-white/5 bg-black/30 px-3 py-2.5 transition-all hover:border-neon/30 hover:bg-white/[0.06]"
+                  className="w-full text-left rounded-xl border border-line-subtle bg-inset-subtle px-3 py-2.5 transition-all hover:border-neon/30 hover:bg-surface-subtle"
                 >
                   <div className="flex items-center gap-1.5">
                     {note.is_pinned && (
                       <Pin className="h-3 w-3 shrink-0 text-neon" />
                     )}
-                    <span className="truncate text-xs font-semibold text-gray-100">
+                    <span className="truncate text-xs font-semibold text-fg">
                       {note.title || 'Untitled Note'}
                     </span>
                   </div>
                   {note.content && (
-                    <p className="mt-1 truncate text-[11px] text-gray-500">
+                    <p className="mt-1 truncate text-[11px] text-fg-subtle">
                       {note.content.replace(/[#*`>\n]+/g, ' ').trim()}
                     </p>
                   )}

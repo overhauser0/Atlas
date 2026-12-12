@@ -145,7 +145,7 @@ export default function Tooltip({
           <div
             role="tooltip"
             style={{ top: coords.top, left: coords.left }}
-            className={`fixed z-[100] pointer-events-none px-2.5 py-1.5 bg-[#1a1a1a]/95 border border-white/15 text-gray-200 text-[11px] font-medium rounded-lg shadow-[0_6px_24px_rgba(0,0,0,0.85)] backdrop-blur-md whitespace-nowrap ${getTooltipTransformClass(
+            className={`fixed z-[100] pointer-events-none px-2.5 py-1.5 bg-popover/95 border border-line-strong text-fg-secondary text-[11px] font-medium rounded-lg shadow-lg backdrop-blur-md whitespace-nowrap ${getTooltipTransformClass(
               placement,
             )} ${contentClassName}`}
           >

@@ -559,10 +559,10 @@ export default function TaskModal({
         aria-expanded={isStatusMenuOpen}
         onClick={() => setIsStatusMenuOpen(!isStatusMenuOpen)}
         title="ステータス (Ctrl+DでDone)"
-        className={`w-full p-3 rounded-xl border bg-black/50 text-white flex items-center justify-between transition-colors focus:outline-none ${
+        className={`w-full p-3 rounded-xl border bg-inset text-fg flex items-center justify-between transition-colors focus:outline-none ${
           isStatusMenuOpen
             ? 'border-neon'
-            : 'border-white/10 hover:border-white/30'
+            : 'border-line hover:border-line-strong'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -574,7 +574,7 @@ export default function TaskModal({
           </span>
         </div>
         <ChevronDown
-          className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-300 ${
+          className={`w-4 h-4 text-fg-subtle shrink-0 transition-transform duration-300 ${
             isStatusMenuOpen ? 'rotate-180 text-neon' : ''
           }`}
         />
@@ -598,8 +598,8 @@ export default function TaskModal({
               }}
               className={`p-3 rounded-lg flex items-center gap-3 transition-all ${
                 editForm.status === s
-                  ? 'bg-white/10 text-white'
-                  : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-surface-hover text-fg'
+                  : 'text-fg-muted hover:bg-surface-subtle hover:text-fg'
               }`}
             >
               <div
@@ -708,7 +708,7 @@ export default function TaskModal({
   // ============================================================================
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-backdrop backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -757,7 +757,7 @@ export default function TaskModal({
         {/* === BODY === */}
         <div className="flex flex-col gap-4">
           {internalMode === 'create' && (
-            <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/5">
+            <div className="flex gap-2 p-1 bg-surface-subtle rounded-xl border border-line-subtle">
               {(['LOCAL', 'NOTION'] as const).map((src) => (
                 <button
                   key={src}
@@ -765,8 +765,8 @@ export default function TaskModal({
                   onClick={() => setEditForm({ ...editForm, source: src })}
                   className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold tracking-[0.2em] transition-all ${
                     editForm.source === src
-                      ? 'bg-white/10 text-white shadow-sm'
-                      : 'text-gray-500 hover:text-gray-300'
+                      ? 'bg-surface-hover text-fg shadow-sm'
+                      : 'text-fg-subtle hover:text-fg-secondary'
                   }`}
                 >
                   {src}
@@ -780,7 +780,7 @@ export default function TaskModal({
               <button
                 type="button"
                 onClick={() => openTaskModal(currentParentTask)}
-                className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-200 transition-all group"
+                className="flex items-center gap-1.5 text-xs font-medium text-fg-subtle hover:text-fg-secondary transition-all group"
                 title="親プロジェクトを開く"
               >
                 <CornerLeftUp className="w-3.5 h-3.5 text-orange-400 group-hover:-translate-y-0.5 group-hover:-translate-x-0.5 transition-transform duration-200" />
@@ -793,7 +793,7 @@ export default function TaskModal({
 
           <div className="relative flex-1">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Text className="h-4 w-4 text-gray-500" />
+              <Text className="h-4 w-4 text-fg-subtle" />
             </div>
             <input
               type="text"
@@ -801,7 +801,7 @@ export default function TaskModal({
               onChange={(e) =>
                 setEditForm({ ...editForm, title: e.target.value })
               }
-              className="w-full bg-black/50 border border-white/10 rounded-xl p-3 pl-9 text-white text-sm focus:border-neon focus:outline-none"
+              className="w-full bg-inset border border-line rounded-xl p-3 pl-9 text-fg text-sm focus:border-neon focus:outline-none"
               placeholder="Task title..."
               ref={titleInputRef}
             />
@@ -810,7 +810,7 @@ export default function TaskModal({
           <div className="flex items-center gap-3">
             <div className="relative flex flex-1">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Calendar className="h-4 w-4 text-gray-500" />
+                <Calendar className="h-4 w-4 text-fg-subtle" />
               </div>
               <input
                 type="date"
@@ -839,7 +839,7 @@ export default function TaskModal({
           <div className="flex flex-col gap-1 flex-1">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 pt-3 flex items-start pointer-events-none">
-                <MessageSquare className="h-4 w-4 text-gray-500" />
+                <MessageSquare className="h-4 w-4 text-fg-subtle" />
               </div>
               <textarea
                 value={editForm.note}
@@ -847,17 +847,17 @@ export default function TaskModal({
                   setEditForm({ ...editForm, note: e.target.value })
                 }
                 rows={2}
-                className={`w-full bg-black/50 border rounded-xl p-3 pl-9 text-white text-sm focus:outline-none resize-none noir-scrollbar ${
+                className={`w-full bg-inset border rounded-xl p-3 pl-9 text-fg text-sm focus:outline-none resize-none noir-scrollbar ${
                   isNoteTooLong
                     ? 'border-red-500/60 focus:border-red-400'
-                    : 'border-white/10 focus:border-neon'
+                    : 'border-line focus:border-neon'
                 }`}
                 placeholder="Note... (optional)"
               />
             </div>
             <div className="flex items-center justify-between gap-2 px-1">
               {isNoteTooLong ? (
-                <p role="alert" className="text-[11px] text-red-400">
+                <p role="alert" className="text-[11px] text-status-danger">
                   {PIECE_NOTE_MAX_LENGTH}文字以内にしてください
                   {isExistingNotionPiece ? '（詳細画面からBodyへ移動可）' : ''}
                 </p>
@@ -867,10 +867,10 @@ export default function TaskModal({
               <span
                 className={`font-mono text-[10px] ${
                   isNoteTooLong
-                    ? 'text-red-400 font-bold'
+                    ? 'text-status-danger font-bold'
                     : noteLength >= 800
-                      ? 'text-amber-400'
-                      : 'text-gray-500'
+                      ? 'text-status-warning'
+                      : 'text-fg-subtle'
                 }`}
               >
                 {noteLength} / {PIECE_NOTE_MAX_LENGTH}
@@ -882,7 +882,7 @@ export default function TaskModal({
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <LinkIcon className="h-4 w-4 text-gray-500" />
+                  <LinkIcon className="h-4 w-4 text-fg-subtle" />
                 </div>
                 <input
                   type="url"
@@ -893,7 +893,7 @@ export default function TaskModal({
                   onBlur={() => {
                     if (!editForm.url) setIsUrlInputOpen(false);
                   }}
-                  className="w-full bg-black/50 border border-white/10 rounded-xl py-3 pl-9 pr-3 text-white text-sm focus:border-neon focus:outline-none"
+                  className="w-full bg-inset border border-line rounded-xl py-3 pl-9 pr-3 text-fg text-sm focus:border-neon focus:outline-none"
                   placeholder="https://... (optional)"
                 />
               </div>
@@ -911,7 +911,7 @@ export default function TaskModal({
                           void onOpenDocumentOnPC(paperlessId);
                           onClose();
                         }}
-                        className="p-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl text-sky-400 hover:text-sky-300 transition-colors shrink-0"
+                        className="p-3 bg-surface-subtle border border-line hover:bg-surface-hover rounded-xl text-status-info hover:text-status-info transition-colors shrink-0"
                         title="PCで開く"
                         aria-label="PCで開く"
                       >
@@ -926,7 +926,7 @@ export default function TaskModal({
                       e.stopPropagation();
                       handleGleisLink(editForm.url, onClose);
                     }}
-                    className="p-3 bg-white/5 border border-white/10 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-colors shrink-0"
+                    className="p-3 bg-surface-subtle border border-line hover:bg-surface-hover rounded-xl text-fg-muted hover:text-fg transition-colors shrink-0"
                     title="開く"
                   >
                     <ExternalLink className="w-4 h-4" />
@@ -938,12 +938,12 @@ export default function TaskModal({
             <button
               type="button"
               onClick={() => setIsUrlInputOpen(true)}
-              className="self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-subtle border border-line text-xs text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
               aria-label="URLを追加"
             >
               <LinkIcon className="w-3.5 h-3.5" />
               URL
-              <span className="text-gray-500">+</span>
+              <span className="text-fg-subtle">+</span>
             </button>
           )}
 
@@ -951,7 +951,7 @@ export default function TaskModal({
             <div
               className={
                 totalCount > 0
-                  ? 'mt-6 border-t border-white/10 pt-4'
+                  ? 'mt-6 border-t border-line pt-4'
                   : 'flex justify-start'
               }
             >
@@ -960,32 +960,32 @@ export default function TaskModal({
                 onClick={() => onOpenProjectModal(task as Task)}
                 className={`flex items-center justify-between transition-colors group ${
                   totalCount > 0
-                    ? 'w-full p-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5'
-                    : 'gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-400 hover:text-white'
+                    ? 'w-full p-3 rounded-lg bg-surface-subtle hover:bg-surface-hover border border-line-subtle'
+                    : 'gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-subtle hover:bg-surface-hover border border-line text-xs text-fg-muted hover:text-fg'
                 }`}
               >
                 <div
                   className={`flex items-center gap-2 ${
                     totalCount > 0
-                      ? 'text-sm font-bold text-zinc-300 group-hover:text-white'
+                      ? 'text-sm font-bold text-fg-secondary group-hover:text-fg'
                       : ''
                   } transition-colors`}
                 >
                   <FolderKanban
                     className={`w-4 h-4 ${
-                      totalCount > 0 ? 'text-blue-400' : 'text-zinc-500'
+                      totalCount > 0 ? 'text-status-info' : 'text-fg-subtle'
                     }`}
                   />
                   Project Workspace
-                  {totalCount === 0 && <span className="text-zinc-500">+</span>}
+                  {totalCount === 0 && <span className="text-fg-subtle">+</span>}
                 </div>
 
                 {totalCount > 0 && (
                   <div
                     className={`text-xs font-mono px-2 py-1 rounded transition-colors ${
                       completedCount === totalCount
-                        ? 'bg-emerald-500/20 text-emerald-400'
-                        : 'bg-black/30 text-zinc-400 group-hover:text-zinc-300'
+                        ? 'bg-emerald-500/20 text-status-success'
+                        : 'bg-inset-subtle text-fg-muted group-hover:text-fg-secondary'
                     }`}
                   >
                     {completedCount} / {totalCount} Done
@@ -1003,7 +1003,7 @@ export default function TaskModal({
             isMovingNoteToBody || hasInvalidSchedule || isNoteTooLong
           }
           title="Save Task (Ctrl+Enter)"
-          className="w-full bg-neon text-white font-bold py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
+          className="w-full bg-neon text-on-accent font-bold py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
         >
           Save Task
         </button>
