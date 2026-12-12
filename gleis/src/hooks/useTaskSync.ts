@@ -45,10 +45,10 @@ export const useTaskSync = (
         const statuses = ['INBOX', 'Waiting', 'Going'];
 
         setTasks(
-          data.pieces.filter((t: Task) =>
-            t.source === 'LOCAL'
-              ? t.status !== 'Done'
-              : t.area === 'Work' && statuses.includes(t.status || ''),
+          data.pieces.filter(
+            (t: Task) =>
+              statuses.includes(t.status || '') &&
+              (t.source === 'LOCAL' || t.area === 'Work'),
           ),
         );
         setCompletedTasks(data.pieces.filter((t: Task) => t.status === 'Done'));

@@ -153,7 +153,13 @@ function HomeContent() {
   );
 
   const allTasks = useMemo(() => {
-    return [...tasks, ...completedTasks, ...wrapperTasks];
+    const taskMap = new Map<string, Task>();
+    for (const task of [...tasks, ...completedTasks, ...wrapperTasks]) {
+      if (!taskMap.has(task.id)) {
+        taskMap.set(task.id, task);
+      }
+    }
+    return Array.from(taskMap.values());
   }, [tasks, completedTasks, wrapperTasks]);
 
   const {
