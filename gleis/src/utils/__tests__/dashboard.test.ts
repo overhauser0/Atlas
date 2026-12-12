@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LocalNote, Task } from '../../types';
 import {
   buildDashboardData,
+  buildQuickNotePayload,
   formatTaskTimeRange,
   getDashboardGreeting,
   isTaskHappeningNow,
@@ -230,5 +231,42 @@ describe('dashboard utilities', () => {
       'n-pinned',
       'n-recent',
     ]);
+  });
+
+  it('builds quick note payloads from explicit title or first line of content', () => {
+    expect(buildQuickNotePayload('   ', '\n  ')).toBeNull();
+
+    expect(buildQuickNotePayload('会議メモ', '  アクション項目  ')).toEqual({
+      title: '会議メモ',
+      content: 'アクション項目',
+    });
+
+    expect(buildQuickNotePayload('タイトルのみ', '')).toEqual({
+      title: 'タイトルのみ',
+      content: '',
+    });
+
+    expect(
+      buildQuickNotePayload('', '\n- [ ] 牛乳を買う\n- パンも買う'),
+    ).toEqual({
+      title: '牛乳を買う',
+      content: '- [ ] 牛乳を買う\n- パンも買う',
+    });
+
+    expect(buildQuickNotePayload('', '## 振り返りメモ\n詳細')).toEqual({
+      title: '振り返りメモ',
+      content: '## 振り返りメモ\n詳細',
+    });
+
+    const longLine = 'あ'.repeat(45);
+    expect(buildQuickNotePayload('', longLine)).toEqual({
+      title: `${'あ'.repeat(40)}…`,
+      content: longLine,
+    });
+
+    expect(buildQuickNotePayload('', '#   ')).toEqual({
+      title: 'Quick Note',
+      content: '#',
+    });
   });
 });

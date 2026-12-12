@@ -30,6 +30,59 @@ export interface DailyCompletionPoint {
   isFuture: boolean;
 }
 
+export interface QuickNotePayload {
+  title: string;
+  content: string;
+}
+
+const MAX_QUICK_NOTE_TITLE_LENGTH = 40;
+
+/**
+ * クイックノート入力から POST /notes 用のペイロードを組み立てる。
+ * タイトル省略時は本文の最初の非空行から Markdown 記号を除去して自動生成する。
+ */
+export const buildQuickNotePayload = (
+  titleInput: string,
+  contentInput: string,
+): QuickNotePayload | null => {
+  const trimmedTitle = titleInput.trim();
+  const trimmedContent = contentInput.trim();
+
+  if (!trimmedTitle && !trimmedContent) {
+    return null;
+  }
+
+  if (trimmedTitle) {
+    return {
+      title: trimmedTitle,
+      content: trimmedContent,
+    };
+  }
+
+  const firstLine = trimmedContent
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+
+  const cleaned = (firstLine ?? '')
+    .replace(/^(?:[#>*+-]+(?:\s+(?:\[[ xX]\](?:\s+|$))?|$)|\d+\.(?:\s+|$))/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const chars = Array.from(cleaned);
+  const derivedTitle =
+    chars.length === 0
+      ? 'Quick Note'
+      : chars.length <= MAX_QUICK_NOTE_TITLE_LENGTH
+        ? cleaned
+        : `${chars.slice(0, MAX_QUICK_NOTE_TITLE_LENGTH).join('').trimEnd()}…`;
+
+  return {
+    title: derivedTitle,
+    content: trimmedContent,
+  };
+};
+
 export interface DashboardData {
   todayKey: string;
   todayActiveTasks: Task[];

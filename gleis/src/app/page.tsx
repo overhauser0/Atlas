@@ -53,6 +53,7 @@ import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocke
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import { parseGleisLink } from '@/utils/scheme';
 import { canAssignTaskParent, getPieceDateRangeUpdate } from '@/utils/task';
+import type { QuickNotePayload } from '@/utils/dashboard';
 import {
   formatPaperlessUploadToast,
   partitionPaperlessUploadFiles,
@@ -559,6 +560,48 @@ function HomeContent() {
     setStatsTargetDate(date);
     setIsStatsOpen(true);
   }, []);
+
+  const handleQuickCreateNote = useCallback(
+    async (payload: QuickNotePayload): Promise<LocalNote | null> => {
+      incrementRequest();
+      try {
+        const response = await atlasFetch('/notes', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: payload.title,
+            content: payload.content,
+            url: '',
+          }),
+        });
+        if (!response.ok) {
+          throw new Error(`Failed to create note (${response.status})`);
+        }
+        const createdNote = (await response.json()) as LocalNote;
+        await fetchNotes();
+        addToast(`「${createdNote.title}」をノートに保存しました`, 'info', {
+          label: '開く',
+          onClick: () => {
+            setSelectedNote(createdNote);
+            handleViewChange('note');
+          },
+        });
+        return createdNote;
+      } catch (error) {
+        console.error('Quick note creation failed:', error);
+        addToast('ノートの作成に失敗しました', 'alert');
+        return null;
+      } finally {
+        decrementRequest();
+      }
+    },
+    [
+      incrementRequest,
+      decrementRequest,
+      fetchNotes,
+      addToast,
+      handleViewChange,
+    ],
+  );
 
   const handleQuickCompleteTask = useCallback(
     async (task: Task) => {
@@ -1193,10 +1236,7 @@ function HomeContent() {
                 onRescheduleOverdue={handleRescheduleOverdue}
                 onOpenStats={handleOpenStats}
                 onNavigate={handleViewChange}
-                onSelectNote={(note) => {
-                  setSelectedNote(note);
-                  handleViewChange('note');
-                }}
+                onCreateQuickNote={handleQuickCreateNote}
                 onNotionSync={() => void handleNotionSync(true)}
               />
             )}
