@@ -17,7 +17,6 @@ import {
   useTaskNestDrag,
 } from '@/hooks/useTaskNestDrag';
 
-// カンバンで表示するステータスに 'Done' を追加
 const KANBAN_COLUMNS = ['INBOX', 'Waiting', 'Going', 'Done'] as const;
 
 interface Props {
