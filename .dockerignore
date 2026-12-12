@@ -3,7 +3,8 @@
 pgdata
 postgres
 docs
-atlas-server
+atlas-server/dist
+atlas-server/src/__tests__
 **/node_modules
 **/.next
 .env
