@@ -18,10 +18,13 @@ import {
   FilePlus2,
   FileText,
   ArrowUpRight,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import type { AppSettings, LocalNote } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { useToast } from '@/components/ui/Toast';
+import { useVoiceDictation } from '@/hooks/useVoiceDictation';
 import MarkdownPreview from '@/components/ui/MarkdownPreview';
 import {
   buildAgentNoteContent,
@@ -179,15 +182,40 @@ export default function AiAgentPanel({
   // ==========================================
   // Handlers
   // ==========================================
-  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setPrompt(e.target.value);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
+  const resizePromptTextarea = useCallback(() => {
+    if (!textareaRef.current) return;
+    textareaRef.current.style.height = 'auto';
+    textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
+  }, []);
+
+  const {
+    isSupported: isVoiceSupported,
+    isListening: isVoiceListening,
+    interimTranscript,
+    toggle: toggleVoice,
+    stop: stopVoice,
+  } = useVoiceDictation({
+    value: prompt,
+    onChange: setPrompt,
+    textareaRef,
+    onError: (msg) => addToast(msg, 'alert'),
+    onAfterUpdate: resizePromptTextarea,
+  });
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopVoice();
     }
+  }, [isOpen, stopVoice]);
+
+  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (isVoiceListening) stopVoice();
+    setPrompt(e.target.value);
+    resizePromptTextarea();
   };
 
   const handleSubmit = async () => {
+    stopVoice();
     const trimmedPrompt = prompt.trim();
     if (!trimmedPrompt || isSending) return;
 
@@ -247,6 +275,7 @@ export default function AiAgentPanel({
   };
 
   const handleClear = () => {
+    stopVoice();
     setPrompt('');
     setSubmittedPrompt(null);
     setResponseObj(null);
@@ -668,6 +697,28 @@ export default function AiAgentPanel({
         {/* 3. Bottom Input Composer */}
         <div className="shrink-0 px-3 pt-2 pb-3 border-t border-line bg-inset-subtle">
           <div className="w-full bg-surface-subtle border border-line rounded-xl shadow-sm flex flex-col transition-all focus-within:border-line-strong focus-within:bg-surface-hover relative overflow-hidden">
+            {isVoiceListening && (
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-red-500/25 bg-red-500/10 text-[11px]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2 w-2 rounded-full bg-red-500 animate-ping shrink-0" />
+                  <span className="font-bold text-status-danger shrink-0">
+                    音声入力中
+                  </span>
+                  <span className="text-fg-muted truncate">
+                    {interimTranscript || '話しかけてください...'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={stopVoice}
+                  className="shrink-0 px-2 py-0.5 rounded-md bg-red-500/20 hover:bg-red-500/30 text-status-danger font-bold transition-colors"
+                >
+                  停止
+                </button>
+              </div>
+            )}
+
             <textarea
               ref={textareaRef}
               value={prompt}
@@ -732,23 +783,56 @@ export default function AiAgentPanel({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleSubmit()}
-                disabled={!prompt.trim() || isSending}
-                aria-label="送信"
-                className={`shrink-0 p-2 rounded-xl flex items-center justify-center transition-all ${
-                  !prompt.trim() || isSending
-                    ? 'bg-surface-subtle text-fg-faint cursor-not-allowed border border-line-subtle'
-                    : 'bg-amber-500 text-black hover:bg-amber-400 active:scale-95 shadow-[0_0_15px_rgba(245,158,11,0.3)] border border-amber-300/50'
-                }`}
-              >
-                {isSending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Send className="w-4 h-4 ml-0.5" />
-                )}
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={toggleVoice}
+                  disabled={isSending}
+                  aria-pressed={isVoiceListening}
+                  aria-label={
+                    isVoiceListening ? '音声入力を停止' : '音声入力を開始'
+                  }
+                  title={
+                    isVoiceListening
+                      ? '音声入力を停止'
+                      : isVoiceSupported
+                        ? '音声入力を開始'
+                        : 'お使いのブラウザでは音声認識が利用できません'
+                  }
+                  className={`shrink-0 p-2 rounded-xl flex items-center justify-center transition-all border disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isVoiceListening
+                      ? 'bg-red-500/20 border-red-500/45 text-status-danger animate-pulse'
+                      : isVoiceSupported
+                        ? 'bg-inset border-line text-fg-muted hover:text-fg hover:bg-surface-hover active:scale-95'
+                        : 'bg-inset border-line-subtle text-fg-faint opacity-60 hover:opacity-80'
+                  }`}
+                >
+                  {isVoiceListening ? (
+                    <MicOff className="w-4 h-4" />
+                  ) : (
+                    <Mic className="w-4 h-4" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleSubmit()}
+                  disabled={!prompt.trim() || isSending}
+                  aria-label="送信"
+                  className={`shrink-0 p-2 rounded-xl flex items-center justify-center transition-all ${
+                    !prompt.trim() || isSending
+                      ? 'bg-surface-subtle text-fg-faint cursor-not-allowed border border-line-subtle'
+                      : 'bg-amber-500 text-black hover:bg-amber-400 active:scale-95 shadow-[0_0_15px_rgba(245,158,11,0.3)] border border-amber-300/50'
+                  }`}
+                >
+                  {isSending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 ml-0.5" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>

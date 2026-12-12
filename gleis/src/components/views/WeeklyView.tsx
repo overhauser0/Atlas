@@ -8,10 +8,8 @@ import {
   getThisWeekMondayDateKey,
 } from '@atlas/shared/date';
 import { isOverdue } from '@/utils/date';
-import { atlasFetch } from '@atlas/shared/api';
 import {
   COLUMNS,
-  getPieceDateRangeUpdate,
   getStatusColor,
   sortTasksByStatus,
   getNotionLinkById,
@@ -20,9 +18,9 @@ import Card from '@/components/ui/Card';
 import FAB from '@/components/ui/FAB';
 import { IconButton } from '@/components/ui/IconButton';
 import TaskBadges from '@/components/ui/TaskBadges';
-import { useToast } from '@/components/ui/Toast';
 import {
   NEST_DROP_TARGET_CLASS,
+  TASK_DRAG_MIME,
   useTaskNestDrag,
 } from '@/hooks/useTaskNestDrag';
 
@@ -31,12 +29,10 @@ interface Props {
   tasks: Task[];
   subTaskMap: SubTaskProgressMap;
   loading: boolean;
-  setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTaskModal: (task?: Partial<Task>) => void;
   onNestTask: (childId: string, targetParentId: string) => Promise<void>;
+  onMoveTaskDate: (taskId: string, targetDateKey: string) => Promise<void>;
   onOpenStats: (date: Date) => void;
-  onSyncStart: () => void;
-  onSyncEnd: () => void;
 }
 
 export default function WeeklyView({
@@ -44,12 +40,10 @@ export default function WeeklyView({
   tasks,
   subTaskMap,
   loading,
-  setTasks,
   openTaskModal,
   onNestTask,
+  onMoveTaskDate,
   onOpenStats,
-  onSyncStart,
-  onSyncEnd,
 }: Props) {
   const {
     draggingTaskId,
@@ -58,58 +52,15 @@ export default function WeeklyView({
     getDragSourceProps,
     getDropTargetProps,
   } = useTaskNestDrag({ onNestTask });
-  const { addToast } = useToast();
 
-  const onDrop = async (newDateStr: string | null) => {
-    if (!draggingTaskId || newDateStr === null) {
-      clearDragState();
-      return;
-    }
-    const task = tasks.find((t) => t.id === draggingTaskId);
-    if (!task) {
-      clearDragState();
-      return;
-    }
-
-    if (task.start_date === newDateStr) {
-      clearDragState();
-      return;
-    }
-    const dateUpdates = getPieceDateRangeUpdate(
-      task.start_date,
-      task.end_date,
-      newDateStr,
-    );
-
-    const previousTask = task;
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === draggingTaskId ? { ...t, ...dateUpdates } : t,
-      ),
-    );
+  const onDrop = (e: React.DragEvent, newDateStr: string | null) => {
+    const sourceId =
+      draggingTaskId ||
+      e.dataTransfer.getData(TASK_DRAG_MIME) ||
+      e.dataTransfer.getData('text/plain');
     clearDragState();
-
-    onSyncStart();
-    try {
-      const res = await atlasFetch(`/pieces/${task.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          ...dateUpdates,
-          source: task.source,
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to update task (${res.status})`);
-      }
-    } catch (err) {
-      console.warn('Fetch Error', err);
-      setTasks((prev) =>
-        prev.map((t) => (t.id === previousTask.id ? previousTask : t)),
-      );
-      addToast('タスクの保存に失敗しました', 'alert');
-    } finally {
-      onSyncEnd();
-    }
+    if (!sourceId || newDateStr === null) return;
+    void onMoveTaskDate(sourceId, newDateStr);
   };
 
   const weekColumns = useMemo(() => {
@@ -198,7 +149,7 @@ export default function WeeklyView({
               <div
                 key={col.name}
                 onDragOver={(e) => e.preventDefault()}
-                onDrop={() => onDrop(col.dateStr)}
+                onDrop={(e) => onDrop(e, col.dateStr)}
                 onContextMenu={(e) => handleRightClick(e, col.dateStr)}
                 className={`${shouldShrink ? 'w-28' : 'w-70'} ${col.isToday ? 'bg-neon/2 rounded-t-2xl' : ''} shrink-0 flex flex-col gap-4 h-full snap-start transition-[width] duration-300`}
               >

@@ -9,6 +9,7 @@ interface ShortcutHandlers {
   onOpenActionPanel: () => void;
   onToggleAgent: () => void;
   onToggleSidebar: () => void;
+  onUndo?: () => boolean;
   onNavigate: (view: ViewType) => void;
 }
 
@@ -71,6 +72,11 @@ export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
           case 'a':
             e.preventDefault();
             handlers.onOpenActionPanel();
+            break;
+          case 'z':
+            if (!e.shiftKey && handlers.onUndo?.()) {
+              e.preventDefault();
+            }
             break;
         }
         return;

@@ -7,7 +7,6 @@ import TaskModal, {
 import ProjectModal from '@/components/modals/ProjectModal';
 import StatsModal from '@/components/modals/StatsModal';
 import QuickAlarmModal from '@/components/modals/QuickAlarmModal';
-import VoiceCaptureModal from '@/components/modals/VoiceCaptureModal';
 import ConfirmModal, {
   type ConfirmModalProps,
 } from '@/components/modals/ConfirmModal';
@@ -27,6 +26,7 @@ import type {
   Task,
   ViewType,
 } from '@/types';
+import type { UndoActionLogEntry } from '@/utils/undoActionLog';
 
 export interface GleisGlobalOverlaysProps {
   appSettings: AppSettings;
@@ -38,8 +38,6 @@ export interface GleisGlobalOverlaysProps {
   onSyncStart: () => void;
   onSyncEnd: () => void;
   onNoteSaved: () => Promise<void> | void;
-  isVoiceCaptureOpen: boolean;
-  onCloseVoiceCapture: () => void;
   isCommandPaletteOpen: boolean;
   onCloseCommandPalette: () => void;
   onNavigate: (view: ViewType) => void;
@@ -67,8 +65,6 @@ export function GleisGlobalOverlays({
   onSyncStart,
   onSyncEnd,
   onNoteSaved,
-  isVoiceCaptureOpen,
-  onCloseVoiceCapture,
   isCommandPaletteOpen,
   onCloseCommandPalette,
   onNavigate,
@@ -97,11 +93,6 @@ export function GleisGlobalOverlays({
         onSendingChange={onAgentSendingChange}
         onNoteSaved={onNoteSaved}
         onOpenNote={onSelectNote}
-      />
-      <VoiceCaptureModal
-        isOpen={isVoiceCaptureOpen}
-        onClose={onCloseVoiceCapture}
-        onCapture={(task) => openTaskModal(task)}
       />
       <CommandPalette
         isOpen={isCommandPaletteOpen}
@@ -169,18 +160,18 @@ export interface GleisModalsProps {
   handleGleisLink: (url: string, callback?: () => void) => void;
   isActionPanelOpen: boolean;
   onCloseActionPanel: () => void;
-  isWakeLockActive: boolean;
   notifications: AppNotification[];
   lastSyncTime: number | null | undefined;
   overdueTasks: Task[];
   onOpenSetting: (tab: SettingsTab) => void;
-  onOpenVoiceCapture: () => void;
   onRescheduleOverdue: () => Promise<void>;
   onNotionSync: () => void;
   onMarkAsRead: (id: string) => void;
   onPaperlessSync: () => Promise<void>;
-  wsStatus: 'connected' | 'connecting' | 'disconnected';
-  connectedDevicesCount: number;
+  actionLogs: UndoActionLogEntry[];
+  undoingActionIds: Record<string, boolean>;
+  onUndoAction: (entryId: string) => Promise<boolean>;
+  onClearActionLogs: () => void;
   confirmProps: ConfirmModalProps;
   focusSession: ReturnType<typeof useFocusSession>;
   addToast: (msg: string, type?: 'info' | 'alert') => void;
@@ -217,18 +208,18 @@ export default function GleisModals({
   handleGleisLink,
   isActionPanelOpen,
   onCloseActionPanel,
-  isWakeLockActive,
   notifications,
   lastSyncTime,
   overdueTasks,
   onOpenSetting,
-  onOpenVoiceCapture,
   onRescheduleOverdue,
   onNotionSync,
   onMarkAsRead,
   onPaperlessSync,
-  wsStatus,
-  connectedDevicesCount,
+  actionLogs,
+  undoingActionIds,
+  onUndoAction,
+  onClearActionLogs,
   confirmProps,
   focusSession,
   addToast,
@@ -281,21 +272,21 @@ export default function GleisModals({
       />
       <ActionPanel
         isOpen={isActionPanelOpen}
-        isWakeLockActive={isWakeLockActive}
         notifications={notifications}
         lastSyncTime={lastSyncTime}
         overdueTasks={overdueTasks}
         onClose={onCloseActionPanel}
         onOpenSetting={onOpenSetting}
-        onOpenVoiceCapture={onOpenVoiceCapture}
         onRescheduleOverdue={onRescheduleOverdue}
         onSyncStart={onSyncStart}
         onSyncEnd={onSyncEnd}
         onNotionSync={onNotionSync}
         onMarkAsRead={onMarkAsRead}
         onPaperlessSync={onPaperlessSync}
-        wsStatus={wsStatus}
-        connectedDevicesCount={connectedDevicesCount}
+        actionLogs={actionLogs}
+        undoingActionIds={undoingActionIds}
+        onUndoAction={onUndoAction}
+        onClearActionLogs={onClearActionLogs}
       />
       <ConfirmModal {...confirmProps} />
       <FocusModal

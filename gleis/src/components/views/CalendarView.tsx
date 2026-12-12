@@ -2,17 +2,12 @@
 import { useState } from 'react';
 import { AppSettings, Task } from '@/types';
 import { getCalendarDateKey } from '@atlas/shared/date';
-import {
-  getPieceDateRangeUpdate,
-  getStatusColor,
-  sortTasksByStatus,
-} from '@/utils/task';
-import { atlasFetch } from '@atlas/shared/api';
+import { getStatusColor, sortTasksByStatus } from '@/utils/task';
 import MonthSelector from '@/components/ui/MonthSelector';
 import FAB from '@/components/ui/FAB';
-import { useToast } from '@/components/ui/Toast';
 import {
   NEST_DROP_TARGET_CLASS,
+  TASK_DRAG_MIME,
   useTaskNestDrag,
 } from '@/hooks/useTaskNestDrag';
 
@@ -22,12 +17,10 @@ interface Props {
   tasks: Task[];
   completedTasks: Task[];
   loading: boolean;
-  setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTaskModal: (task?: Partial<Task>) => void;
   onNestTask: (childId: string, targetParentId: string) => Promise<void>;
+  onMoveTaskDate: (taskId: string, targetDateKey: string) => Promise<void>;
   onOpenStats: (date: Date) => void;
-  onSyncStart: () => void;
-  onSyncEnd: () => void;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -38,12 +31,10 @@ export default function CalendarView({
   tasks,
   completedTasks,
   loading,
-  setTasks,
   openTaskModal,
   onNestTask,
+  onMoveTaskDate,
   onOpenStats,
-  onSyncStart,
-  onSyncEnd,
 }: Props) {
   const [targetDate, setTargetDate] = useState(new Date());
   const {
@@ -53,7 +44,6 @@ export default function CalendarView({
     getDragSourceProps,
     getDropTargetProps,
   } = useTaskNestDrag({ onNestTask });
-  const { addToast } = useToast();
 
   // トグルの状態管理（設定に保存）
   const showCompleted = appSettings?.showCompletedInCalendar ?? false;
@@ -71,50 +61,14 @@ export default function CalendarView({
   const todayDateKey = getCalendarDateKey(new Date());
 
   // D&D処理
-  const onDrop = async (newDateStr: string) => {
-    if (!draggingTaskId) return;
-    const task = displayTasks.find((t) => t.id === draggingTaskId);
-
-    if (!task || getCalendarDateKey(task.start_date) === newDateStr) {
-      clearDragState();
-      return;
-    }
-
-    const previousTask = task;
-    const dateUpdates = getPieceDateRangeUpdate(
-      task.start_date,
-      task.end_date,
-      newDateStr,
-    );
-
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === draggingTaskId ? { ...t, ...dateUpdates } : t,
-      ),
-    );
+  const onDrop = (e: React.DragEvent, newDateStr: string) => {
+    const sourceId =
+      draggingTaskId ||
+      e.dataTransfer.getData(TASK_DRAG_MIME) ||
+      e.dataTransfer.getData('text/plain');
     clearDragState();
-
-    onSyncStart();
-    try {
-      const res = await atlasFetch(`/pieces/${task.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          ...dateUpdates,
-          source: task.source,
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to update task date (${res.status})`);
-      }
-    } catch (err) {
-      console.warn('Calendar drop update failed:', err);
-      setTasks((prev) =>
-        prev.map((t) => (t.id === previousTask.id ? previousTask : t)),
-      );
-      addToast('タスクの保存に失敗しました', 'alert');
-    } finally {
-      onSyncEnd();
-    }
+    if (!sourceId) return;
+    void onMoveTaskDate(sourceId, newDateStr);
   };
 
   const handleRightClick = (e: React.MouseEvent, dateStr: string) => {
@@ -174,7 +128,7 @@ export default function CalendarView({
                 <div
                   key={day}
                   onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => onDrop(dateStr)}
+                  onDrop={(e) => onDrop(e, dateStr)}
                   onContextMenu={(e) => handleRightClick(e, dateStr)}
                   className={`p-2 rounded-xl border ${isToday ? 'border-neon/50 bg-neon/5' : 'border-line-subtle noir-glass'} flex flex-col gap-1.5 transition-colors hover:border-line min-h-25 overflow-hidden`}
                 >

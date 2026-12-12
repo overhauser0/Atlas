@@ -1,7 +1,6 @@
 'use client';
 import { ExternalLink, Calendar } from 'lucide-react';
 import { SubTaskProgressMap, Task, TaskStatus } from '@/types';
-import { atlasFetch } from '@atlas/shared/api';
 import { getDateShortString } from '@atlas/shared/date';
 import {
   getNotionLinkById,
@@ -12,9 +11,9 @@ import Card from '@/components/ui/Card';
 import FAB from '@/components/ui/FAB';
 import { IconButton } from '@/components/ui/IconButton';
 import TaskBadges from '@/components/ui/TaskBadges';
-import { useToast } from '@/components/ui/Toast';
 import {
   NEST_DROP_TARGET_CLASS,
+  TASK_DRAG_MIME,
   useTaskNestDrag,
 } from '@/hooks/useTaskNestDrag';
 
@@ -25,22 +24,18 @@ interface Props {
   tasks: Task[];
   subTaskMap: SubTaskProgressMap;
   loading: boolean;
-  setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTaskModal: (task?: Partial<Task>) => void;
   onNestTask: (childId: string, targetParentId: string) => Promise<void>;
-  onSyncStart: () => void;
-  onSyncEnd: () => void;
+  onUpdateTaskStatus: (taskId: string, targetStatus: TaskStatus) => Promise<void>;
 }
 
 export default function KanbanView({
   tasks,
   subTaskMap,
   loading,
-  setTasks,
   openTaskModal,
   onNestTask,
-  onSyncStart,
-  onSyncEnd,
+  onUpdateTaskStatus,
 }: Props) {
   const {
     draggingTaskId,
@@ -49,48 +44,15 @@ export default function KanbanView({
     getDragSourceProps,
     getDropTargetProps,
   } = useTaskNestDrag({ onNestTask });
-  const { addToast } = useToast();
 
-  const onDrop = async (targetStatus: TaskStatus) => {
-    if (!draggingTaskId) return;
-    const task = tasks.find((t) => t.id === draggingTaskId);
-    if (!task || task.status === targetStatus) {
-      clearDragState();
-      return;
-    }
-
-    const previousTask = task;
-
-    // クライアント側の状態を楽観的に更新
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === draggingTaskId ? { ...t, status: targetStatus } : t,
-      ),
-    );
+  const onDrop = (e: React.DragEvent, targetStatus: TaskStatus) => {
+    const sourceId =
+      draggingTaskId ||
+      e.dataTransfer.getData(TASK_DRAG_MIME) ||
+      e.dataTransfer.getData('text/plain');
     clearDragState();
-
-    // バックエンドの更新（ステータス変更のみ送信）
-    onSyncStart();
-    try {
-      const res = await atlasFetch(`/pieces/${task.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status: targetStatus,
-          source: task.source,
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to update status (${res.status})`);
-      }
-    } catch (err) {
-      console.warn('Kanban status update failed:', err);
-      setTasks((prev) =>
-        prev.map((t) => (t.id === previousTask.id ? previousTask : t)),
-      );
-      addToast('ステータスの更新に失敗しました', 'alert');
-    } finally {
-      onSyncEnd();
-    }
+    if (!sourceId) return;
+    void onUpdateTaskStatus(sourceId, targetStatus);
   };
 
   return (
@@ -112,7 +74,7 @@ export default function KanbanView({
               <div
                 key={status}
                 onDragOver={(e) => e.preventDefault()}
-                onDrop={() => onDrop(status)}
+                onDrop={(e) => onDrop(e, status)}
                 className="w-80 md:w-[calc(25%-15px)] shrink-0 flex flex-col gap-4 h-full"
               >
                 <div

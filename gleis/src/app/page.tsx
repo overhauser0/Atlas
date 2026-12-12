@@ -31,6 +31,7 @@ import LiveActivityPill, {
 // --- Types & Utils & Hooks ---
 import type {
   Task,
+  TaskStatus,
   ViewType,
   SettingsTab,
   LocalNote,
@@ -47,6 +48,7 @@ import { useNoteSync } from '@/hooks/useNoteSync';
 import { useNotificationSync } from '@/hooks/useNotificationSync';
 import { usePaperless } from '@/hooks/usePaperless';
 import { useAtlasWebSocket } from '@/hooks/useAtlasWebSocket';
+import { useUndoActionLog } from '@/hooks/useUndoActionLog';
 import type { OpenPieceModalPayload } from '@atlas/shared/hooks/useAtlasWebSocket';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import { parseGleisLink } from '@/utils/scheme';
@@ -87,7 +89,6 @@ function HomeContent() {
   const [isAgentSending, setIsAgentSending] = useState(false);
   const [isQuickAlarmOpen, setIsQuickAlarmOpen] = useState(false);
   const [isActionPanelOpen, setIsActionPanelOpen] = useState(false);
-  const [isVoiceCaptureOpen, setIsVoiceCaptureOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [statsTargetDate, setStatsTargetDate] = useState<Date>(new Date());
@@ -133,6 +134,7 @@ function HomeContent() {
     tasks,
     setTasks,
     completedTasks,
+    setCompletedTasks,
     wrapperTasks,
     overdueTasks,
     meetingTasks,
@@ -153,6 +155,23 @@ function HomeContent() {
   const allTasks = useMemo(() => {
     return [...tasks, ...completedTasks, ...wrapperTasks];
   }, [tasks, completedTasks, wrapperTasks]);
+
+  const {
+    actionLogs,
+    undoingIds: undoingActionIds,
+    recordAction,
+    executeUndo,
+    undoLatest,
+    clearActionLogs,
+  } = useUndoActionLog({
+    allTasks,
+    setTasks,
+    setCompletedTasks,
+    fetchTasks,
+    onSyncStart: incrementRequest,
+    onSyncEnd: decrementRequest,
+    addToast,
+  });
 
   const subTaskMap = useMemo(() => {
     const map: Record<string, { total: number; done: number }> = {};
@@ -537,8 +556,13 @@ function HomeContent() {
 
   const handleQuickCompleteTask = useCallback(
     async (task: Task) => {
-      const previousTasks = tasks;
+      const previousStatus = task.status;
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
+      setCompletedTasks((prev) =>
+        prev.some((t) => t.id === task.id)
+          ? prev.map((t) => (t.id === task.id ? { ...t, status: 'Done' } : t))
+          : [{ ...task, status: 'Done' }, ...prev],
+      );
       incrementRequest();
       try {
         const res = await atlasFetch(`/pieces/${task.id}`, {
@@ -551,49 +575,43 @@ function HomeContent() {
         if (!res.ok) {
           throw new Error(`Failed to complete task (${res.status})`);
         }
-        addToast(`「${task.title}」を完了しました`, 'info');
+        const summary = `「${task.title}」を完了しました`;
+        const entry = recordAction({
+          kind: 'complete',
+          taskId: task.id,
+          taskTitle: task.title,
+          taskSource: task.source,
+          summary,
+          revertSuccessMessage: `「${task.title}」の完了を元に戻しました`,
+          revertErrorMessage: '完了の取り消しに失敗しました',
+          revertPatch: { status: previousStatus },
+        });
+        addToast(summary, 'info', {
+          label: '元に戻す',
+          onClick: () => void executeUndo(entry.id),
+        });
         void fetchTasks(true);
       } catch (err) {
         console.warn('Quick complete failed:', err);
-        setTasks(previousTasks);
+        setCompletedTasks((prev) => prev.filter((t) => t.id !== task.id));
+        setTasks((prev) =>
+          prev.some((t) => t.id === task.id) ? prev : [task, ...prev],
+        );
         addToast('タスクの完了処理に失敗しました', 'alert');
       } finally {
         decrementRequest();
       }
     },
-    [tasks, setTasks, incrementRequest, decrementRequest, addToast, fetchTasks],
-  );
-
-  const handleRevertTaskParent = useCallback(
-    async (childTask: Task, previousParentId: string | null) => {
-      setTasks((prev) =>
-        prev.map((t) =>
-          t.id === childTask.id ? { ...t, parent_id: previousParentId } : t,
-        ),
-      );
-      incrementRequest();
-      try {
-        const res = await atlasFetch(`/pieces/${childTask.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            parent_id: previousParentId,
-            source: childTask.source,
-          }),
-        });
-        if (!res.ok) {
-          throw new Error(`Failed to revert parent_id (${res.status})`);
-        }
-        addToast(`「${childTask.title}」の親タスク変更を元に戻しました`, 'info');
-        void fetchTasks(true);
-      } catch (err) {
-        console.warn('Revert parent_id failed:', err);
-        void fetchTasks(true);
-        addToast('親タスクの復元に失敗しました', 'alert');
-      } finally {
-        decrementRequest();
-      }
-    },
-    [setTasks, incrementRequest, decrementRequest, addToast, fetchTasks],
+    [
+      setTasks,
+      setCompletedTasks,
+      incrementRequest,
+      decrementRequest,
+      recordAction,
+      executeUndo,
+      addToast,
+      fetchTasks,
+    ],
   );
 
   const handleNestTask = useCallback(
@@ -629,16 +647,22 @@ function HomeContent() {
         if (!res.ok) {
           throw new Error(`Failed to assign parent_id (${res.status})`);
         }
+        const summary = `「${childTask.title}」を「${targetParent.title}」の子タスクにしました`;
+        const entry = recordAction({
+          kind: 'nest',
+          taskId: childTask.id,
+          taskTitle: childTask.title,
+          taskSource: childTask.source,
+          summary,
+          revertSuccessMessage: `「${childTask.title}」の親タスク変更を元に戻しました`,
+          revertErrorMessage: '親タスクの復元に失敗しました',
+          revertPatch: { parent_id: previousParentId },
+        });
         void fetchTasks(true);
-        addToast(
-          `「${childTask.title}」を「${targetParent.title}」の子タスクにしました`,
-          'info',
-          {
-            label: '元に戻す',
-            onClick: () =>
-              void handleRevertTaskParent(childTask, previousParentId),
-          },
-        );
+        addToast(summary, 'info', {
+          label: '元に戻す',
+          onClick: () => void executeUndo(entry.id),
+        });
       } catch (err) {
         console.warn('Assign parent_id failed:', err);
         setTasks((prev) =>
@@ -656,45 +680,11 @@ function HomeContent() {
       setTasks,
       incrementRequest,
       decrementRequest,
+      recordAction,
+      executeUndo,
       addToast,
       fetchTasks,
-      handleRevertTaskParent,
     ],
-  );
-
-  const handleRevertTaskDate = useCallback(
-    async (
-      task: Task,
-      previousDates: { start_date: string | null; end_date?: string | null },
-    ) => {
-      setTasks((prev) =>
-        prev.map((t) =>
-          t.id === task.id ? { ...t, ...previousDates } : t,
-        ),
-      );
-      incrementRequest();
-      try {
-        const res = await atlasFetch(`/pieces/${task.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            ...previousDates,
-            source: task.source,
-          }),
-        });
-        if (!res.ok) {
-          throw new Error(`Failed to revert task date (${res.status})`);
-        }
-        addToast(`「${task.title}」の日付変更を元に戻しました`, 'info');
-        void fetchTasks(true);
-      } catch (err) {
-        console.warn('Revert task date failed:', err);
-        void fetchTasks(true);
-        addToast('日付の復元に失敗しました', 'alert');
-      } finally {
-        decrementRequest();
-      }
-    },
-    [setTasks, incrementRequest, decrementRequest, addToast, fetchTasks],
   );
 
   const handleMoveTaskDate = useCallback(
@@ -728,17 +718,24 @@ function HomeContent() {
         if (!res.ok) {
           throw new Error(`Failed to update task date (${res.status})`);
         }
+        const summary = `「${task.title}」を ${getDateShortString(targetDateKey)} に移動しました`;
+        const entry = recordAction({
+          kind: 'move-date',
+          taskId: task.id,
+          taskTitle: task.title,
+          taskSource: task.source,
+          summary,
+          revertSuccessMessage: `「${task.title}」の日付変更を元に戻しました`,
+          revertErrorMessage: '日付の復元に失敗しました',
+          revertPatch: previousDates,
+        });
         void fetchTasks(true);
-        addToast(
-          `「${task.title}」を ${getDateShortString(targetDateKey)} に移動しました`,
-          'info',
-          {
-            label: '元に戻す',
-            onClick: () => void handleRevertTaskDate(task, previousDates),
-          },
-        );
+        addToast(summary, 'info', {
+          label: '元に戻す',
+          onClick: () => void executeUndo(entry.id),
+        });
       } catch (err) {
-        console.warn('Dashboard date move failed:', err);
+        console.warn('Task date move failed:', err);
         setTasks((prev) =>
           prev.map((t) => (t.id === task.id ? { ...t, ...previousDates } : t)),
         );
@@ -752,9 +749,98 @@ function HomeContent() {
       setTasks,
       incrementRequest,
       decrementRequest,
+      recordAction,
+      executeUndo,
       addToast,
       fetchTasks,
-      handleRevertTaskDate,
+    ],
+  );
+
+  const handleUpdateTaskStatus = useCallback(
+    async (taskId: string, targetStatus: TaskStatus) => {
+      const task = allTasks.find((t) => t.id === taskId);
+      if (!task || task.status === targetStatus) return;
+
+      const previousStatus = task.status;
+
+      if (targetStatus === 'Done') {
+        setTasks((prev) => prev.filter((t) => t.id !== task.id));
+        setCompletedTasks((prev) =>
+          prev.some((t) => t.id === task.id)
+            ? prev.map((t) => (t.id === task.id ? { ...t, status: 'Done' } : t))
+            : [{ ...task, status: 'Done' }, ...prev],
+        );
+      } else {
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.id === task.id ? { ...t, status: targetStatus } : t,
+          ),
+        );
+      }
+
+      incrementRequest();
+      try {
+        const res = await atlasFetch(`/pieces/${task.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: targetStatus,
+            source: task.source,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to update task status (${res.status})`);
+        }
+        const summary =
+          targetStatus === 'Done'
+            ? `「${task.title}」を完了しました`
+            : `「${task.title}」を ${targetStatus} に移動しました`;
+        const entry = recordAction({
+          kind: targetStatus === 'Done' ? 'complete' : 'status',
+          taskId: task.id,
+          taskTitle: task.title,
+          taskSource: task.source,
+          summary,
+          revertSuccessMessage:
+            targetStatus === 'Done'
+              ? `「${task.title}」の完了を元に戻しました`
+              : `「${task.title}」のステータス変更を元に戻しました`,
+          revertErrorMessage: 'ステータスの復元に失敗しました',
+          revertPatch: { status: previousStatus },
+        });
+        void fetchTasks(true);
+        addToast(summary, 'info', {
+          label: '元に戻す',
+          onClick: () => void executeUndo(entry.id),
+        });
+      } catch (err) {
+        console.warn('Task status update failed:', err);
+        if (targetStatus === 'Done') {
+          setCompletedTasks((prev) => prev.filter((t) => t.id !== task.id));
+          setTasks((prev) =>
+            prev.some((t) => t.id === task.id) ? prev : [task, ...prev],
+          );
+        } else {
+          setTasks((prev) =>
+            prev.map((t) =>
+              t.id === task.id ? { ...t, status: previousStatus } : t,
+            ),
+          );
+        }
+        addToast('ステータスの更新に失敗しました', 'alert');
+      } finally {
+        decrementRequest();
+      }
+    },
+    [
+      allTasks,
+      setTasks,
+      setCompletedTasks,
+      incrementRequest,
+      decrementRequest,
+      recordAction,
+      executeUndo,
+      addToast,
+      fetchTasks,
     ],
   );
 
@@ -923,6 +1009,16 @@ function HomeContent() {
 
   useIosKeyboardFix();
 
+  const isBlockingModalOpen =
+    taskModalConfig.isOpen ||
+    projectModalConfig.isOpen ||
+    isCommandPaletteOpen ||
+    isAgentOpen ||
+    isQuickAlarmOpen ||
+    isStatsOpen ||
+    focusSession.isOpen ||
+    confirmProps.isOpen;
+
   useKeyboardShortcuts({
     onOpenCommandPalette: () => setIsCommandPaletteOpen((p) => !p),
     onSync: () => handleNotionSync(true),
@@ -931,6 +1027,10 @@ function HomeContent() {
     onOpenActionPanel: () => setIsActionPanelOpen((p) => !p),
     onToggleAgent: () => setIsAgentOpen((p) => !p),
     onToggleSidebar: handleToggleSidebar,
+    onUndo: () => {
+      if (isBlockingModalOpen) return false;
+      return undoLatest();
+    },
     onNavigate: handleViewChange,
   });
 
@@ -1008,8 +1108,6 @@ function HomeContent() {
           onSyncStart={incrementRequest}
           onSyncEnd={decrementRequest}
           onNoteSaved={fetchNotes}
-          isVoiceCaptureOpen={isVoiceCaptureOpen}
-          onCloseVoiceCapture={() => setIsVoiceCaptureOpen(false)}
           isCommandPaletteOpen={isCommandPaletteOpen}
           onCloseCommandPalette={() => setIsCommandPaletteOpen(false)}
           onNavigate={handleViewChange}
@@ -1113,12 +1211,10 @@ function HomeContent() {
                 tasks={tasks}
                 subTaskMap={subTaskMap}
                 loading={isTasksLoading}
-                setTasks={setTasks}
                 openTaskModal={(task) => openTaskModal(task)}
                 onNestTask={handleNestTask}
+                onMoveTaskDate={handleMoveTaskDate}
                 onOpenStats={handleOpenStats}
-                onSyncStart={incrementRequest}
-                onSyncEnd={decrementRequest}
               />
             )}
             {currentView === 'kanban' && (
@@ -1126,11 +1222,9 @@ function HomeContent() {
                 tasks={tasks}
                 subTaskMap={subTaskMap}
                 loading={isTasksLoading}
-                setTasks={setTasks}
                 openTaskModal={(task) => openTaskModal(task)}
                 onNestTask={handleNestTask}
-                onSyncStart={incrementRequest}
-                onSyncEnd={decrementRequest}
+                onUpdateTaskStatus={handleUpdateTaskStatus}
               />
             )}
             {currentView === 'calendar' && (
@@ -1140,12 +1234,10 @@ function HomeContent() {
                 tasks={tasks}
                 completedTasks={completedTasks}
                 loading={isTasksLoading}
-                setTasks={setTasks}
                 openTaskModal={(task) => openTaskModal(task)}
                 onNestTask={handleNestTask}
+                onMoveTaskDate={handleMoveTaskDate}
                 onOpenStats={handleOpenStats}
-                onSyncStart={incrementRequest}
-                onSyncEnd={decrementRequest}
               />
             )}
             {currentView === 'meeting' && (
@@ -1248,18 +1340,18 @@ function HomeContent() {
               }}
               isActionPanelOpen={isActionPanelOpen}
               onCloseActionPanel={() => setIsActionPanelOpen(false)}
-              isWakeLockActive={isWakeLockActive}
               notifications={notifications}
               lastSyncTime={lastSyncTime}
               overdueTasks={overdueTasks}
               onOpenSetting={handleOpenSetting}
-              onOpenVoiceCapture={() => setIsVoiceCaptureOpen(true)}
               onRescheduleOverdue={handleRescheduleOverdue}
               onNotionSync={() => handleNotionSync(true)}
               onMarkAsRead={markAsRead}
               onPaperlessSync={syncDocuments}
-              wsStatus={wsStatus}
-              connectedDevicesCount={connectedDevices.length}
+              actionLogs={actionLogs}
+              undoingActionIds={undoingActionIds}
+              onUndoAction={executeUndo}
+              onClearActionLogs={clearActionLogs}
               confirmProps={confirmProps}
               focusSession={focusSession}
               addToast={addToast}

@@ -15,12 +15,15 @@ import {
   ListTodo,
   CheckSquare,
   Sparkles,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import type { LocalNote } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { getChecklistStats } from '@atlas/shared/markdown';
 import { appendPieceMarkdownBlocks } from '@atlas/shared/notion';
 import { useMarkdownEditor } from '@/hooks/useMarkdownEditor';
+import { useVoiceDictation } from '@/hooks/useVoiceDictation';
 import { useToast } from '@/components/ui/Toast';
 import { IconButton } from '@/components/ui/IconButton';
 import FAB from '@/components/ui/FAB';
@@ -283,7 +286,60 @@ function EditorView({
     };
   }, [title, content, url, isPinned, triggerSave]);
 
+  const {
+    editorMode,
+    setEditorMode,
+    isFormatting,
+    textareaRef,
+    handleFormatMarkdown,
+    handleSwitchToPreview,
+    handleToggleChecklist,
+    handleInsertChecklist,
+  } = useMarkdownEditor({
+    value: content,
+    onChange: setContent,
+    onChangeFromSnapshot: (snapshot, formatted) =>
+      setContent((prev) => (prev === snapshot ? formatted : prev)),
+    onToggleChecklistAfter: (nextContent) => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      void triggerSave({
+        title,
+        content: nextContent,
+        url,
+        is_pinned: isPinned,
+      });
+    },
+    initialMode: () => (getChecklistStats(note.content) ? 'preview' : 'edit'),
+    enableShortcut: true,
+    addToast,
+  });
+
+  const {
+    isSupported: isVoiceSupported,
+    isListening: isVoiceListening,
+    interimTranscript,
+    start: startVoice,
+    stop: stopVoice,
+  } = useVoiceDictation({
+    value: content,
+    onChange: setContent,
+    textareaRef,
+    onError: (msg) => addToast(msg, 'alert'),
+  });
+
+  const handleToggleVoice = () => {
+    if (isVoiceListening) {
+      stopVoice();
+      return;
+    }
+    if (editorMode !== 'edit') {
+      setEditorMode('edit');
+    }
+    startVoice();
+  };
+
   const handleBack = () => {
+    stopVoice();
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     const hasChanged =
       title !== originalRef.current.title ||
@@ -298,6 +354,7 @@ function EditorView({
   };
 
   const handleDelete = async () => {
+    stopVoice();
     const confirmed = await confirm(
       'ノートの削除',
       'このノートを削除しますか？この操作は取り消せません。',
@@ -320,6 +377,7 @@ function EditorView({
   };
 
   const handlePromote = async (promoteType: 'Task' | 'Note') => {
+    stopVoice();
     const confirmed = await confirm(
       'Notion へ昇格',
       <>
@@ -381,34 +439,6 @@ function EditorView({
     }
   };
 
-  const {
-    editorMode,
-    setEditorMode,
-    isFormatting,
-    textareaRef,
-    handleFormatMarkdown,
-    handleSwitchToPreview,
-    handleToggleChecklist,
-    handleInsertChecklist,
-  } = useMarkdownEditor({
-    value: content,
-    onChange: setContent,
-    onChangeFromSnapshot: (snapshot, formatted) =>
-      setContent((prev) => (prev === snapshot ? formatted : prev)),
-    onToggleChecklistAfter: (nextContent) => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      void triggerSave({
-        title,
-        content: nextContent,
-        url,
-        is_pinned: isPinned,
-      });
-    },
-    initialMode: () => (getChecklistStats(note.content) ? 'preview' : 'edit'),
-    enableShortcut: true,
-    addToast,
-  });
-
   return (
     <div className="flex flex-col h-full bg-canvas animate-slide-in-right relative">
       <div className="flex items-center justify-between p-3 border-b border-line-subtle bg-surface-faint shrink-0 gap-2">
@@ -438,7 +468,10 @@ function EditorView({
             </button>
             <button
               type="button"
-              onClick={() => void handleSwitchToPreview()}
+              onClick={() => {
+                stopVoice();
+                void handleSwitchToPreview();
+              }}
               disabled={isFormatting}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-60 ${
                 editorMode === 'preview'
@@ -451,6 +484,34 @@ function EditorView({
               <span className="hidden sm:inline">Preview</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleToggleVoice}
+            aria-pressed={isVoiceListening}
+            aria-label={isVoiceListening ? '音声入力を停止' : '音声入力を開始'}
+            title={
+              isVoiceListening
+                ? '音声入力を停止'
+                : isVoiceSupported
+                  ? '音声入力を開始'
+                  : 'お使いのブラウザでは音声認識が利用できません'
+            }
+            className={`p-2 rounded-xl transition-colors flex items-center gap-1.5 ${
+              isVoiceListening
+                ? 'bg-red-500/20 text-status-danger border border-red-500/40 animate-pulse'
+                : isVoiceSupported
+                  ? 'text-fg-muted hover:text-neon hover:bg-surface-subtle'
+                  : 'text-fg-faint hover:text-fg-muted hover:bg-surface-subtle opacity-60'
+            }`}
+          >
+            {isVoiceListening ? (
+              <MicOff className="w-4 h-4" />
+            ) : (
+              <Mic className="w-4 h-4" />
+            )}
+          </button>
 
           {editorMode === 'edit' && (
             <>
@@ -543,12 +604,37 @@ function EditorView({
           )}
         </div>
 
+        {isVoiceListening && (
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs z-10">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="h-2 w-2 rounded-full bg-red-500 animate-ping shrink-0" />
+              <span className="font-bold text-status-danger shrink-0">
+                音声入力中
+              </span>
+              <span className="text-fg-muted truncate">
+                {interimTranscript || '話しかけてください...'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={stopVoice}
+              className="shrink-0 px-2 py-0.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-status-danger font-bold transition-colors"
+            >
+              停止
+            </button>
+          </div>
+        )}
+
         {editorMode === 'edit' ? (
           /* CSSグラデーションで「ノートの罫線」を描画する */
           <textarea
             ref={textareaRef}
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={(e) => {
+              if (isVoiceListening) stopVoice();
+              setContent(e.target.value);
+            }}
             placeholder="Start typing... (- [ ] でチェックリスト作成)"
             style={{
               backgroundImage:

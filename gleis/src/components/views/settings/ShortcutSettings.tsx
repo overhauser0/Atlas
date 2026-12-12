@@ -48,6 +48,11 @@ export default function ShortcutSettings() {
             Cmd/Ctrl + J
           </code>
 
+          <div className="text-fg-muted">Undo Last Action</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Cmd/Ctrl + Z
+          </code>
+
           <div className="text-fg-muted">Go To View</div>
           <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
             0 ~ 9 <span className="text-fg-subtle ml-1">// Menu Order</span>

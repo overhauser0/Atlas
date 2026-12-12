@@ -131,6 +131,7 @@ export const useTaskSync = (
     tasks,
     setTasks,
     completedTasks,
+    setCompletedTasks,
     wrapperTasks,
     overdueTasks,
     meetingTasks,

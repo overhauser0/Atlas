@@ -6,30 +6,37 @@ import { useState, useEffect, useMemo } from 'react';
 import {
   Bell,
   X,
-  Sun,
-  Moon,
   RefreshCw,
-  QrCode,
-  Mic,
   Zap,
   AlertTriangle,
   Clock,
   CalendarDays,
-  Activity,
-  ServerCrash,
   Check,
   FileStack,
+  RotateCcw,
+  Loader2,
+  CornerDownRight,
+  ArrowRightLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Trash2,
+  History,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { AppNotification, SettingsTab, Task } from '@/types';
+import type {
+  UndoActionLogEntry,
+  UndoActionLogKind,
+} from '@/utils/undoActionLog';
+
+const DEFAULT_VISIBLE_ACTIONS = 4;
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  isWakeLockActive: boolean;
   onOpenSetting: (settingsTab: SettingsTab) => void;
   notifications: AppNotification[];
-  onOpenVoiceCapture: () => void;
   lastSyncTime: number | null | undefined;
   overdueTasks?: Task[];
   onRescheduleOverdue?: () => Promise<void>;
@@ -38,17 +45,17 @@ interface Props {
   onNotionSync: () => void;
   onPaperlessSync: () => Promise<void>;
   onMarkAsRead: (id: string) => void;
-  wsStatus?: 'connected' | 'connecting' | 'disconnected';
-  connectedDevicesCount?: number;
+  actionLogs: UndoActionLogEntry[];
+  undoingActionIds: Record<string, boolean>;
+  onUndoAction: (entryId: string) => Promise<boolean>;
+  onClearActionLogs: () => void;
 }
 
 export default function ActionPanel({
   isOpen,
   onClose,
-  isWakeLockActive,
   onOpenSetting,
   notifications = [],
-  onOpenVoiceCapture,
   lastSyncTime,
   overdueTasks = [],
   onRescheduleOverdue,
@@ -57,11 +64,14 @@ export default function ActionPanel({
   onNotionSync,
   onPaperlessSync,
   onMarkAsRead,
-  wsStatus = 'connecting',
-  connectedDevicesCount = 0,
+  actionLogs = [],
+  undoingActionIds = {},
+  onUndoAction,
+  onClearActionLogs,
 }: Props) {
   const [isRendered, setIsRendered] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [isActionsExpanded, setIsActionsExpanded] = useState(false);
   const { addToast } = useToast();
 
   const recentUnreadNotifications = useMemo(() => {
@@ -74,12 +84,23 @@ export default function ActionPanel({
       .slice(0, 2);
   }, [notifications]);
 
+  const visibleActionLogs = useMemo(() => {
+    if (isActionsExpanded) return actionLogs;
+    return actionLogs.slice(0, DEFAULT_VISIBLE_ACTIONS);
+  }, [actionLogs, isActionsExpanded]);
+
+  const hiddenActionCount = Math.max(
+    0,
+    actionLogs.length - DEFAULT_VISIBLE_ACTIONS,
+  );
+
   useEffect(() => {
     if (isOpen) {
       setIsRendered(true);
       setTimeout(() => setIsVisible(true), 10);
     } else {
       setIsVisible(false);
+      setIsActionsExpanded(false);
       const timer = setTimeout(() => setIsRendered(false), 300);
       return () => clearTimeout(timer);
     }
@@ -147,6 +168,31 @@ export default function ActionPanel({
     });
   };
 
+  const formatActionTime = (isoStr: string) => {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('ja-JP', {
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Tokyo',
+    });
+  };
+
+  const renderActionIcon = (kind: UndoActionLogKind) => {
+    switch (kind) {
+      case 'nest':
+        return <CornerDownRight className="w-3.5 h-3.5 text-status-violet" />;
+      case 'move-date':
+        return <CalendarDays className="w-3.5 h-3.5 text-status-info" />;
+      case 'status':
+        return <ArrowRightLeft className="w-3.5 h-3.5 text-status-warning" />;
+      case 'complete':
+        return <CheckCircle2 className="w-3.5 h-3.5 text-status-success" />;
+    }
+  };
+
   if (!isRendered) return null;
 
   return (
@@ -179,89 +225,7 @@ export default function ActionPanel({
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 pt-2 space-y-6 noir-scrollbar">
-          {/* システムステータス（Wake Lock & Remote Sync）省略せずに残しています */}
-          <div className="grid grid-cols-2 gap-3">
-            <div
-              className={`p-3 rounded-xl border flex items-center gap-3 transition-colors ${
-                isWakeLockActive
-                  ? 'bg-amber-500/10 border-amber-500/20'
-                  : 'bg-surface-subtle border-line'
-              }`}
-            >
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                  isWakeLockActive
-                    ? 'bg-amber-500/20 text-status-warning'
-                    : 'bg-surface-subtle text-fg-subtle'
-                }`}
-              >
-                {isWakeLockActive ? (
-                  <Sun className="w-4 h-4" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider truncate">
-                  Wake Lock
-                </p>
-                <p
-                  className={`text-xs font-bold truncate ${isWakeLockActive ? 'text-status-warning' : 'text-fg-secondary'}`}
-                >
-                  {isWakeLockActive ? 'Active' : 'Standby'}
-                </p>
-              </div>
-            </div>
-
-            <div
-              className={`p-3 rounded-xl border flex items-center gap-3 transition-colors ${
-                wsStatus === 'connected'
-                  ? 'bg-green-500/10 border-green-500/20'
-                  : wsStatus === 'connecting'
-                    ? 'bg-yellow-500/10 border-yellow-500/20'
-                    : 'bg-red-500/10 border-red-500/20'
-              }`}
-            >
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                  wsStatus === 'connected'
-                    ? 'bg-green-500/20 text-status-success'
-                    : wsStatus === 'connecting'
-                      ? 'bg-yellow-500/20 text-status-warning'
-                      : 'bg-red-500/20 text-status-danger'
-                }`}
-              >
-                {wsStatus === 'connected' && <Activity className="w-4 h-4" />}
-                {wsStatus === 'connecting' && (
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                )}
-                {wsStatus === 'disconnected' && (
-                  <ServerCrash className="w-4 h-4" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold text-fg-subtle uppercase tracking-wider truncate">
-                  Remote Sync
-                </p>
-                <p
-                  className={`text-xs font-bold truncate ${
-                    wsStatus === 'connected'
-                      ? 'text-status-success'
-                      : wsStatus === 'connecting'
-                        ? 'text-status-warning'
-                        : 'text-status-danger'
-                  }`}
-                >
-                  {wsStatus === 'connected'
-                    ? `${connectedDevicesCount} Devices`
-                    : wsStatus === 'connecting'
-                      ? 'Connecting...'
-                      : 'Offline'}
-                </p>
-              </div>
-            </div>
-          </div>
-
+          {/* Latest Update (Sync & Unread Notifications) */}
           <section>
             <div className="flex items-center justify-between mb-3 px-1">
               <h3 className="text-xs font-bold text-fg-subtle uppercase tracking-widest">
@@ -347,7 +311,7 @@ export default function ActionPanel({
                       return (
                         <div
                           key={n.id}
-                          className="relative flex gap-4 items-center group"
+                          className="relative flex gap-4 items-center group cursor-pointer"
                           onClick={() => {
                             onClose();
                             onOpenSetting('notifications');
@@ -399,7 +363,7 @@ export default function ActionPanel({
                   </div>
                 ) : (
                   <div
-                    className="py-2 flex flex-col items-center justify-center text-fg-subtle"
+                    className="py-2 flex flex-col items-center justify-center text-fg-subtle cursor-pointer"
                     onClick={() => {
                       onClose();
                       onOpenSetting('notifications');
@@ -413,31 +377,102 @@ export default function ActionPanel({
             </div>
           </section>
 
+          {/* Recent Actions (Undo Action Log) */}
           <section>
-            <h3 className="text-xs font-bold text-fg-subtle uppercase tracking-widest mb-3 px-1">
-              Actions
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              <button className="bg-surface-subtle border border-line p-4 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-surface-hover transition-all active:scale-95 group">
-                <div className="w-12 h-12 bg-surface-hover text-fg-secondary rounded-full flex items-center justify-center group-hover:bg-primary-500 group-hover:text-fg transition-colors">
-                  <QrCode className="w-5 h-5" />
+            <div className="flex items-center justify-between mb-3 px-1">
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-bold text-fg-subtle uppercase tracking-widest">
+                  Recent Actions
+                </h3>
+                {actionLogs.length > 0 && (
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-surface-hover text-fg-muted">
+                    {actionLogs.length}
+                  </span>
+                )}
+              </div>
+              {actionLogs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearActionLogs}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-fg-subtle hover:text-status-danger transition-colors"
+                  title="操作ログをすべて削除"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
+
+            <div className="bg-surface-subtle border border-line rounded-3xl p-4 shadow-sm flex flex-col gap-2.5">
+              {actionLogs.length === 0 ? (
+                <div className="py-3 flex flex-col items-center justify-center text-center text-fg-subtle gap-1">
+                  <History className="w-5 h-5 mb-1 opacity-25" />
+                  <p className="text-xs font-bold">No recent actions</p>
+                  <p className="text-[10px] text-fg-faint">
+                    D&amp;D やクイック完了の履歴がここに残ります（Cmd/Ctrl + Z でも戻せます）
+                  </p>
                 </div>
-                <span className="text-xs font-bold text-fg-secondary">Scan QR</span>
-              </button>
-              <button
-                onClick={() => {
-                  onClose();
-                  onOpenVoiceCapture();
-                }}
-                className="bg-surface-subtle border border-line p-4 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-surface-hover transition-all active:scale-95 group"
-              >
-                <div className="w-12 h-12 bg-surface-hover text-fg-secondary rounded-full flex items-center justify-center group-hover:bg-primary-500 group-hover:text-fg transition-colors">
-                  <Mic className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-bold text-fg-secondary">
-                  Voice Note
-                </span>
-              </button>
+              ) : (
+                <>
+                  <div className="flex flex-col divide-y divide-line-subtle">
+                    {visibleActionLogs.map((entry) => {
+                      const isUndoing = Boolean(undoingActionIds[entry.id]);
+                      return (
+                        <div
+                          key={entry.id}
+                          className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0"
+                        >
+                          <div className="w-7 h-7 rounded-xl bg-surface-hover/70 border border-line-subtle flex items-center justify-center shrink-0">
+                            {renderActionIcon(entry.kind)}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-fg-secondary leading-snug line-clamp-2">
+                              {entry.summary}
+                            </p>
+                            <div className="flex items-center gap-1 text-[10px] font-mono text-fg-faint mt-1">
+                              <Clock className="w-2.5 h-2.5" />
+                              <span>{formatActionTime(entry.createdAt)}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isUndoing}
+                            onClick={() => void onUndoAction(entry.id)}
+                            className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-violet-400/35 bg-violet-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-status-violet transition-colors hover:bg-violet-500/25 hover:text-fg disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+                          >
+                            {isUndoing ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <RotateCcw className="w-3 h-3" />
+                            )}
+                            <span>元に戻す</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {hiddenActionCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsActionsExpanded((prev) => !prev)}
+                      className="mt-1 w-full flex items-center justify-center gap-1 rounded-xl border border-line-subtle bg-surface-faint hover:bg-surface-hover py-1.5 text-[11px] font-semibold text-fg-muted hover:text-fg transition-colors"
+                    >
+                      {isActionsExpanded ? (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5" />
+                          <span>折りたたむ</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                          <span>さらに表示 (+{hiddenActionCount}件)</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           </section>
         </div>
