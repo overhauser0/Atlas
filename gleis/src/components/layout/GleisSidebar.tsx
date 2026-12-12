@@ -21,13 +21,13 @@ import {
   X,
 } from 'lucide-react';
 import Tooltip from '@/components/ui/Tooltip';
+import { VIEW_SHORTCUT_LABELS } from '@/hooks/useKeyboardShortcuts';
 import type { SidebarMode, ViewType } from '@/types';
 
 interface SidebarNavItem {
   id: ViewType;
   icon: ComponentType<{ className?: string }>;
   label: string;
-  shortcut?: string;
 }
 
 const NAV_GROUPS: {
@@ -37,41 +37,26 @@ const NAV_GROUPS: {
   {
     label: 'Tasks',
     items: [
-      { id: 'dashboard', icon: LayoutGrid, label: 'Dashboard', shortcut: '0' },
-      { id: 'daily', icon: ListChecks, label: 'Daily', shortcut: '9' },
-      { id: 'weekly', icon: Columns2, label: 'Weekly', shortcut: '2' },
-      { id: 'kanban', icon: Kanban, label: 'Kanban', shortcut: '1' },
-      { id: 'calendar', icon: CalendarDays, label: 'Calendar', shortcut: '3' },
+      { id: 'dashboard', icon: LayoutGrid, label: 'Dashboard' },
+      { id: 'daily', icon: ListChecks, label: 'Daily' },
+      { id: 'weekly', icon: Columns2, label: 'Weekly' },
+      { id: 'kanban', icon: Kanban, label: 'Kanban' },
+      { id: 'calendar', icon: CalendarDays, label: 'Calendar' },
     ],
   },
   {
     label: 'Workspace',
     items: [
-      {
-        id: 'meeting',
-        icon: BriefcaseBusiness,
-        label: 'Meeting',
-        shortcut: '4',
-      },
-      {
-        id: 'review',
-        icon: ClipboardPenLine,
-        label: 'Review',
-        shortcut: '5',
-      },
-      { id: 'note', icon: FileText, label: 'Note', shortcut: '6' },
+      { id: 'meeting', icon: BriefcaseBusiness, label: 'Meeting' },
+      { id: 'review', icon: ClipboardPenLine, label: 'Review' },
+      { id: 'note', icon: FileText, label: 'Note' },
       { id: 'documents', icon: FileStack, label: 'Document' },
     ],
   },
   {
     label: 'System',
     items: [
-      {
-        id: 'stats',
-        icon: ChartNoAxesCombined,
-        label: 'Stats',
-        shortcut: '8',
-      },
+      { id: 'stats', icon: ChartNoAxesCombined, label: 'Stats' },
       { id: 'settings', icon: Settings, label: 'Settings' },
     ],
   },
@@ -281,11 +266,12 @@ export default function GleisSidebar({
               </div>
               {group.items.map((item) => {
                 const isActive = currentView === item.id;
-                const tooltipContent = item.shortcut ? (
+                const shortcut = VIEW_SHORTCUT_LABELS[item.id];
+                const tooltipContent = shortcut ? (
                   <span className="flex items-center gap-2">
                     <span>{item.label}</span>
                     <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-gray-400">
-                      {item.shortcut}
+                      {shortcut}
                     </kbd>
                   </span>
                 ) : (

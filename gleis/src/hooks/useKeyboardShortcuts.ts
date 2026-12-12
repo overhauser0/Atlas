@@ -12,6 +12,24 @@ interface ShortcutHandlers {
   onNavigate: (view: ViewType) => void;
 }
 
+export const VIEW_SHORTCUT_KEY_MAP: Record<string, ViewType> = {
+  '0': 'dashboard',
+  '1': 'daily',
+  '2': 'weekly',
+  '3': 'kanban',
+  '4': 'calendar',
+  '5': 'meeting',
+  '6': 'review',
+  '7': 'note',
+  '8': 'documents',
+  '9': 'stats',
+};
+
+export const VIEW_SHORTCUT_LABELS: Partial<Record<ViewType, string>> =
+  Object.fromEntries(
+    Object.entries(VIEW_SHORTCUT_KEY_MAP).map(([key, view]) => [view, key]),
+  );
+
 export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -61,27 +79,10 @@ export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
       // 2. 画面遷移の「数字キー」系ショートカット (修飾キーなし)
       if (isInput || e.ctrlKey || e.altKey || e.metaKey) return;
 
-      if (e.key === '7') {
+      const targetView = VIEW_SHORTCUT_KEY_MAP[e.key];
+      if (targetView) {
         e.preventDefault();
-        handlers.onToggleAgent();
-        return;
-      }
-
-      const keyMap: Record<string, ViewType> = {
-        '0': 'dashboard',
-        '1': 'kanban',
-        '2': 'weekly',
-        '3': 'calendar',
-        '4': 'meeting',
-        '5': 'review',
-        '6': 'note',
-        '8': 'stats',
-        '9': 'daily',
-      };
-
-      if (keyMap[e.key]) {
-        e.preventDefault();
-        handlers.onNavigate(keyMap[e.key]);
+        handlers.onNavigate(targetView);
       }
     };
 
