@@ -90,7 +90,7 @@ export default function TaskModalHeader({
         type="button"
         onClick={onEnterDetailMode}
         className="noir-icon-btn"
-        title="詳細画面"
+        title="詳細画面 (Ctrl+I)"
         aria-label="詳細画面"
       >
         <Maximize2 className="w-5 h-5" />

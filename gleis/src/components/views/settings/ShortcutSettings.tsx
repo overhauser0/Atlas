@@ -59,6 +59,54 @@ export default function ShortcutSettings() {
           </code>
         </div>
       </div>
+
+      <h3 className="flex items-center gap-2 px-1 pt-2 noir-label">
+        Task Modal
+      </h3>
+
+      <div className="noir-glass rounded-2xl border border-line-subtle p-5 space-y-3">
+        <div className="grid grid-cols-[1fr,auto] gap-4 text-sm">
+          <div className="text-fg-muted">Toggle Detail View</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Cmd/Ctrl + I
+          </code>
+
+          <div className="text-fg-muted">Save Task</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Cmd/Ctrl + Enter
+          </code>
+
+          <div className="text-fg-muted">Mark as Done</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Cmd/Ctrl + D
+          </code>
+
+          <div className="text-fg-muted">Promote to Notion</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Cmd/Ctrl + P
+          </code>
+
+          <div className="text-fg-muted">Open in Notion</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Cmd/Ctrl + O
+          </code>
+
+          <div className="text-fg-muted">Send Notion Link to PC</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Cmd/Ctrl + E
+          </code>
+
+          <div className="text-fg-muted">Delete Task</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Delete
+          </code>
+
+          <div className="text-fg-muted">Close Modal</div>
+          <code className="bg-surface-subtle px-2 py-0.5 rounded text-fg font-mono text-xs">
+            Esc
+          </code>
+        </div>
+      </div>
     </section>
   );
 }

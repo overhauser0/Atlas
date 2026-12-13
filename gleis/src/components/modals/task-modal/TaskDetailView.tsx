@@ -196,7 +196,7 @@ export default function TaskDetailView({
               type="button"
               onClick={onExitDetailMode}
               aria-label="コンパクト表示に戻す"
-              title="コンパクト表示に戻す"
+              title="コンパクト表示に戻す (Ctrl+I)"
               className="noir-icon-btn"
             >
               <Minimize2 className="h-4 w-4" />

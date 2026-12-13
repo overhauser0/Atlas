@@ -455,9 +455,16 @@ export default function TaskModal({
     addToast('タスクを複製しました。編集して保存してください。', 'info');
   };
 
+  const setDetailMode = (next: boolean) => {
+    setIsShareMenuOpen(false);
+    setIsMoreMenuOpen(false);
+    setIsStatusMenuOpen(false);
+    setIsDetailMode(next);
+  };
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen || isParentSelectorOpen) return;
+      if (!isOpen || isParentSelectorOpen || confirmProps.isOpen) return;
 
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
@@ -531,6 +538,18 @@ export default function TaskModal({
       if (cmdOrCtrl && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         setEditForm({ ...editForm, status: 'Done' });
+        return;
+      }
+
+      if (
+        cmdOrCtrl &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'i' &&
+        !isTaskPresetModalOpen
+      ) {
+        e.preventDefault();
+        setDetailMode(!isDetailMode);
       }
     };
 
@@ -539,6 +558,8 @@ export default function TaskModal({
   }, [
     isOpen,
     isParentSelectorOpen,
+    confirmProps.isOpen,
+    isDetailMode,
     internalMode,
     task,
     editForm,
@@ -697,12 +718,7 @@ export default function TaskModal({
         setIsMoreMenuOpen={setIsMoreMenuOpen}
         moreMenuRef={moreMenuRef}
         setIsStatusMenuOpen={setIsStatusMenuOpen}
-        onExitDetailMode={() => {
-          setIsShareMenuOpen(false);
-          setIsMoreMenuOpen(false);
-          setIsStatusMenuOpen(false);
-          setIsDetailMode(false);
-        }}
+        onExitDetailMode={() => setDetailMode(false)}
         onSave={handleSave}
         onClose={onClose}
         onSendToPC={onSendToPC}
@@ -754,12 +770,7 @@ export default function TaskModal({
           }}
           onCloseMoreMenu={() => setIsMoreMenuOpen(false)}
           onClose={onClose}
-          onEnterDetailMode={() => {
-            setIsShareMenuOpen(false);
-            setIsMoreMenuOpen(false);
-            setIsStatusMenuOpen(false);
-            setIsDetailMode(true);
-          }}
+          onEnterDetailMode={() => setDetailMode(true)}
           onSendToPC={onSendToPC}
           onSendToDevice={onSendToDevice}
           onOpenFocusModal={onOpenFocusModal}
