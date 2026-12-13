@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS notion_pieces_cache (
     end_time TIME WITHOUT TIME ZONE,
     url TEXT,
     parent_id VARCHAR(255) DEFAULT NULL,
+    duration_minutes INTEGER CHECK (duration_minutes IS NULL OR duration_minutes >= 0),
     last_edited_time TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     synced_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_notion_piece_date_range CHECK (
@@ -59,6 +60,7 @@ CREATE TABLE IF NOT EXISTS local_pieces (
     end_time TIME WITHOUT TIME ZONE,
     url TEXT,
     parent_id VARCHAR(255) DEFAULT NULL,
+    duration_minutes INTEGER CHECK (duration_minutes IS NULL OR duration_minutes >= 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     metadata JSONB DEFAULT '{}',       -- 廃止予定

@@ -64,6 +64,7 @@ export interface TaskSavePayload {
   url: string | null;
   source?: string;
   parent_id: string | null;
+  duration_minutes?: number | null;
 }
 
 interface TaskModalProps {
@@ -133,6 +134,7 @@ export default function TaskModal({
     type: 'Task',
     fkw: [],
     parent_id: null,
+    duration_minutes: null,
   });
   const [internalMode, setInternalMode] = useState(mode);
   const [isDetailMode, setIsDetailMode] = useState(false);
@@ -219,6 +221,10 @@ export default function TaskModal({
         url: task?.url || '',
         source: task?.source || 'LOCAL',
         parent_id: task?.parent_id || null,
+        duration_minutes:
+          typeof task?.duration_minutes === 'number'
+            ? task.duration_minutes
+            : null,
       });
       setIsUrlInputOpen(Boolean(task?.url));
       if ((task?.title || '') === '') focusTitleInput();
@@ -277,6 +283,12 @@ export default function TaskModal({
       end_time: editForm.end_time,
     });
 
+    const initialDurationMinutes =
+      typeof task?.duration_minutes === 'number' ? task.duration_minutes : null;
+    const shouldIncludeDuration = isEdit
+      ? editForm.duration_minutes !== initialDurationMinutes
+      : editForm.duration_minutes !== null;
+
     const payload: TaskSavePayload = {
       title: editForm.title || 'No Title',
       area: editForm.area,
@@ -289,6 +301,9 @@ export default function TaskModal({
       url: editForm.url || null,
       source: isEdit ? task.source : editForm.source || 'LOCAL',
       parent_id: editForm.parent_id,
+      ...(shouldIncludeDuration
+        ? { duration_minutes: editForm.duration_minutes }
+        : {}),
     };
 
     onClose();
@@ -434,6 +449,7 @@ export default function TaskModal({
     setEditForm((prev) => ({
       ...prev,
       id: '',
+      duration_minutes: null,
     }));
     resetNotionBlocks();
     addToast('タスクを複製しました。編集して保存してください。', 'info');

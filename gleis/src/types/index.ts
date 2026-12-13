@@ -18,6 +18,7 @@ export interface Task {
   url: string;
   fkw: string[];
   parent_id?: string | null;
+  duration_minutes?: number | null;
 }
 
 export interface PaperlessDocument {

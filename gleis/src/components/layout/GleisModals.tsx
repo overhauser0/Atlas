@@ -291,13 +291,14 @@ export default function GleisModals({
         task={focusSession.task}
         mode={focusSession.mode}
         seconds={focusSession.seconds}
+        unsavedMinutes={focusSession.unsavedMinutes}
         isActive={focusSession.isActive}
         onChangeMode={focusSession.changeMode}
         onToggleRunning={focusSession.toggleRunning}
         onReset={focusSession.resetTimer}
         onMinimize={focusSession.minimizeFocus}
         onEnd={focusSession.endFocus}
-        onCompleted={onRefreshTasks}
+        onCompleteTask={focusSession.completeTask}
         addToast={addToast}
       />
     </>

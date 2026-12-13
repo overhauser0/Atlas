@@ -114,8 +114,6 @@ function HomeContent() {
   const { isWakeLockActive, isWakeLockSupported, requestWakeLock } =
     useWakeLock(isAuthenticated && (appSettings.wakeLockEnabled ?? true));
 
-  const focusSession = useFocusSession(addToast);
-
   const handleNoteError = useCallback(
     (msg: string) => addToast(msg, 'alert'),
     [addToast],
@@ -162,6 +160,20 @@ function HomeContent() {
     }
     return Array.from(taskMap.values());
   }, [tasks, completedTasks, wrapperTasks]);
+
+  const handleFocusDurationCommitted = useCallback(() => {
+    void fetchTasks(true);
+  }, [fetchTasks]);
+
+  const focusSession = useFocusSession(addToast, handleFocusDurationCommitted);
+
+  useEffect(() => {
+    const focusTaskId = focusSession.task?.id;
+    if (!focusTaskId) return;
+    const latest = allTasks.find((t) => t.id === focusTaskId);
+    if (!latest) return;
+    focusSession.syncTaskDuration(focusTaskId, latest.duration_minutes ?? null);
+  }, [allTasks, focusSession.task?.id, focusSession.syncTaskDuration]);
 
   const {
     actionLogs,

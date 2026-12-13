@@ -9,6 +9,7 @@ const {
   appendPageParagraphBlocksMock,
   upsertNotionPieceCacheMock,
   updateNotionPieceCacheMock,
+  updateLocalPieceMock,
   deleteNotionPieceCacheMock,
   deleteLocalPieceMock,
   getPieceByIdMock,
@@ -26,6 +27,7 @@ const {
   appendPageParagraphBlocksMock: vi.fn(),
   upsertNotionPieceCacheMock: vi.fn(),
   updateNotionPieceCacheMock: vi.fn(),
+  updateLocalPieceMock: vi.fn(),
   deleteNotionPieceCacheMock: vi.fn(),
   deleteLocalPieceMock: vi.fn(),
   getPieceByIdMock: vi.fn(),
@@ -55,7 +57,7 @@ vi.mock('../repositories/piece.repository', () => ({
   insertLocalPiece: vi.fn(),
   insertBatchLocalPieces: vi.fn(),
   updateNotionPieceCache: updateNotionPieceCacheMock,
-  updateLocalPiece: vi.fn(),
+  updateLocalPiece: updateLocalPieceMock,
   findOrphanedPieces: vi.fn(),
   clearParentIds: vi.fn(),
 }));
@@ -89,6 +91,7 @@ import {
 import {
   PIECE_NOTE_MAX_LENGTH,
   PieceSchema,
+  UpdatePieceRequestSchema,
   type Piece,
 } from '../models/piece.model';
 
@@ -391,6 +394,114 @@ describe('piece.service', () => {
         'notion-1',
         expect.objectContaining({ prefs: ['京都'] }),
       );
+    });
+
+    it('validates duration_minutes and duration_minutes_delta constraints', () => {
+      expect(
+        PieceSchema.safeParse({
+          title: 'Zero',
+          source: 'LOCAL',
+          duration_minutes: 0,
+        }).success,
+      ).toBe(true);
+      expect(
+        PieceSchema.safeParse({
+          title: 'Null',
+          source: 'LOCAL',
+          duration_minutes: null,
+        }).success,
+      ).toBe(true);
+      expect(
+        PieceSchema.safeParse({
+          title: 'Negative',
+          source: 'LOCAL',
+          duration_minutes: -5,
+        }).success,
+      ).toBe(false);
+      expect(
+        PieceSchema.safeParse({
+          title: 'Float',
+          source: 'LOCAL',
+          duration_minutes: 12.5,
+        }).success,
+      ).toBe(false);
+
+      expect(
+        UpdatePieceRequestSchema.safeParse({
+          duration_minutes_delta: 25,
+        }).success,
+      ).toBe(true);
+      expect(
+        UpdatePieceRequestSchema.safeParse({
+          duration_minutes_delta: 0,
+        }).success,
+      ).toBe(false);
+      expect(
+        UpdatePieceRequestSchema.safeParse({
+          duration_minutes: 30,
+          duration_minutes_delta: 10,
+        }).success,
+      ).toBe(false);
+    });
+
+    it('adds duration_minutes_delta to existing duration_minutes (treating null as 0)', async () => {
+      getPieceByIdMock.mockResolvedValueOnce({
+        id: 'local-1',
+        source: 'LOCAL',
+        duration_minutes: null,
+      });
+      updateLocalPieceMock.mockResolvedValueOnce({
+        id: 'local-1',
+        source: 'LOCAL',
+        duration_minutes: 25,
+      });
+
+      await updatePiece('local-1', {
+        duration_minutes_delta: 25,
+        status: 'Done',
+      });
+
+      expect(updateLocalPieceMock).toHaveBeenCalledWith('local-1', {
+        status: 'Done',
+        duration_minutes: 25,
+      });
+
+      getPieceByIdMock.mockResolvedValueOnce({
+        id: 'notion-1',
+        source: 'NOTION',
+        duration_minutes: 40,
+      });
+      updatePiecePageMock.mockResolvedValueOnce({ id: 'notion-1' });
+      updateNotionPieceCacheMock.mockResolvedValueOnce({
+        id: 'notion-1',
+        source: 'NOTION',
+        duration_minutes: 55,
+      });
+
+      await updatePiece('notion-1', {
+        duration_minutes_delta: 15,
+        source: 'NOTION',
+      });
+
+      expect(updatePiecePageMock).toHaveBeenCalledWith(
+        'notion-1',
+        expect.objectContaining({ duration_minutes: 55 }),
+      );
+      expect(updateNotionPieceCacheMock).toHaveBeenCalledWith(
+        'notion-1',
+        expect.objectContaining({ duration_minutes: 55 }),
+      );
+    });
+
+    it('throws 404 PieceServiceError when duration_minutes_delta targets missing piece', async () => {
+      getPieceByIdMock.mockResolvedValueOnce(null);
+
+      await expect(
+        updatePiece('missing-1', {
+          duration_minutes_delta: 10,
+          source: 'LOCAL',
+        }),
+      ).rejects.toEqual(new PieceServiceError(404, 'Piece not found'));
     });
   });
 });

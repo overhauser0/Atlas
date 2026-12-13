@@ -89,6 +89,7 @@ describe('sync.service', () => {
             },
           },
           parent_id: { rich_text: [{ plain_text: 'parent-explicit-id' }] },
+          duration_minutes: { number: 45 },
         },
       };
 
@@ -109,6 +110,7 @@ describe('sync.service', () => {
         end_date: '2026-05-10',
         end_time: '11:30:00',
         parent_id: 'parent-explicit-id',
+        duration_minutes: 45,
       });
     });
 
@@ -131,6 +133,34 @@ describe('sync.service', () => {
       expect(mapped.area).toBe('Work');
       expect(mapped.type).toBe('Task');
       expect(mapped.parent_id).toBe('12345678-90ab-cdef-1234-567890abcdef');
+      expect(mapped.duration_minutes).toBeNull();
+    });
+
+    it('normalizes Notion duration_minutes values (0, float, negative, null)', () => {
+      expect(
+        mapNotionPageToDbPiece({
+          id: 'p-zero',
+          properties: { duration_minutes: { number: 0 } },
+        }).duration_minutes,
+      ).toBe(0);
+      expect(
+        mapNotionPageToDbPiece({
+          id: 'p-float',
+          properties: { duration_minutes: { number: 12.6 } },
+        }).duration_minutes,
+      ).toBe(13);
+      expect(
+        mapNotionPageToDbPiece({
+          id: 'p-neg',
+          properties: { duration_minutes: { number: -10 } },
+        }).duration_minutes,
+      ).toBeNull();
+      expect(
+        mapNotionPageToDbPiece({
+          id: 'p-null',
+          properties: { duration_minutes: { number: null } },
+        }).duration_minutes,
+      ).toBeNull();
     });
   });
 

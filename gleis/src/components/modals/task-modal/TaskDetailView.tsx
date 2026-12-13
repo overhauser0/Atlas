@@ -34,6 +34,7 @@ import NotionBodyViewer from './NotionBodyViewer';
 import ShareMenuButton from './ShareMenuButton';
 import TaskMoreMenuButton from './TaskMoreMenuButton';
 import TaskScheduleSection from './TaskScheduleSection';
+import TaskDurationSection from './TaskDurationSection';
 
 const PIECE_AREAS = ['Work', 'Life'] as const;
 const PIECE_TYPES = ['Task', 'Event', 'Note', 'Memo'] as const;
@@ -54,6 +55,7 @@ export interface TaskEditFormState {
   url: string;
   source: string;
   parent_id: string | null;
+  duration_minutes: number | null;
 }
 
 interface TaskDetailViewProps {
@@ -392,6 +394,17 @@ export default function TaskDetailView({
                 endTime={editForm.end_time}
                 onChange={(updates) =>
                   setEditForm((prev) => ({ ...prev, ...updates }))
+                }
+              />
+
+              {/* Duration */}
+              <TaskDurationSection
+                durationMinutes={editForm.duration_minutes}
+                onChange={(durationMinutes) =>
+                  setEditForm((prev) => ({
+                    ...prev,
+                    duration_minutes: durationMinutes,
+                  }))
                 }
               />
             </div>

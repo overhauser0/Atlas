@@ -36,7 +36,7 @@ Push の入力フィールド: `title`（必須）、`note`、`category`（`TASK
 
 ## Pieces（タスク／アイテム）
 
-`Piece` の主なフィールド: `title`（必須）、`note`、`status`（`INBOX` / `Waiting` / `Going` / `Wrapper` / `Canceled` / `Done`）、`source`（`NOTION` / `LOCAL`）、`start_date` / `end_date`（`YYYY-MM-DD`）、`start_time` / `end_time`、`area`（`Work` / `Life`）、`type`（`Task` / `Note` / `Event` / `Memo`）、`topics` / `flags` / `fkw` / `prefs`（文字列配列）、`url`、`parent_id`。日付・時刻や任意項目は `null` または省略可能です。作成・更新ではモデルによるバリデーションが行われます。
+`Piece` の主なフィールド: `title`（必須）、`note`、`status`（`INBOX` / `Waiting` / `Going` / `Wrapper` / `Canceled` / `Done`）、`source`（`NOTION` / `LOCAL`）、`start_date` / `end_date`（`YYYY-MM-DD`）、`start_time` / `end_time`、`area`（`Work` / `Life`）、`type`（`Task` / `Note` / `Event` / `Memo`）、`topics` / `flags` / `fkw` / `prefs`（文字列配列）、`url`、`parent_id`、`duration_minutes`（0以上の整数・分）。日付・時刻や任意項目は `null` または省略可能です。作成・更新ではモデルによるバリデーションが行われます。
 
 | Method | Endpoint | 引数 | 成功レスポンス |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Push の入力フィールド: `title`（必須）、`note`、`category`（`TASK
 | `PUT` | `/api/v1/pieces/:id/immich-album` | Path: `id`; JSON: `{ "source": "NOTION" \| "LOCAL", "immich_album_id": string, "album_name"?: string }` | `{ "success": true, "data": PieceImmichAlbumLink }` |
 | `DELETE` | `/api/v1/pieces/:id/immich-album` | Path: `id`; Query: `source`（`NOTION` または `LOCAL`、必須） | `{ "success": true, "deleted": boolean }` |
 | `POST` | `/api/v1/pieces/:id/promote` | Path: `id`; Body なし | `{ "pieces": Piece[] }`（Notion へ昇格） |
-| `PATCH` | `/api/v1/pieces/:id` | Path: `id`; JSON: `Piece` の任意フィールド（`id` を除く） | `{ "piece": Piece }` |
+| `PATCH` | `/api/v1/pieces/:id` | Path: `id`; JSON: `Piece` の任意フィールド（`id` を除く）または加算用の `duration_minutes_delta`（1以上の整数、`duration_minutes` と排他） | `{ "piece": Piece }` |
 | `DELETE` | `/api/v1/pieces/:id` | Path: `id` | 削除結果オブジェクト |
 | `POST` | `/api/v1/pieces/:id/apply-preset` | Path: `id`; JSON: `{ "presetId": string, "baseDate"?: "YYYY-MM-DD", "titlePrefix"?: string }` | `201 { "created_count": number, "created_tasks": Piece[] }` |
 

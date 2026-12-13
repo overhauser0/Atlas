@@ -65,6 +65,7 @@ export const createPiecesBulk = async (pieces: Piece[]) => {
     note: '',
     url: '',
     parent_id: piece.parent_id || null,
+    duration_minutes: piece.duration_minutes ?? null,
     type: piece.type || ('Task' as const),
     status: piece.status || ('INBOX' as const),
   }));
@@ -92,12 +93,30 @@ export const getPiecesFromCache = async (filters: {
   return await pieceRepository.getPieces(filters);
 };
 
-export const updatePiece = async (id: string, payload: Partial<Piece>) => {
+export const updatePiece = async (
+  id: string,
+  payload: Partial<Piece> & { duration_minutes_delta?: number },
+) => {
   const exitPiece = await getPieceById(id);
 
   const targetSource = payload.source || exitPiece?.source;
+  const { duration_minutes_delta, ...piecePayload } = payload;
 
-  const dbUpdates = DbPieceSchema.partial().parse(payload);
+  const dbUpdates = DbPieceSchema.partial().parse(piecePayload);
+
+  if (duration_minutes_delta !== undefined) {
+    if (dbUpdates.duration_minutes !== undefined) {
+      throw new PieceServiceError(
+        400,
+        'duration_minutes and duration_minutes_delta cannot be specified together',
+      );
+    }
+    if (!exitPiece) {
+      throw new PieceServiceError(404, 'Piece not found');
+    }
+    dbUpdates.duration_minutes =
+      (exitPiece.duration_minutes ?? 0) + duration_minutes_delta;
+  }
   const dateFields: (keyof Pick<
     DbPiece,
     'start_date' | 'start_time' | 'end_date' | 'end_time'

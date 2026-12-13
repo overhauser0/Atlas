@@ -11,6 +11,7 @@ import {
   Timer,
   Clock,
   Minimize2,
+  Hourglass,
 } from 'lucide-react';
 import { atlasFetch } from '@atlas/shared/api';
 import { Task } from '@/types';
@@ -18,19 +19,21 @@ import {
   FocusTimerMode,
   formatFocusTime,
 } from '@/hooks/useFocusSession';
+import { formatDurationMinutes } from '@/utils/task';
 
 interface FocusModalProps {
   isOpen: boolean;
   task: Partial<Task> | null;
   mode: FocusTimerMode;
   seconds: number;
+  unsavedMinutes: number;
   isActive: boolean;
   onChangeMode: (mode: FocusTimerMode) => void;
   onToggleRunning: () => void;
   onReset: () => void;
   onMinimize: () => void;
   onEnd: () => void;
-  onCompleted?: () => void;
+  onCompleteTask: () => Promise<boolean>;
   addToast: (msg: string, type?: 'info' | 'alert') => void;
 }
 
@@ -39,17 +42,19 @@ export default function FocusModal({
   task,
   mode,
   seconds,
+  unsavedMinutes,
   isActive,
   onChangeMode,
   onToggleRunning,
   onReset,
   onMinimize,
   onEnd,
-  onCompleted,
+  onCompleteTask,
   addToast,
 }: FocusModalProps) {
   const [note, setNote] = useState(task?.note || '');
   const [isSaving, setIsSaving] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
   const noteTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -94,28 +99,22 @@ export default function FocusModal({
 
   // タスク完了処理
   const handleCompleteTask = async () => {
-    if (!task?.id) return;
+    if (!task?.id || isCompleting) return;
+    setIsCompleting(true);
     try {
-      const res = await atlasFetch(`/pieces/${task.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status: 'Done',
-          ...(task.source ? { source: task.source } : {}),
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to complete task (${res.status})`);
-      }
-      addToast('タスクを完了にしました！お疲れ様でした！', 'info');
-      onCompleted?.();
-      onEnd();
-    } catch (e) {
-      console.error('Failed to complete task:', e);
-      addToast('ステータスの更新に失敗しました', 'alert');
+      await onCompleteTask();
+    } finally {
+      setIsCompleting(false);
     }
   };
 
   if (!isOpen || !task) return null;
+
+  const savedDurationMinutes =
+    typeof task.duration_minutes === 'number' && task.duration_minutes >= 0
+      ? task.duration_minutes
+      : 0;
+  const cumulativeLabel = formatDurationMinutes(savedDurationMinutes);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-canvas/95 backdrop-blur-xl animate-fade-in text-fg">
@@ -125,6 +124,18 @@ export default function FocusModal({
             <div className="flex items-center gap-2 text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-full text-xs font-bold tracking-wider border border-amber-500/20">
               <Flame className="w-4 h-4" />
               <span>FOCUS MODE</span>
+            </div>
+            <div
+              className="flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-3 py-1.5 text-xs font-mono text-fg-secondary"
+              title="このタスクの累計作業時間"
+            >
+              <Hourglass className="w-3.5 h-3.5 text-fg-muted" />
+              <span>累計 {cumulativeLabel}</span>
+              {unsavedMinutes > 0 && (
+                <span className="font-bold text-amber-500">
+                  +{unsavedMinutes}m
+                </span>
+              )}
             </div>
           </div>
 
@@ -262,7 +273,8 @@ export default function FocusModal({
           <button
             type="button"
             onClick={handleCompleteTask}
-            className="flex items-center justify-center gap-2 px-5 py-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-status-success border border-emerald-500/20 rounded-xl font-bold text-sm transition-all active:scale-[0.98]"
+            disabled={isCompleting}
+            className="flex items-center justify-center gap-2 px-5 py-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-status-success border border-emerald-500/20 rounded-xl font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
           >
             <CheckCircle2 className="w-5 h-5" />
             <span>タスクを完了して終了</span>

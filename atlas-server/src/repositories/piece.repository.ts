@@ -146,6 +146,7 @@ export const upsertNotionPieceCache = async (
     end_date: piece.end_date ?? null,
     end_time: piece.end_time ?? null,
     parent_id: piece.parent_id ?? null,
+    duration_minutes: piece.duration_minutes ?? null,
     last_edited_time: lastEditedTime,
   };
 

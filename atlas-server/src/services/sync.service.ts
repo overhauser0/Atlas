@@ -32,6 +32,7 @@ export interface NotionPiecePage {
     URL?: { url?: string | null };
     Date?: { date?: { start?: string | null; end?: string | null } | null };
     parent_id?: { rich_text?: NotionTextToken[] };
+    duration_minutes?: { number?: number | null };
   };
 }
 
@@ -60,6 +61,13 @@ const toPieceType = (value?: string): DbPiece['type'] =>
   value && VALID_TYPES.has(value as DbPiece['type'])
     ? (value as DbPiece['type'])
     : 'Task';
+
+const parseNotionDurationMinutes = (value?: number | null): number | null => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return Math.round(value);
+};
 
 export const parseNotionDate = (value?: string | null) => {
   if (!value) return { date: null, time: null };
@@ -100,6 +108,9 @@ export const mapNotionPageToDbPiece = (page: NotionPiecePage): DbPiece => {
     parent_id:
       props.parent_id?.rich_text?.[0]?.plain_text ||
       extractParentIdFromNotionUrl(url),
+    duration_minutes: parseNotionDurationMinutes(
+      props.duration_minutes?.number,
+    ),
   };
 };
 

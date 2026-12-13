@@ -207,6 +207,12 @@ const buildNotionPieceProperties = (
         rich_text: [{ text: { content: piece.parent_id } }],
       };
     }
+    if (
+      piece.duration_minutes !== undefined &&
+      piece.duration_minutes !== null
+    ) {
+      properties.duration_minutes = { number: piece.duration_minutes };
+    }
   } else {
     if (piece.note !== undefined) {
       properties.Note = {
@@ -222,6 +228,9 @@ const buildNotionPieceProperties = (
           ? [{ text: { content: piece.parent_id } }]
           : [],
       };
+    }
+    if (piece.duration_minutes !== undefined) {
+      properties.duration_minutes = { number: piece.duration_minutes };
     }
   }
 

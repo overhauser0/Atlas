@@ -7,6 +7,7 @@ import {
   AppendPieceBlocksSchema,
   GetPieceBlocksQuerySchema,
   PieceSchema,
+  UpdatePieceRequestSchema,
 } from '../models/piece.model';
 
 // ==========================================
@@ -95,9 +96,7 @@ export const updatePiece = async (c: Context) => {
 
   const rawData = await c.req.json();
 
-  const validation = PieceSchema.omit({ id: true })
-    .partial()
-    .safeParse(rawData);
+  const validation = UpdatePieceRequestSchema.safeParse(rawData);
 
   if (!validation.success) {
     console.warn(
@@ -113,10 +112,17 @@ export const updatePiece = async (c: Context) => {
     );
   }
 
-  const updatedPiece = await pieceService.updatePiece(id, validation.data);
-  await pieceService.checkSiblingTaskState(id);
+  try {
+    const updatedPiece = await pieceService.updatePiece(id, validation.data);
+    await pieceService.checkSiblingTaskState(id);
 
-  return c.json({ piece: updatedPiece }, 200);
+    return c.json({ piece: updatedPiece }, 200);
+  } catch (error) {
+    if (error instanceof pieceService.PieceServiceError) {
+      return c.json({ message: error.message }, error.status);
+    }
+    throw error;
+  }
 };
 
 export const deletePiece = async (c: Context) => {

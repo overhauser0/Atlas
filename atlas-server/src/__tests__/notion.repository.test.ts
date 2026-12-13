@@ -35,6 +35,7 @@ import {
   appendPageParagraphBlocks,
   buildParagraphBlock,
   getPageBlocks,
+  insertPiecePage,
   splitTextChunks,
   updatePiecePage,
 } from '../repositories/notion.repository';
@@ -203,6 +204,66 @@ describe('notion.repository', () => {
           },
         },
       });
+    });
+
+    it('writes duration_minutes number on update (including null to clear) and omits when undefined', async () => {
+      pagesUpdateMock.mockResolvedValue({ id: 'page-1' });
+
+      await updatePiecePage('page-1', { duration_minutes: 30 });
+      expect(pagesUpdateMock).toHaveBeenLastCalledWith({
+        page_id: 'page-1',
+        properties: {
+          duration_minutes: { number: 30 },
+        },
+      });
+
+      await updatePiecePage('page-1', { duration_minutes: null });
+      expect(pagesUpdateMock).toHaveBeenLastCalledWith({
+        page_id: 'page-1',
+        properties: {
+          duration_minutes: { number: null },
+        },
+      });
+    });
+
+    it('includes duration_minutes on create when non-null (including 0) and omits when null', async () => {
+      pagesCreateMock.mockResolvedValue({ id: 'page-new' });
+
+      await insertPiecePage({
+        title: 'Timed task',
+        note: '',
+        status: 'INBOX',
+        area: 'Work',
+        type: 'Task',
+        topics: [],
+        flags: [],
+        fkw: [],
+        prefs: [],
+        url: null,
+        duration_minutes: 0,
+      });
+
+      expect(pagesCreateMock.mock.calls[0][0].properties.duration_minutes).toEqual(
+        { number: 0 },
+      );
+
+      await insertPiecePage({
+        title: 'Untimed task',
+        note: '',
+        status: 'INBOX',
+        area: 'Work',
+        type: 'Task',
+        topics: [],
+        flags: [],
+        fkw: [],
+        prefs: [],
+        url: null,
+        duration_minutes: null,
+      });
+
+      expect(
+        pagesCreateMock.mock.calls[1][0].properties.duration_minutes,
+      ).toBeUndefined();
     });
   });
 });

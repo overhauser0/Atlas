@@ -108,6 +108,12 @@ export const PieceSchema = z.object({
     .or(z.literal(''))
     .transform((v) => v || null),
   parent_id: z.string().nullable().optional(),
+  duration_minutes: z
+    .number()
+    .int('所要時間は整数（分）で入力してください')
+    .min(0, '所要時間は0以上の整数で入力してください')
+    .nullable()
+    .optional(),
 });
 
 // 作成時のスキーマ（IDなどはバックエンドで生成・付与するため基本スキーマを利用）
@@ -115,6 +121,29 @@ export const CreatePieceSchema = PieceSchema;
 
 // 更新時のスキーマ（すべてのフィールドをオプショナルにする）
 export const UpdatePieceSchema = PieceSchema.partial();
+
+// API PATCHリクエスト用スキーマ（duration_minutes の絶対値更新と増分加算を排他的に許可）
+export const UpdatePieceRequestSchema = PieceSchema.omit({ id: true })
+  .partial()
+  .extend({
+    duration_minutes_delta: z
+      .number()
+      .int('加算時間は整数（分）で入力してください')
+      .min(1, '加算時間は1以上の整数で入力してください')
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      !(
+        data.duration_minutes !== undefined &&
+        data.duration_minutes_delta !== undefined
+      ),
+    {
+      message:
+        'duration_minutes と duration_minutes_delta は同時に指定できません',
+      path: ['duration_minutes_delta'],
+    },
+  );
 
 // DB用のスキーマ
 export const DbPieceSchema = PieceSchema.omit({ source: true });
@@ -152,6 +181,7 @@ export type Piece = z.infer<typeof PieceSchema>;
 export type DbPiece = z.infer<typeof DbPieceSchema>;
 export type CreatePieceInput = z.infer<typeof CreatePieceSchema>;
 export type UpdatePieceInput = z.infer<typeof UpdatePieceSchema>;
+export type UpdatePieceRequestInput = z.infer<typeof UpdatePieceRequestSchema>;
 export type GetPieceBlocksQuery = z.infer<typeof GetPieceBlocksQuerySchema>;
 export type AppendPieceParagraphInput = z.infer<
   typeof AppendPieceParagraphSchema
@@ -186,6 +216,11 @@ export interface BasePiecesTable {
   end_date: ColumnType<string | null, string | null | undefined, string | null>;
   end_time: ColumnType<string | null, string | null | undefined, string | null>;
   parent_id: string | null;
+  duration_minutes: ColumnType<
+    number | null,
+    number | null | undefined,
+    number | null
+  >;
 }
 
 export interface LocalPiecesTable extends BasePiecesTable {

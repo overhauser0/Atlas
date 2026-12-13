@@ -155,4 +155,41 @@ export const canAssignTaskParent = (
   return { ok: true };
 };
 
+/** 経過秒数を「分」へ切り捨て変換する（60秒未満は0分）。 */
+export const calculateElapsedMinutes = (elapsedSeconds: number): number => {
+  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) {
+    return 0;
+  }
+  return Math.floor(elapsedSeconds / 60);
+};
+
+/** 所要時間（分）を読みやすい形式へ整形する（例: 0 -> "0m", 45 -> "45m", 90 -> "1h 30m"）。 */
+export const formatDurationMinutes = (
+  minutes: number | null | undefined,
+): string => {
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes < 0) {
+    return '';
+  }
+  const normalized = Math.floor(minutes);
+  const hours = Math.floor(normalized / 60);
+  const mins = normalized % 60;
+  if (hours === 0) {
+    return `${mins}m`;
+  }
+  if (mins === 0) {
+    return `${hours}h`;
+  }
+  return `${hours}h ${mins}m`;
+};
+
+/** 所要時間入力文字列を 0 以上の整数または null にパースする。 */
+export const parseDurationMinutesInput = (raw: string): number | null => {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) return null;
+  return parsed;
+};
+
 export { getNotionLinkById } from '@atlas/shared/notion';
