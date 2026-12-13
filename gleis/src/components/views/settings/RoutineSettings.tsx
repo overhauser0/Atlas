@@ -14,6 +14,7 @@ import {
 import ToggleSwitch from '@/components/ui/ToggleSwitch';
 import ParentTaskPickerModal from '@/components/modals/task-modal/ParentTaskPickerModal';
 import { atlasFetch } from '@atlas/shared/api';
+import { expandDateTemplate } from '@atlas/shared/date';
 import { useToast } from '@/components/ui/Toast';
 import { Task } from '@/types';
 
@@ -68,52 +69,13 @@ const GRID_ROWS = [
 ];
 
 const QUICK_DATE_TOKENS = [
-  '{ yymm }',
-  '{ yyyymm }',
-  '{ yymmdd }',
-  '{ yyyy-mm-dd }',
+  { token: '{ yymm }', hint: '年月 4桁' },
+  { token: '{ yyyymm }', hint: '年月 6桁' },
+  { token: '{ yymmdd }', hint: '年月日 6桁' },
+  { token: '{ yyyy-mm-dd }', hint: '年月日（ハイフン区切り）' },
+  { token: '{ ww }', hint: 'ISO週番号 2桁0埋め (01〜53)' },
+  { token: '{ w }', hint: 'ISO週番号 1桁 (1〜53)' },
 ] as const;
-
-function expandDateTemplatePreview(template: string, baseDate: Date): string {
-  if (!template || !template.includes('{')) return template;
-
-  const year = baseDate.getFullYear();
-  const month = baseDate.getMonth() + 1;
-  const day = baseDate.getDate();
-
-  const yyyy = String(year);
-  const yy = yyyy.slice(-2);
-  const m = String(month);
-  const mm = m.padStart(2, '0');
-  const d = String(day);
-  const dd = d.padStart(2, '0');
-
-  const tokens: Record<string, string> = {
-    yyyy,
-    yy,
-    mm,
-    m,
-    dd,
-    d,
-    yymm: `${yy}${mm}`,
-    yyyymm: `${yyyy}${mm}`,
-    yymmdd: `${yy}${mm}${dd}`,
-    yyyymmdd: `${yyyy}${mm}${dd}`,
-    mmdd: `${mm}${dd}`,
-    'yyyy-mm': `${yyyy}-${mm}`,
-    'yyyy-mm-dd': `${yyyy}-${mm}-${dd}`,
-    'yyyy/mm': `${yyyy}/${mm}`,
-    'yyyy/mm/dd': `${yyyy}/${mm}/${dd}`,
-  };
-
-  return template.replace(
-    /\{\s*([a-zA-Z/-]+)\s*\}/g,
-    (match, rawKey: string) => {
-      const replacement = tokens[rawKey.toLowerCase()];
-      return replacement !== undefined ? replacement : match;
-    },
-  );
-}
 
 interface RoutineSettingsProps {
   allTasks: Task[];
@@ -152,7 +114,12 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
   const titlePreview = useMemo(() => {
     const raw = editData.title || '';
     if (!raw.includes('{')) return null;
-    const expanded = expandDateTemplatePreview(raw, new Date());
+    const now = new Date();
+    const expanded = expandDateTemplate(raw, {
+      year: now.getFullYear(),
+      month: now.getMonth() + 1,
+      day: now.getDate(),
+    });
     return expanded !== raw ? expanded : null;
   }, [editData.title]);
 
@@ -624,7 +591,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                   <span className="text-[10px] text-fg-subtle mr-0.5">
                     日付差込:
                   </span>
-                  {QUICK_DATE_TOKENS.map((token) => (
+                  {QUICK_DATE_TOKENS.map(({ token, hint }) => (
                     <button
                       key={token}
                       type="button"
@@ -637,7 +604,7 @@ export default function RoutineSettings({ allTasks }: RoutineSettingsProps) {
                         }))
                       }
                       className="rounded border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary hover:border-emerald-500/40 hover:text-status-success transition-colors"
-                      title={`Title に ${token} を挿入（Note / URL でも使用可）`}
+                      title={`${hint} — Title に ${token} を挿入（Note / URL でも使用可）`}
                     >
                       {token}
                     </button>

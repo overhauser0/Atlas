@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   addCalendarDays,
+  expandDateTemplate,
   getCalendarDateKey,
   getDateFullString,
   getDateShortString,
+  getIsoWeekNumber,
   getScheduleRangeValidation,
   getThisWeekMondayDateKey,
   normalizeScheduleForApi,
@@ -130,5 +132,34 @@ describe('@atlas/shared/date', () => {
       end_date: '2026-12-01',
       end_time: '11:00:00',
     });
+  });
+
+  it('computes ISO 8601 week numbers including year boundaries and 53-week years', () => {
+    expect(getIsoWeekNumber(2025, 12, 29)).toBe(1); // 2026-W01 Mon
+    expect(getIsoWeekNumber(2026, 1, 1)).toBe(1); // 2026-W01 Thu
+    expect(getIsoWeekNumber(2026, 1, 4)).toBe(1); // 2026-W01 Sun
+    expect(getIsoWeekNumber(2026, 1, 5)).toBe(2); // 2026-W02 Mon
+    expect(getIsoWeekNumber(2026, 12, 13)).toBe(50); // 2026-W50 Sun
+    expect(getIsoWeekNumber(2026, 12, 28)).toBe(53); // 2026-W53 Mon
+    expect(getIsoWeekNumber(2027, 1, 3)).toBe(53); // 2026-W53 Sun
+    expect(getIsoWeekNumber(2027, 1, 4)).toBe(1); // 2027-W01 Mon
+  });
+
+  it('expands date template placeholders including 2-digit and 1-digit week numbers', () => {
+    expect(
+      expandDateTemplate('W{ ww } / 第{ w }週 ({ WW }-{ W }) { unknown }', {
+        year: 2026,
+        month: 1,
+        day: 5,
+      }),
+    ).toBe('W02 / 第2週 (02-2) { unknown }');
+
+    expect(
+      expandDateTemplate('週次レビュー W{ww} / 第{w}週 ({yyyy-mm-dd})', {
+        year: 2026,
+        month: 12,
+        day: 13,
+      }),
+    ).toBe('週次レビュー W50 / 第50週 (2026-12-13)');
   });
 });

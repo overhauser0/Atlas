@@ -318,9 +318,16 @@ describe('routine.service generateRoutineTasks', () => {
 
     expect(
       expandRoutineDateTemplate(
-        '{yy}/{mm}/{dd} {yymm} {yyyymm} {yyyy/mm/dd}',
+        '{yy}/{mm}/{dd} {yymm} {yyyymm} {yyyy/mm/dd} W{ww} 第{w}週',
         new Date(Date.UTC(2026, 0, 5)),
       ),
-    ).toBe('26/01/05 2601 202601 2026/01/05');
+    ).toBe('26/01/05 2601 202601 2026/01/05 W02 第2週');
+
+    expect(
+      expandRoutineDateTemplate(
+        '{ WW } / { W }',
+        new Date(Date.UTC(2026, 11, 28)),
+      ),
+    ).toBe('53 / 53');
   });
 });

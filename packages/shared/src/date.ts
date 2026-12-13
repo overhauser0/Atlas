@@ -1,4 +1,77 @@
+const MS_PER_DAY = 86_400_000;
+const MS_PER_WEEK = 7 * MS_PER_DAY;
+
 export type DateSeparator = 'slash' | 'hyphen' | 'none';
+
+export interface DateTemplateParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
+/** 指定した年月日（1始まりの月・日）から ISO 8601 週番号（1〜53）を算出する。 */
+export const getIsoWeekNumber = (
+  year: number,
+  month: number,
+  day: number,
+): number => {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const isoDay = (date.getUTCDay() + 6) % 7; // Mon=0 ... Sun=6
+  const thursdayMs = date.getTime() + (3 - isoDay) * MS_PER_DAY;
+  const isoYear = new Date(thursdayMs).getUTCFullYear();
+  const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+  const jan4IsoDay = (jan4.getUTCDay() + 6) % 7;
+  const week1ThursdayMs = Date.UTC(isoYear, 0, 4 - jan4IsoDay + 3);
+  return 1 + Math.round((thursdayMs - week1ThursdayMs) / MS_PER_WEEK);
+};
+
+/**
+ * テンプレート文字列内の日付プレースホルダ（例: { yymm }, { yyyy }, { mm }, { dd }, { ww }, { w }）を
+ * 指定した年月日ベースで展開する。未対応のプレースホルダ（例: { foo }）はそのまま残す。
+ */
+export const expandDateTemplate = (
+  template: string,
+  { year, month, day }: DateTemplateParts,
+): string => {
+  if (!template || !template.includes('{')) return template;
+
+  const yyyy = String(year);
+  const yy = yyyy.slice(-2);
+  const m = String(month);
+  const mm = m.padStart(2, '0');
+  const d = String(day);
+  const dd = d.padStart(2, '0');
+  const w = String(getIsoWeekNumber(year, month, day));
+  const ww = w.padStart(2, '0');
+
+  const tokens: Record<string, string> = {
+    yyyy,
+    yy,
+    mm,
+    m,
+    dd,
+    d,
+    ww,
+    w,
+    yymm: `${yy}${mm}`,
+    yyyymm: `${yyyy}${mm}`,
+    yymmdd: `${yy}${mm}${dd}`,
+    yyyymmdd: `${yyyy}${mm}${dd}`,
+    mmdd: `${mm}${dd}`,
+    'yyyy-mm': `${yyyy}-${mm}`,
+    'yyyy-mm-dd': `${yyyy}-${mm}-${dd}`,
+    'yyyy/mm': `${yyyy}/${mm}`,
+    'yyyy/mm/dd': `${yyyy}/${mm}/${dd}`,
+  };
+
+  return template.replace(
+    /\{\s*([a-zA-Z/-]+)\s*\}/g,
+    (match, rawKey: string) => {
+      const replacement = tokens[rawKey.toLowerCase()];
+      return replacement !== undefined ? replacement : match;
+    },
+  );
+};
 
 export const getCalendarDateKey = (
   value: Date | string | null | undefined,
