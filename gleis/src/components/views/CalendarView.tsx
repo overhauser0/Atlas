@@ -159,11 +159,6 @@ export default function CalendarView({
                             ${isCompleted ? 'opacity-50 cursor-pointer hover:bg-surface-subtle' : 'hover:bg-surface-hover cursor-grab active:cursor-grabbing'} 
                             ${draggingTaskId === task.id ? 'opacity-30' : ''}
                             ${isNestTarget ? NEST_DROP_TARGET_CLASS : ''}`}
-                          style={{
-                            borderLeftColor: isNestTarget
-                              ? undefined
-                              : `var(--${task.status.toLowerCase()}-color, #888)`,
-                          }}
                         >
                           <div className="flex items-center gap-1 flex-1 min-w-0">
                             <div
