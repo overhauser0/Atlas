@@ -41,7 +41,6 @@ export interface GleisGlobalOverlaysProps {
   isCommandPaletteOpen: boolean;
   onCloseCommandPalette: () => void;
   onNavigate: (view: ViewType) => void;
-  onOpenSetting: (tab: SettingsTab) => void;
   allTasks: Task[];
   openTaskModal: (task?: Partial<Task>) => void;
   onNotionSync: () => void;
@@ -68,7 +67,6 @@ export function GleisGlobalOverlays({
   isCommandPaletteOpen,
   onCloseCommandPalette,
   onNavigate,
-  onOpenSetting,
   allTasks,
   openTaskModal,
   onNotionSync,
@@ -98,7 +96,6 @@ export function GleisGlobalOverlays({
         isOpen={isCommandPaletteOpen}
         onClose={onCloseCommandPalette}
         onNavigate={onNavigate}
-        onOpenSetting={onOpenSetting}
         onOpenAgent={onOpenAgent}
         tasks={allTasks}
         onTaskClick={(task) => openTaskModal(task)}

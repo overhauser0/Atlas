@@ -1160,7 +1160,6 @@ function HomeContent() {
           isCommandPaletteOpen={isCommandPaletteOpen}
           onCloseCommandPalette={() => setIsCommandPaletteOpen(false)}
           onNavigate={handleViewChange}
-          onOpenSetting={handleOpenSetting}
           allTasks={allTasks}
           openTaskModal={openTaskModal}
           onNotionSync={() => handleNotionSync(true)}

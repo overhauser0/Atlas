@@ -11,7 +11,6 @@ import {
   Columns2,
   Kanban,
   CalendarDays,
-  Bell,
   CheckSquare,
   Calendar,
   ClipboardPenLine,
@@ -25,24 +24,18 @@ import {
   FileStack,
   Bot,
   ChartNoAxesCombined,
-  Repeat,
-  Cpu,
-  Activity,
   BriefcaseBusiness,
-  ClipboardList,
-  Keyboard,
   MonitorUp,
 } from 'lucide-react';
 import type { LocalNote, ViewType, Task } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
-import { PaperlessDocument, SettingsTab } from '@/types';
+import { PaperlessDocument } from '@/types';
 import { getDateShortString } from '@atlas/shared/date';
 
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (view: ViewType) => void;
-  onOpenSetting: (tab: SettingsTab) => void;
   onOpenAgent: () => void;
   onNotionSync: () => void;
   onDocumentSync: () => void;
@@ -62,7 +55,6 @@ export default function CommandPalette({
   isOpen,
   onClose,
   onNavigate,
-  onOpenSetting,
   onOpenAgent,
   onNotionSync,
   onDocumentSync,
@@ -180,42 +172,6 @@ export default function CommandPalette({
         action: () => onNavigate('stats'),
       },
       {
-        id: 'nav-notifications',
-        label: 'Go to Notifications',
-        icon: Bell,
-        action: () => onOpenSetting('notifications'),
-      },
-      {
-        id: 'nav-setting-routine',
-        label: 'Go to Routine Settings',
-        icon: Repeat,
-        action: () => onOpenSetting('routine'),
-      },
-      {
-        id: 'nav-setting-presets',
-        label: 'Go to Presets Settings',
-        icon: ClipboardList,
-        action: () => onOpenSetting('presets'),
-      },
-      {
-        id: 'nav-setting-agent',
-        label: 'Go to Agent Settings',
-        icon: Cpu,
-        action: () => onOpenSetting('ai'),
-      },
-      {
-        id: 'nav-setting-network',
-        label: 'Go to Network Settings',
-        icon: Activity,
-        action: () => onOpenSetting('network'),
-      },
-      {
-        id: 'nav-setting-shortcuts',
-        label: 'Go to Shortcuts Settings',
-        icon: Keyboard,
-        action: () => onOpenSetting('shortcuts'),
-      },
-      {
         id: 'nav-settings',
         label: 'Go to Settings',
         icon: Settings,
@@ -229,7 +185,6 @@ export default function CommandPalette({
       onDocumentSync,
       onQuickAlarmOpen,
       onNavigate,
-      onOpenSetting,
       onOpenAgent,
       onLock,
     ],
