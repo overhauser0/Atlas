@@ -17,6 +17,7 @@ import * as routineController from './controllers/routine.controller';
 import * as taskPresetController from './controllers/task-preset.controller';
 import * as personController from './controllers/person.controller';
 import * as sparkController from './controllers/spark.controller';
+import { createMcpRouter } from './mcp/server';
 import { initWebSocket } from './utils/websocket';
 import { issueWsTicket, WS_TICKET_TTL_SEC } from './utils/ws-ticket';
 import { timingSafeCompare } from './utils/utils';
@@ -34,7 +35,14 @@ if (allowedOrigins.length > 0) {
     '/*',
     cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : ''),
-      allowHeaders: ['Content-Type', 'X-API-KEY'],
+      allowHeaders: [
+        'Content-Type',
+        'X-API-KEY',
+        'Authorization',
+        'Mcp-Session-Id',
+        'MCP-Protocol-Version',
+      ],
+      exposeHeaders: ['Mcp-Session-Id'],
       allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     }),
   );
@@ -270,6 +278,7 @@ api.post('/paperless/upload', paperlessController.uploadDocument);
 app.get('/paperless/view', paperlessController.viewDocumentWithTicket); // 認証不要
 
 app.route('/api/v1', api);
+app.route('/mcp', createMcpRouter());
 
 app.onError(errorController.handleServerError);
 
