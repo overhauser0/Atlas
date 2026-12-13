@@ -231,6 +231,26 @@ Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/vi
 - **メッセージ認証（ブラウザ／拡張機能向け）**: 接続後 5 秒以内に `{ "type": "AUTH", "apiKey": "<ATLAS_API_KEY>" }` または `{ "type": "AUTH", "token": "<ws-ticket>" }` を送信します。認証成功時に `{ "type": "AUTH_OK" }` が返った後、`REGISTER_DEVICE` や `GET_DEVICES`、`OPEN_URL_ON_PC`（`http://` / `https://` のみ許可）、`OPEN_PIECE_MODAL`（`targetDeviceId` と `pieceId` を指定して他の認証済み端末でモーダルを開く）が利用できます。
 - 認証失敗時はクローズコード `4003`、タイムアウト時は `4001`、サーバー側キー未設定時は `1008` で切断されます。
 
+## MCP サーバー（Streamable HTTP / Read-only）
+
+`atlas-server` は同一ポート上で MCP（Model Context Protocol）の **Streamable HTTP（ステートレス）** エンドポイントを提供しています。現在は **Pieces の読み取り専用（Read-only）** ツールのみを公開します。
+
+- Endpoint: `POST /mcp`（ステートレス運用のため `GET` / `DELETE` は `405 Method Not Allowed`）
+- レスポンス形式: `application/json`（`Accept: application/json, text/event-stream` を指定）
+- 認証: `Authorization: Bearer <API_KEY>` または `X-API-KEY: <API_KEY>` が必須です。
+  - サーバー側で `MCP_API_KEY` が設定されている場合は `MCP_API_KEY` を優先して検証します（Read-only MCP 用にキーを分離可能）。
+  - `MCP_API_KEY` 未設定時は `ATLAS_API_KEY` にフォールバックします。
+  - 認証失敗時は `401 Unauthorized`（`WWW-Authenticate: Bearer realm="atlas-mcp"` 付き）を返します。
+
+### 提供ツール（Pieces Read-only）
+
+| Tool 名 | 概要 | 主な引数 |
+|---|---|---|
+| `list_pieces` | Notion キャッシュおよびローカル DB の Pieces を検索・一覧取得 | `area`, `type`, `status`, `excludeStatus`, `source`, `flags`, `topics`, `beforeDate`, `afterDate`, `parentId`, `query`（タイトル・メモ部分一致）, `limit`（既定50、最大200）, `offset`（既定0） |
+| `get_piece` | 指定 ID の Piece 詳細を取得 | `id`（必須）, `includeChildren`（任意、`true` で直下の子 Piece も返却） |
+| `get_piece_blocks` | Notion 由来 Piece の本文ブロックを取得 | `id`（必須）, `depth`（任意、1〜3、既定1） |
+| `get_pieces_sync_status` | Notion 同期キャッシュの最終同期時刻を取得 | なし |
+
 ---
 
-実装参照: [ルート登録](../atlas-server/src/index.ts)、[models](../atlas-server/src/models/)
+実装参照: [ルート登録](../atlas-server/src/index.ts)、[MCP 実装](../atlas-server/src/mcp/server.ts)、[models](../atlas-server/src/models/)
