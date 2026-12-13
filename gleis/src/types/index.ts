@@ -87,6 +87,7 @@ export interface AppSettings {
   syncInterval: number;
   notificationInterval: number;
   alarmTime: string;
+  alarmTargetTimestamp: number | null;
   wakeLockEnabled: boolean;
   showCompletedInCalendar: boolean;
   isChargedModel: boolean;

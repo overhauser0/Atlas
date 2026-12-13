@@ -8,6 +8,10 @@ import AuthView from '@/components/views/AuthView';
 import HeaderView from '@/components/views/HeaderView';
 import GleisSidebar from '@/components/layout/GleisSidebar';
 import DashboardView from '@/components/views/DashboardView';
+import {
+  DEFAULT_DASHBOARD_WIDGET_ID,
+  type DashboardWidgetId,
+} from '@/components/views/dashboard/widgets/registry';
 import DailyView from '@/components/views/DailyView';
 import WeeklyView from '@/components/views/WeeklyView';
 import KanbanView from '@/components/views/KanbanView';
@@ -55,6 +59,10 @@ import { parseGleisLink } from '@/utils/scheme';
 import { canAssignTaskParent, getPieceDateRangeUpdate } from '@/utils/task';
 import type { QuickNotePayload } from '@/utils/dashboard';
 import {
+  clearAlarmPayload,
+  getEffectiveAlarmTarget,
+} from '@/utils/alarm';
+import {
   formatPaperlessUploadToast,
   partitionPaperlessUploadFiles,
 } from '@/utils/paperless';
@@ -77,6 +85,9 @@ function HomeContent() {
 
   // Global UI & View
   const [currentView, setCurrentView] = useState<ViewType>('dashboard');
+  const [dashboardWidgetId, setDashboardWidgetId] = useState<DashboardWidgetId>(
+    DEFAULT_DASHBOARD_WIDGET_ID,
+  );
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
@@ -330,6 +341,25 @@ function HomeContent() {
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
+  const effectiveAlarmTarget = useMemo(
+    () =>
+      getEffectiveAlarmTarget(
+        {
+          alarmTime: appSettings.alarmTime,
+          alarmTargetTimestamp: appSettings.alarmTargetTimestamp,
+        },
+        new Date(),
+      ),
+    [appSettings.alarmTime, appSettings.alarmTargetTimestamp],
+  );
+
+  const handleClearAlarm = useCallback(() => {
+    setAppSettings((prev) => ({
+      ...prev,
+      ...clearAlarmPayload(),
+    }));
+  }, [setAppSettings]);
+
   const liveActivities = useMemo<LiveActivityItem[]>(() => {
     const list: LiveActivityItem[] = [];
 
@@ -362,6 +392,37 @@ function HomeContent() {
           variant: 'danger',
           onClick: focusSession.endFocus,
         },
+      });
+    }
+
+    // 2. カウントダウン / QuickAlarm 実行中
+    if (effectiveAlarmTarget !== null) {
+      list.push({
+        id: 'quick-alarm-countdown',
+        kind: 'countdown',
+        tone: 'red',
+        title: appSettings.alarmTime
+          ? `Timer (${appSettings.alarmTime})`
+          : 'Countdown Timer',
+        subtitle: 'QuickAlarm / カウントダウン連動中',
+        targetTime: effectiveAlarmTarget,
+        isPulsing: true,
+        primaryAction: {
+          label: 'タイマーを開く',
+          onClick: () => {
+            setDashboardWidgetId('timer');
+            setCurrentView('dashboard');
+            setIsMobileMenuOpen(false);
+            setProjectModalConfig({ isOpen: false, parentTask: null });
+            setTaskModalConfig((prev) => ({ ...prev, isOpen: false }));
+          },
+        },
+        secondaryAction: {
+          label: '解除',
+          variant: 'danger',
+          onClick: handleClearAlarm,
+        },
+        onDismiss: handleClearAlarm,
       });
     }
 
@@ -462,6 +523,9 @@ function HomeContent() {
     focusSession.toggleRunning,
     focusSession.restoreFocus,
     focusSession.endFocus,
+    effectiveAlarmTarget,
+    appSettings.alarmTime,
+    handleClearAlarm,
     documentsUploadProgress,
     currentView,
     activeRequests,
@@ -1236,6 +1300,9 @@ function HomeContent() {
                 unreadNotificationsCount={unreadCount}
                 currentTime={currentTime}
                 appSettings={appSettings}
+                setAppSettings={setAppSettings}
+                activeWidgetId={dashboardWidgetId}
+                onChangeWidgetId={setDashboardWidgetId}
                 focusSession={focusSession}
                 loading={isTasksLoading}
                 openTaskModal={(task) => openTaskModal(task)}

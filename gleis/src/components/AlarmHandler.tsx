@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import type { AppSettings } from '@/types';
+import { clearAlarmPayload, shouldTriggerAlarm } from '@/utils/alarm';
 import { useToast } from './ui/Toast';
 
 interface Props {
@@ -15,7 +16,7 @@ export default function AlarmHandler({ appSettings, setAppSettings }: Props) {
   const triggerAlarm = useCallback(() => {
     setAppSettings((s) => ({
       ...s,
-      alarmTime: '',
+      ...clearAlarmPayload(),
     }));
 
     addToast('⏰ Alarm: Time to switch tasks.', 'alert');
@@ -31,17 +32,10 @@ export default function AlarmHandler({ appSettings, setAppSettings }: Props) {
   }, [addToast, setAppSettings]);
 
   const checkAlarm = useCallback(() => {
-    const alarmTime = appSettings.alarmTime;
-    if (!alarmTime) return;
-
-    const now = new Date();
-    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-    // 時刻が一致したらアラーム起動
-    if (currentTime === alarmTime) {
+    if (shouldTriggerAlarm(appSettings, new Date())) {
       triggerAlarm();
     }
-  }, [appSettings.alarmTime, triggerAlarm]);
+  }, [appSettings.alarmTime, appSettings.alarmTargetTimestamp, triggerAlarm]);
 
   // 1秒ごとにチェック
   useEffect(() => {

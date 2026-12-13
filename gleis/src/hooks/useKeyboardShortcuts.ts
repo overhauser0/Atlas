@@ -83,7 +83,11 @@ export const useKeyboardShortcuts = (handlers: ShortcutHandlers) => {
       }
 
       // 2. 画面遷移の「数字キー」系ショートカット (修飾キーなし)
-      if (isInput || e.ctrlKey || e.altKey || e.metaKey) return;
+      const isViewShortcutDisabled = Boolean(
+        active?.closest?.('[data-disable-view-shortcuts="true"]'),
+      );
+      if (isInput || isViewShortcutDisabled || e.ctrlKey || e.altKey || e.metaKey)
+        return;
 
       const targetView = VIEW_SHORTCUT_KEY_MAP[e.key];
       if (targetView) {

@@ -13,6 +13,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   syncInterval: 5,
   notificationInterval: 30,
   alarmTime: '',
+  alarmTargetTimestamp: null,
   wakeLockEnabled: true,
   showCompletedInCalendar: false,
   isChargedModel: false,
@@ -33,6 +34,12 @@ export function useAppSettings() {
         setAppSettings((prev) => ({
           ...prev,
           ...parsed,
+          alarmTargetTimestamp:
+            typeof parsed.alarmTargetTimestamp === 'number' &&
+            Number.isFinite(parsed.alarmTargetTimestamp) &&
+            parsed.alarmTargetTimestamp > 0
+              ? parsed.alarmTargetTimestamp
+              : null,
           sidebarMode: isSidebarMode(parsed.sidebarMode)
             ? parsed.sidebarMode
             : prev.sidebarMode,

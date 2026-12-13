@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import type { AppSettings } from '@/types';
+import { clearAlarmPayload, createAlarmFromTime } from '@/utils/alarm';
 
 interface Props {
   isOpen: boolean;
@@ -21,23 +22,17 @@ export default function QuickAlarmModal({
   const currentAlarm = appSettings.alarmTime || '';
 
   const handleUpdate = (time: string) => {
+    const nextAlarm = createAlarmFromTime(time);
     setAppSettings((s) => ({
       ...s,
-      alarmTime: time,
+      ...nextAlarm,
     }));
-
-    // 時刻がセットされたら、少し余韻を残して閉じる
-    /*
-    if (time) {
-      setTimeout(onClose, 500);
-    }
-    */
   };
 
   const handleClear = () => {
     setAppSettings((s) => ({
       ...s,
-      alarmTime: '',
+      ...clearAlarmPayload(),
     }));
     onClose();
   };

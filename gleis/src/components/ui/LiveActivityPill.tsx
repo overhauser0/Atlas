@@ -188,6 +188,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
 
   useEffect(() => {
     if (!activity?.targetTime) return;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [activity?.targetTime]);
