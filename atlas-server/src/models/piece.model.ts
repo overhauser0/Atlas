@@ -49,6 +49,7 @@ export const PieceSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => v ?? ''),
+  body: z.string().optional(),
   status: PieceStatusSchema.or(z.literal(''))
     .nullable()
     .optional()
@@ -173,6 +174,8 @@ export const AppendPieceBlocksSchema = z.union([
   }),
 ]);
 
+export const AppendPieceBodySchema = AppendPieceBlocksSchema;
+
 // ==========================================
 // 2. TypeScript Types (アプリ内で使い回す基本型)
 // ==========================================
@@ -187,6 +190,7 @@ export type AppendPieceParagraphInput = z.infer<
   typeof AppendPieceParagraphSchema
 >;
 export type AppendPieceBlocksInput = z.infer<typeof AppendPieceBlocksSchema>;
+export type AppendPieceBodyInput = z.infer<typeof AppendPieceBodySchema>;
 
 // ==========================================
 // 3. Database Table Interfaces (Kysely用)
@@ -225,6 +229,7 @@ export interface BasePiecesTable {
 
 export interface LocalPiecesTable extends BasePiecesTable {
   id: Generated<string>;
+  body: ColumnType<string, string | undefined, string>;
   created_at: Generated<Date>;
 }
 

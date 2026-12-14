@@ -75,6 +75,8 @@ export interface LifeItem {
   topics: string[];
   flags: string[];
   note: string;
+  body?: string;
+  has_body?: boolean;
   url: string;
   fkw: string[];
   prefs: string[];

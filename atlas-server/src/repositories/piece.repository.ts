@@ -19,11 +19,44 @@ export interface PieceFilters {
   beforeDate?: string;
   afterDate?: string;
   parentId?: string;
+  query?: string;
 }
 
+const LOCAL_PIECE_LIST_COLUMNS = [
+  'id',
+  'title',
+  'note',
+  'status',
+  'area',
+  'type',
+  'topics',
+  'flags',
+  'fkw',
+  'prefs',
+  'url',
+  'start_date',
+  'start_time',
+  'end_date',
+  'end_time',
+  'parent_id',
+  'duration_minutes',
+  'created_at',
+] as const;
+
 type NotionPieceRow = Selectable<NotionPiecesCacheTable> & { source: 'NOTION' };
-type LocalPieceRow = Selectable<LocalPiecesTable> & { source: 'LOCAL' };
+type LocalPieceRow = Selectable<LocalPiecesTable> & {
+  source: 'LOCAL';
+  has_body: boolean;
+};
+type LocalPieceListRow = Omit<Selectable<LocalPiecesTable>, 'body'> & {
+  source: 'LOCAL';
+  has_body: boolean;
+};
 export type CombinedPieceRow = NotionPieceRow | LocalPieceRow;
+export type CombinedPieceListRow = NotionPieceRow | LocalPieceListRow;
+
+const escapeLikePattern = (value: string): string =>
+  value.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 const buildPieceFilterConditions = (
   filters: PieceFilters,
@@ -59,7 +92,7 @@ const buildPieceFilterConditions = (
   return conditions;
 };
 
-const pickPieceTimestamp = (piece: CombinedPieceRow): number => {
+const pickPieceTimestamp = (piece: CombinedPieceListRow): number => {
   if (piece.start_date) {
     return new Date(
       `${piece.start_date}T${piece.start_time || '00:00:00'}`,
@@ -70,18 +103,32 @@ const pickPieceTimestamp = (piece: CombinedPieceRow): number => {
   return new Date(fallback).getTime();
 };
 
-/** 条件に一致する Piece を NotionキャッシュとローカルDBから取得する。 */
+/** 条件に一致する Piece を NotionキャッシュとローカルDBから取得する（一覧では LOCAL の body を除外）。 */
 export const getPieces = async (
   filters: PieceFilters,
-): Promise<CombinedPieceRow[]> => {
+): Promise<CombinedPieceListRow[]> => {
   const conditions = buildPieceFilterConditions(filters);
 
   let notionQuery = db.selectFrom('notion_pieces_cache').selectAll();
-  let localQuery = db.selectFrom('local_pieces').selectAll();
+  let localQuery = db
+    .selectFrom('local_pieces')
+    .select(LOCAL_PIECE_LIST_COLUMNS)
+    .select(sql<boolean>`body <> ''`.as('has_body'));
 
   for (const condition of conditions) {
     notionQuery = notionQuery.where(condition);
     localQuery = localQuery.where(condition);
+  }
+
+  const trimmedQuery = filters.query?.trim();
+  if (trimmedQuery) {
+    const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
+    notionQuery = notionQuery.where(
+      sql<SqlBool>`(title ILIKE ${pattern} ESCAPE '\\' OR COALESCE(note, '') ILIKE ${pattern} ESCAPE '\\')`,
+    );
+    localQuery = localQuery.where(
+      sql<SqlBool>`(title ILIKE ${pattern} ESCAPE '\\' OR COALESCE(note, '') ILIKE ${pattern} ESCAPE '\\' OR COALESCE(body, '') ILIKE ${pattern} ESCAPE '\\')`,
+    );
   }
 
   const [notionPieces, localPieces] = await Promise.all([
@@ -89,9 +136,13 @@ export const getPieces = async (
     localQuery.execute(),
   ]);
 
-  const combined: CombinedPieceRow[] = [
+  const combined: CombinedPieceListRow[] = [
     ...notionPieces.map((p) => ({ ...p, source: 'NOTION' as const })),
-    ...localPieces.map((p) => ({ ...p, source: 'LOCAL' as const })),
+    ...localPieces.map((p) => ({
+      ...p,
+      has_body: Boolean(p.has_body),
+      source: 'LOCAL' as const,
+    })),
   ];
 
   return combined.sort(
@@ -99,7 +150,7 @@ export const getPieces = async (
   );
 };
 
-/** IDで Piece を取得する。 */
+/** IDで Piece を取得する（LOCAL の場合は body も含めて返す）。 */
 export const getPieceById = async (
   id: string,
 ): Promise<CombinedPieceRow | null> => {
@@ -108,7 +159,14 @@ export const getPieceById = async (
     .selectAll()
     .where('id', '=', id)
     .executeTakeFirst();
-  if (local) return { ...local, source: 'LOCAL' as const };
+  if (local) {
+    return {
+      ...local,
+      body: local.body ?? '',
+      has_body: Boolean(local.body),
+      source: 'LOCAL' as const,
+    };
+  }
 
   const notion = await db
     .selectFrom('notion_pieces_cache')
@@ -167,7 +225,7 @@ export const updateNotionPieceCache = async (
   id: string,
   updates: UpdatePieceInput,
 ): Promise<NotionPieceRow | undefined> => {
-  const { source: _source, ...rest } = updates;
+  const { source: _source, body: _body, ...rest } = updates;
   const dbUpdates: Updateable<NotionPiecesCacheTable> = {
     ...rest,
     last_edited_time: new Date(),
@@ -208,12 +266,20 @@ export const insertLocalPiece = async (
 ): Promise<LocalPieceRow | undefined> => {
   const insertedPiece = await db
     .insertInto('local_pieces')
-    .values(dbPiece)
+    .values({
+      ...dbPiece,
+      body: dbPiece.body ?? '',
+    })
     .returningAll()
     .executeTakeFirst();
 
   return insertedPiece
-    ? { ...insertedPiece, source: 'LOCAL' as const }
+    ? {
+        ...insertedPiece,
+        body: insertedPiece.body ?? '',
+        has_body: Boolean(insertedPiece.body),
+        source: 'LOCAL' as const,
+      }
     : undefined;
 };
 
@@ -225,31 +291,72 @@ export const insertBatchLocalPieces = async (dbPieces: DbPiece[]) => {
 
   const insertedPieces = await db
     .insertInto('local_pieces')
-    .values(dbPieces)
+    .values(
+      dbPieces.map((piece) => ({
+        ...piece,
+        body: piece.body ?? '',
+      })),
+    )
     .returningAll()
     .execute();
 
   return insertedPieces.map((piece) => ({
     ...piece,
+    body: piece.body ?? '',
+    has_body: Boolean(piece.body),
     source: 'LOCAL' as const,
   }));
 };
 
-/** ローカル Piece を更新する。 */
+/** ローカル Piece を更新する（body 未指定時は既存値を保持）。 */
 export const updateLocalPiece = async (
   id: string,
   updates: UpdatePieceInput,
 ): Promise<LocalPieceRow | undefined> => {
   const { source: _source, ...rest } = updates;
+  const dbUpdates: Updateable<LocalPiecesTable> = { ...rest };
+  if (dbUpdates.body === undefined) {
+    delete dbUpdates.body;
+  }
+
   const updatedPiece = await db
     .updateTable('local_pieces')
-    .set(rest)
+    .set(dbUpdates)
     .where('id', '=', id)
     .returningAll()
     .executeTakeFirst();
 
   return updatedPiece
-    ? { ...updatedPiece, source: 'LOCAL' as const }
+    ? {
+        ...updatedPiece,
+        body: updatedPiece.body ?? '',
+        has_body: Boolean(updatedPiece.body),
+        source: 'LOCAL' as const,
+      }
+    : undefined;
+};
+
+/** ローカル Piece の body 末尾へ Markdown テキストをアトミックに追記する。 */
+export const appendLocalPieceBody = async (
+  id: string,
+  addition: string,
+): Promise<LocalPieceRow | undefined> => {
+  const updatedPiece = await db
+    .updateTable('local_pieces')
+    .set({
+      body: sql<string>`CASE WHEN btrim(COALESCE(body, '')) = '' THEN ${addition} ELSE regexp_replace(body, E'[ \\t\\r\\n]+$', '') || E'\n\n' || ${addition} END`,
+    })
+    .where('id', '=', id)
+    .returningAll()
+    .executeTakeFirst();
+
+  return updatedPiece
+    ? {
+        ...updatedPiece,
+        body: updatedPiece.body ?? '',
+        has_body: Boolean(updatedPiece.body),
+        source: 'LOCAL' as const,
+      }
     : undefined;
 };
 

@@ -10,6 +10,7 @@ const {
   upsertNotionPieceCacheMock,
   updateNotionPieceCacheMock,
   updateLocalPieceMock,
+  appendLocalPieceBodyMock,
   deleteNotionPieceCacheMock,
   deleteLocalPieceMock,
   getPieceByIdMock,
@@ -28,6 +29,7 @@ const {
   upsertNotionPieceCacheMock: vi.fn(),
   updateNotionPieceCacheMock: vi.fn(),
   updateLocalPieceMock: vi.fn(),
+  appendLocalPieceBodyMock: vi.fn(),
   deleteNotionPieceCacheMock: vi.fn(),
   deleteLocalPieceMock: vi.fn(),
   getPieceByIdMock: vi.fn(),
@@ -58,6 +60,7 @@ vi.mock('../repositories/piece.repository', () => ({
   insertBatchLocalPieces: vi.fn(),
   updateNotionPieceCache: updateNotionPieceCacheMock,
   updateLocalPiece: updateLocalPieceMock,
+  appendLocalPieceBody: appendLocalPieceBodyMock,
   findOrphanedPieces: vi.fn(),
   clearParentIds: vi.fn(),
 }));
@@ -80,6 +83,7 @@ vi.mock('../utils/websocket', () => ({
 
 import {
   PieceServiceError,
+  appendLocalPieceBody,
   appendPieceBlocks,
   appendPieceMarkdownBlocks,
   checkSiblingTaskStateByParentId,
@@ -502,6 +506,108 @@ describe('piece.service', () => {
           source: 'LOCAL',
         }),
       ).rejects.toEqual(new PieceServiceError(404, 'Piece not found'));
+    });
+  });
+
+  describe('LOCAL piece Markdown body', () => {
+    it('appends markdown and timestamped paragraphs to LOCAL piece body and broadcasts refresh', async () => {
+      getPieceByIdMock.mockResolvedValueOnce({
+        ...sampleLocalPiece,
+        id: 'local-1',
+        source: 'LOCAL',
+      });
+      appendLocalPieceBodyMock.mockResolvedValueOnce({
+        ...sampleLocalPiece,
+        id: 'local-1',
+        source: 'LOCAL',
+        body: '## Log\nHello',
+        has_body: true,
+      });
+
+      const mdResult = await appendLocalPieceBody('local-1', {
+        markdown: '  ## Log\nHello  ',
+      });
+
+      expect(appendLocalPieceBodyMock).toHaveBeenCalledWith(
+        'local-1',
+        '## Log\nHello',
+      );
+      expect(mdResult.body).toBe('## Log\nHello');
+      expect(broadcastMock).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'REFRESH_PIECES' }),
+      );
+
+      getPieceByIdMock.mockResolvedValueOnce({
+        ...sampleLocalPiece,
+        id: 'local-1',
+        source: 'LOCAL',
+      });
+      appendLocalPieceBodyMock.mockResolvedValueOnce({
+        ...sampleLocalPiece,
+        id: 'local-1',
+        source: 'LOCAL',
+        body: '## Log\nHello\n\n**10:15** Checked',
+        has_body: true,
+      });
+
+      await appendLocalPieceBody('local-1', {
+        paragraphs: [{ timestamp: '10:15', content: 'Checked' }],
+      });
+
+      expect(appendLocalPieceBodyMock).toHaveBeenLastCalledWith(
+        'local-1',
+        '**10:15** Checked',
+      );
+    });
+
+    it('rejects appendLocalPieceBody on NOTION or missing pieces', async () => {
+      getPieceByIdMock.mockResolvedValueOnce({
+        ...sampleLocalPiece,
+        id: 'notion-1',
+        source: 'NOTION',
+      });
+      await expect(
+        appendLocalPieceBody('notion-1', { markdown: 'test' }),
+      ).rejects.toEqual(
+        new PieceServiceError(400, 'Only local pieces support SQL body append'),
+      );
+
+      getPieceByIdMock.mockResolvedValueOnce(null);
+      await expect(
+        appendLocalPieceBody('missing-1', { markdown: 'test' }),
+      ).rejects.toEqual(new PieceServiceError(404, 'Piece not found'));
+    });
+
+    it('transfers LOCAL body Markdown to Notion blocks during promoteLocalPiece before deleting local piece', async () => {
+      insertPiecePageMock.mockResolvedValueOnce({ id: 'notion-promoted-1' });
+      upsertNotionPieceCacheMock.mockResolvedValueOnce({
+        ...sampleLocalPiece,
+        id: 'notion-promoted-1',
+        source: 'NOTION',
+      });
+      appendPageBlocksMock.mockResolvedValueOnce([{ id: 'blk-1' }]);
+      migrateLocalPieceLinksToNotionMock.mockResolvedValueOnce([]);
+      rebindParentIdMock.mockResolvedValueOnce({ localIds: [], notionIds: [] });
+      getPieceByIdMock.mockResolvedValueOnce({
+        ...sampleLocalPiece,
+        id: 'local-1',
+        source: 'LOCAL',
+      });
+      deleteLocalPieceMock.mockResolvedValueOnce({});
+
+      await promoteLocalPiece('local-1', {
+        ...sampleLocalPiece,
+        body: '## Overview\nMigrated from local body',
+      });
+
+      expect(appendPageBlocksMock).toHaveBeenCalledWith(
+        'notion-promoted-1',
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'heading_2' }),
+          expect.objectContaining({ type: 'paragraph' }),
+        ]),
+      );
+      expect(deleteLocalPieceMock).toHaveBeenCalledWith('local-1');
     });
   });
 });

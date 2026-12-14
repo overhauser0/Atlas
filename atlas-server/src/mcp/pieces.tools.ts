@@ -66,7 +66,7 @@ export const registerPieceTools = (server: McpServer) => {
     {
       title: 'List Pieces',
       description:
-        'List and filter Atlas Pieces (tasks, notes, events, memos) from Notion cache and local DB. Read-only.',
+        'List and filter Atlas Pieces (tasks, notes, events, memos) from Notion cache and local DB. List items omit LOCAL body text and include has_body; query searches across title, note, and LOCAL body. Read-only.',
       inputSchema: {
         area: PieceAreaSchema.optional().describe('Filter by area (Work or Life)'),
         type: PieceTypeSchema.optional().describe(
@@ -108,7 +108,9 @@ export const registerPieceTools = (server: McpServer) => {
           .trim()
           .min(1)
           .optional()
-          .describe('Case-insensitive substring search across title and note'),
+          .describe(
+            'Case-insensitive substring search across title, note, and LOCAL piece body',
+          ),
         limit: z
           .number()
           .int()
@@ -141,21 +143,13 @@ export const registerPieceTools = (server: McpServer) => {
         beforeDate: args.beforeDate,
         afterDate: args.afterDate,
         parentId: args.parentId,
+        query: args.query,
       });
 
       let filtered = pieces || [];
 
       if (args.source) {
         filtered = filtered.filter((piece) => piece.source === args.source);
-      }
-
-      if (args.query) {
-        const needle = args.query.toLowerCase();
-        filtered = filtered.filter(
-          (piece) =>
-            piece.title.toLowerCase().includes(needle) ||
-            (piece.note ?? '').toLowerCase().includes(needle),
-        );
       }
 
       const limit = args.limit ?? DEFAULT_LIMIT;
@@ -179,7 +173,7 @@ export const registerPieceTools = (server: McpServer) => {
     {
       title: 'Get Piece',
       description:
-        'Get a single Atlas Piece by ID, optionally including its direct child pieces. Read-only.',
+        'Get a single Atlas Piece by ID (includes full Markdown body for LOCAL pieces), optionally including its direct child pieces. Read-only.',
       inputSchema: {
         id: z.string().min(1).describe('Piece ID (UUID for LOCAL, page ID for NOTION)'),
         includeChildren: z
@@ -242,7 +236,7 @@ export const registerPieceTools = (server: McpServer) => {
       }
       if (piece.source !== 'NOTION') {
         return toErrorResult(
-          `Only Notion pieces support body blocks (piece ${id} has source ${piece.source}).`,
+          `Only Notion pieces support body blocks (piece ${id} has source ${piece.source}). Use get_piece to read LOCAL Markdown body.`,
         );
       }
 
@@ -278,7 +272,7 @@ export const registerPieceTools = (server: McpServer) => {
 };
 
 /**
- * Pieces の書き込みツール（作成・更新・Notion本文追記）を MCP サーバーへ登録する。
+ * Pieces の書き込みツール（作成・更新・本文追記）を MCP サーバーへ登録する。
  * `MCP_ALLOW_WRITE=true` のときのみ呼び出される（削除ツールは提供しない）。
  */
 export const registerPieceWriteTools = (server: McpServer) => {
@@ -287,7 +281,7 @@ export const registerPieceWriteTools = (server: McpServer) => {
     {
       title: 'Create Piece',
       description:
-        'Create a new Atlas Piece in LOCAL DB or NOTION (defaults to LOCAL). Requires MCP_ALLOW_WRITE=true.',
+        'Create a new Atlas Piece in LOCAL DB or NOTION (defaults to LOCAL). Supports Markdown body for LOCAL pieces. Requires MCP_ALLOW_WRITE=true.',
       inputSchema: {
         title: z.string().min(1).describe('Piece title (required)'),
         note: z
@@ -296,6 +290,10 @@ export const registerPieceWriteTools = (server: McpServer) => {
           .nullable()
           .optional()
           .describe(`Short note (max ${PIECE_NOTE_MAX_LENGTH} characters)`),
+        body: z
+          .string()
+          .optional()
+          .describe('Long-form Markdown body (LOCAL pieces only)'),
         status: PieceStatusSchema.optional().describe(
           'Initial status (defaults to INBOX)',
         ),
@@ -342,9 +340,16 @@ export const registerPieceWriteTools = (server: McpServer) => {
       },
     },
     async (args) => {
+      const targetSource = args.source ?? 'LOCAL';
+      if (targetSource !== 'LOCAL' && args.body !== undefined) {
+        return toErrorResult(
+          'SQL body is only supported when creating LOCAL pieces. Create the NOTION piece first and use append_piece_body.',
+        );
+      }
+
       const validation = PieceSchema.safeParse({
         ...args,
-        source: args.source ?? 'LOCAL',
+        source: targetSource,
       });
       if (!validation.success) {
         return toErrorResult(
@@ -362,7 +367,7 @@ export const registerPieceWriteTools = (server: McpServer) => {
     {
       title: 'Update Piece',
       description:
-        'Partially update an existing Atlas Piece by ID (LOCAL or NOTION). Requires MCP_ALLOW_WRITE=true.',
+        'Partially update an existing Atlas Piece by ID (LOCAL or NOTION). Supports updating Markdown body on LOCAL pieces; omit body to keep it unchanged. Requires MCP_ALLOW_WRITE=true.',
       inputSchema: {
         id: z.string().min(1).describe('Piece ID to update'),
         title: z.string().min(1).optional().describe('Updated title'),
@@ -372,6 +377,12 @@ export const registerPieceWriteTools = (server: McpServer) => {
           .nullable()
           .optional()
           .describe(`Updated short note (max ${PIECE_NOTE_MAX_LENGTH} characters)`),
+        body: z
+          .string()
+          .optional()
+          .describe(
+            'Updated full Markdown body (LOCAL pieces only; omit to keep existing body unchanged)',
+          ),
         status: PieceStatusSchema.optional().describe('Updated status'),
         area: PieceAreaSchema.optional().describe('Updated area (Work or Life)'),
         type: PieceTypeSchema.optional().describe(
@@ -426,6 +437,12 @@ export const registerPieceWriteTools = (server: McpServer) => {
         return toErrorResult(`Piece not found: ${id}`);
       }
 
+      if (existingPiece.source !== 'LOCAL' && updates.body !== undefined) {
+        return toErrorResult(
+          'SQL body updates are only supported for LOCAL pieces. Use append_piece_body for NOTION pieces.',
+        );
+      }
+
       const validation = UpdatePieceRequestSchema.safeParse(updates);
       if (!validation.success) {
         return toErrorResult(
@@ -447,18 +464,18 @@ export const registerPieceWriteTools = (server: McpServer) => {
   );
 
   server.registerTool(
-    'append_piece_blocks',
+    'append_piece_body',
     {
-      title: 'Append Piece Blocks',
+      title: 'Append Piece Body',
       description:
-        'Append Markdown or paragraph blocks to the end of a Notion-backed Piece body. Requires MCP_ALLOW_WRITE=true.',
+        'Append Markdown or paragraph entries to the end of a Piece body. Automatically routes LOCAL pieces to SQL Markdown append and NOTION pieces to Notion block append. Requires MCP_ALLOW_WRITE=true.',
       inputSchema: {
-        id: z.string().min(1).describe('Notion Piece ID'),
+        id: z.string().min(1).describe('Piece ID (LOCAL or NOTION)'),
         markdown: z
           .string()
           .optional()
           .describe(
-            'Markdown text to convert into Notion blocks and append (mutually exclusive with paragraphs)',
+            'Markdown text to append (mutually exclusive with paragraphs)',
           ),
         paragraphs: z
           .array(
@@ -476,7 +493,7 @@ export const registerPieceWriteTools = (server: McpServer) => {
           .max(100)
           .optional()
           .describe(
-            'Paragraph blocks to append (mutually exclusive with markdown)',
+            'Paragraph items to append (mutually exclusive with markdown)',
           ),
       },
       annotations: {
@@ -501,11 +518,28 @@ export const registerPieceWriteTools = (server: McpServer) => {
       );
       if (!validation.success) {
         return toErrorResult(
-          `Invalid blocks payload: ${formatZodError(validation.error)}`,
+          `Invalid body payload: ${formatZodError(validation.error)}`,
         );
       }
 
+      const piece = await pieceService.getPieceById(id);
+      if (!piece) {
+        return toErrorResult(`Piece not found: ${id}`);
+      }
+
       try {
+        if (piece.source === 'LOCAL') {
+          const updatedPiece = await pieceService.appendLocalPieceBody(
+            id,
+            validation.data,
+          );
+          return toJsonTextResult({
+            pieceId: id,
+            source: 'LOCAL',
+            body: updatedPiece.body,
+          });
+        }
+
         const blocks =
           'markdown' in validation.data
             ? await pieceService.appendPieceMarkdownBlocks(
@@ -518,6 +552,7 @@ export const registerPieceWriteTools = (server: McpServer) => {
               );
         return toJsonTextResult({
           pieceId: id,
+          source: 'NOTION',
           appendedCount: blocks.length,
           blocks,
         });

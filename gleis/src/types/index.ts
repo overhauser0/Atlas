@@ -7,6 +7,8 @@ export interface Task {
   title: string;
   status: TaskStatus;
   note: string;
+  body?: string;
+  has_body?: boolean;
   start_date: string | null;
   start_time?: string | null;
   end_date?: string | null;

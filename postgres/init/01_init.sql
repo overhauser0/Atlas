@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS local_pieces (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     title TEXT NOT NULL,
     note TEXT,
+    body TEXT NOT NULL DEFAULT '',
     status TEXT DEFAULT 'INBOX',
     area TEXT DEFAULT 'Work',
     type TEXT DEFAULT 'Task',

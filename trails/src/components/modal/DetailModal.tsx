@@ -29,10 +29,17 @@ import {
   PIECE_NOTE_MAX_LENGTH,
   appendPieceMarkdownBlocks,
 } from '@atlas/shared/notion';
+import {
+  appendLocalPieceBody,
+  appendMarkdownBody,
+  formatParagraphsAsMarkdown,
+  type PieceBodyParagraphInput,
+} from '@atlas/shared/pieceBody';
 import type { AtlasDevice } from '@atlas/shared/device';
 import { buildPieceShareActions } from '@atlas/shared/share';
 import { useClickOutside } from '@atlas/shared/hooks/useClickOutside';
 import { useNotionBlocks } from '@atlas/shared/hooks/useNotionBlocks';
+import { useLocalPieceBody } from '@atlas/shared/hooks/useLocalPieceBody';
 import { formatPersonName } from '@/utils/person';
 import { getStatusColor } from '@/utils/piece';
 import { normalizePref } from '@/utils/prefecture';
@@ -91,6 +98,7 @@ export default function DetailModal({
     flags: [],
     fkw: [],
     note: '',
+    body: '',
     url: '',
     prefs: [],
     imageUrl: '',
@@ -121,6 +129,10 @@ export default function DetailModal({
     item?.id && formData.id && formData.source === 'NOTION',
   );
 
+  const isExistingLocalPiece = Boolean(
+    item?.id && formData.id && formData.source === 'LOCAL',
+  );
+
   const {
     blocks: notionBlocks,
     isLoading: isLoadingBlocks,
@@ -131,6 +143,21 @@ export default function DetailModal({
   } = useNotionBlocks({
     pieceId: formData.id,
     enabled: isOpen && isFullscreen && isExistingNotionPiece,
+  });
+
+  const {
+    loadedBody: loadedLocalBody,
+    isLoaded: isLocalBodyLoaded,
+    isLoading: isLoadingLocalBody,
+    error: localBodyError,
+    loadBody: loadLocalBody,
+    markSynced: markLocalBodySynced,
+    resetBody: resetLocalBody,
+  } = useLocalPieceBody({
+    pieceId: formData.id,
+    enabled: isOpen && isFullscreen && isExistingLocalPiece,
+    onLoaded: (fetchedBody) =>
+      setFormData((prev) => ({ ...prev, body: fetchedBody })),
   });
 
   // アニメーション制御用のState
@@ -154,6 +181,7 @@ export default function DetailModal({
         flags: values?.flags || [],
         fkw: values?.fkw || [],
         note: values?.note || '',
+        body: values?.body || '',
         url: values?.url || '',
         prefs: values?.prefs || [],
         imageUrl: values?.imageUrl || '',
@@ -169,8 +197,9 @@ export default function DetailModal({
       setIsMoreMenuOpen(false);
       setIsMovingNoteToBody(false);
       resetNotionBlocks();
+      resetLocalBody();
     }
-  }, [isOpen, item, initialValues, resetNotionBlocks]);
+  }, [isOpen, item, initialValues, resetNotionBlocks, resetLocalBody]);
 
   useEffect(() => {
     const pieceId = item?.id;
@@ -263,6 +292,7 @@ export default function DetailModal({
       isSaving ||
       isDeleting ||
       isMovingNoteToBody ||
+      isLoadingLocalBody ||
       hasInvalidSchedule ||
       !isSaveBtnNeeds
     ) {
@@ -287,6 +317,13 @@ export default function DetailModal({
       end_time: formData.end_time,
     });
 
+    const currentBody = formData.body ?? '';
+    const shouldIncludeBody =
+      formData.source === 'LOCAL' &&
+      (isEditing
+        ? isLocalBodyLoaded && currentBody !== loadedLocalBody
+        : currentBody.length > 0);
+
     const payload = {
       title: formData.title || 'No Title',
       status: formData.status || 'INBOX',
@@ -298,6 +335,7 @@ export default function DetailModal({
       fkw: formData.fkw || [],
       prefs: formData.prefs || [],
       note: formData.note || '',
+      ...(shouldIncludeBody ? { body: currentBody } : {}),
       url: formData.url || null,
       source: formData.source,
     };
@@ -327,20 +365,132 @@ export default function DetailModal({
     isSaving,
     isDeleting,
     isMovingNoteToBody,
+    isLoadingLocalBody,
     hasInvalidSchedule,
     isNoteTooLong,
     isSaveBtnNeeds,
     item,
     formData,
+    isLocalBodyLoaded,
+    loadedLocalBody,
     onSaved,
     onClose,
     addToast,
   ]);
 
+  const handleAppendLocalSparks = useCallback(
+    async (paragraphs: PieceBodyParagraphInput[]) => {
+      if (!isExistingLocalPiece) return;
+      const currentBody = formData.body ?? '';
+      let nextBody: string;
+      if (isLocalBodyLoaded && currentBody !== loadedLocalBody) {
+        const addition = formatParagraphsAsMarkdown(paragraphs);
+        nextBody = appendMarkdownBody(currentBody, addition);
+        const patchRes = await atlasFetch(
+          `/pieces/${encodeURIComponent(formData.id)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ body: nextBody, source: 'LOCAL' }),
+          },
+        );
+        if (!patchRes.ok) {
+          throw new Error(`本文の更新に失敗しました (${patchRes.status})`);
+        }
+      } else {
+        nextBody = await appendLocalPieceBody(formData.id, { paragraphs });
+      }
+      setFormData((prev) => ({ ...prev, body: nextBody }));
+      markLocalBodySynced(nextBody);
+      await onSaved?.();
+    },
+    [
+      isExistingLocalPiece,
+      formData.id,
+      formData.body,
+      isLocalBodyLoaded,
+      loadedLocalBody,
+      markLocalBodySynced,
+      onSaved,
+    ],
+  );
+
   const handleMoveNoteToBody = async () => {
-    if (!isExistingNotionPiece || isMovingNoteToBody) return;
+    if (isMovingNoteToBody || isLoadingLocalBody) return;
     const noteToMove = formData.note || '';
     if (!noteToMove.trim()) return;
+
+    if (formData.source === 'LOCAL') {
+      if (!isExistingLocalPiece) {
+        const nextBody = appendMarkdownBody(formData.body ?? '', noteToMove);
+        setFormData((prev) => ({ ...prev, note: '', body: nextBody }));
+        addToast('Note を本文（Body）へ移動しました', 'info');
+        return;
+      }
+
+      if (
+        !window.confirm(
+          '現在の Note を本文の末尾に追記し、Note 欄を空にしますか？',
+        )
+      ) {
+        return;
+      }
+
+      setIsMovingNoteToBody(true);
+      try {
+        let nextBody: string;
+        if (isLocalBodyLoaded) {
+          nextBody = appendMarkdownBody(formData.body ?? '', noteToMove);
+          const patchRes = await atlasFetch(
+            `/pieces/${encodeURIComponent(formData.id)}`,
+            {
+              method: 'PATCH',
+              body: JSON.stringify({
+                note: '',
+                body: nextBody,
+                source: 'LOCAL',
+              }),
+            },
+          );
+          if (!patchRes.ok) {
+            throw new Error(`本文への移動に失敗しました (${patchRes.status})`);
+          }
+        } else {
+          nextBody = await appendLocalPieceBody(formData.id, {
+            markdown: noteToMove,
+          });
+          const patchRes = await atlasFetch(
+            `/pieces/${encodeURIComponent(formData.id)}`,
+            {
+              method: 'PATCH',
+              body: JSON.stringify({ note: '', source: 'LOCAL' }),
+            },
+          );
+          if (!patchRes.ok) {
+            markLocalBodySynced(nextBody);
+            setFormData((prev) => ({ ...prev, body: nextBody }));
+            throw new Error(`Note のクリアに失敗しました (${patchRes.status})`);
+          }
+        }
+
+        setFormData((prev) => ({ ...prev, note: '', body: nextBody }));
+        markLocalBodySynced(nextBody);
+        await onSaved?.();
+        addToast('Note を本文（Body）へ移動しました', 'info');
+      } catch (error) {
+        console.error('Failed to move note to local body:', error);
+        addToast(
+          error instanceof Error
+            ? error.message
+            : '本文への移動に失敗しました',
+          'alert',
+        );
+      } finally {
+        setIsMovingNoteToBody(false);
+      }
+      return;
+    }
+
+    if (!isExistingNotionPiece) return;
 
     if (
       !window.confirm(
@@ -877,6 +1027,11 @@ export default function DetailModal({
         isSaving={isSaving}
         isDeleting={isDeleting}
         isExistingNotionPiece={isExistingNotionPiece}
+        isExistingLocalPiece={isExistingLocalPiece}
+        isLoadingLocalBody={isLoadingLocalBody}
+        localBodyError={localBodyError}
+        onRefreshLocalBody={() => void loadLocalBody(formData.id)}
+        onAppendLocalSparks={handleAppendLocalSparks}
         isMovingNoteToBody={isMovingNoteToBody}
         hasInvalidSchedule={hasInvalidSchedule}
         noteLength={noteLength}

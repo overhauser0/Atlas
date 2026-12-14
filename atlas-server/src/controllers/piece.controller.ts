@@ -5,6 +5,7 @@ import * as pieceService from '../services/piece.service';
 import * as syncService from '../services/sync.service';
 import {
   AppendPieceBlocksSchema,
+  AppendPieceBodySchema,
   GetPieceBlocksQuerySchema,
   PieceSchema,
   UpdatePieceRequestSchema,
@@ -22,6 +23,7 @@ export const getPieces = async (c: Context) => {
   const beforeDate = c.req.query('beforeDate');
   const afterDate = c.req.query('afterDate');
   const parentId = c.req.query('parentId');
+  const query = c.req.query('query');
 
   const pieces = await pieceService.getPiecesFromCache({
     area,
@@ -31,6 +33,7 @@ export const getPieces = async (c: Context) => {
     beforeDate,
     afterDate,
     parentId,
+    query,
   });
 
   return c.json({ pieces: pieces || [] }, 200);
@@ -215,6 +218,33 @@ export const appendPieceBlocks = async (c: Context) => {
           )
         : await pieceService.appendPieceBlocks(id, validation.data.paragraphs);
     return c.json({ blocks }, 201);
+  } catch (error) {
+    if (error instanceof pieceService.PieceServiceError) {
+      return c.json({ message: error.message }, error.status);
+    }
+    throw error;
+  }
+};
+
+export const appendPieceBody = async (c: Context) => {
+  const id = c.req.param('id');
+  if (!id) return c.json({ message: 'Piece ID is required' }, 400);
+
+  const rawData = await c.req.json();
+  const validation = AppendPieceBodySchema.safeParse(rawData);
+  if (!validation.success) {
+    return c.json(
+      {
+        message: 'Invalid input data',
+        errors: validation.error.format(),
+      },
+      400,
+    );
+  }
+
+  try {
+    const piece = await pieceService.appendLocalPieceBody(id, validation.data);
+    return c.json({ body: piece.body, piece }, 200);
   } catch (error) {
     if (error instanceof pieceService.PieceServiceError) {
       return c.json({ message: error.message }, error.status);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { atlasFetch } from '@atlas/shared/api';
 import type { NotionBlock } from '@atlas/shared/notion';
+import type { PieceBodyParagraphInput } from '@atlas/shared/domain';
 import { appendPieceBlocks, extractSparks } from '@/utils/spark';
 import { useToast } from '@/components/ui/Toast';
 import {
@@ -16,18 +17,25 @@ import {
 
 interface DetailSparksSectionProps {
   pieceId: string;
+  pieceSource: 'NOTION' | 'LOCAL';
   startDate: string | null;
   endDate: string | null;
-  onBlocksAppended: (newBlocks: NotionBlock[]) => void;
+  onBlocksAppended?: (newBlocks: NotionBlock[]) => void;
+  onAppendLocalParagraphs?: (
+    paragraphs: PieceBodyParagraphInput[],
+  ) => Promise<void>;
 }
 
 export default function DetailSparksSection({
   pieceId,
+  pieceSource,
   startDate,
   endDate,
   onBlocksAppended,
+  onAppendLocalParagraphs,
 }: DetailSparksSectionProps) {
   const { addToast } = useToast();
+  const bodyLabel = pieceSource === 'NOTION' ? 'Notion 本文' : '本文';
   const [allSparks, setAllSparks] = useState<SparkItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filterMode, setFilterMode] = useState<SparkFilterMode>(() =>
@@ -99,14 +107,23 @@ export default function DetailSparksSection({
 
     setBusySparkIds((prev) => new Set(prev).add(spark.id));
     try {
-      const createdBlocks = await appendPieceBlocks(pieceId, [
+      const paragraphs: PieceBodyParagraphInput[] = [
         {
           timestamp: formatSparkTimestampForBody(spark.recorded_at),
           content: spark.content,
         },
-      ]);
+      ];
 
-      onBlocksAppended(createdBlocks);
+      if (pieceSource === 'LOCAL') {
+        if (!onAppendLocalParagraphs) {
+          throw new Error('Local body append handler is not configured');
+        }
+        await onAppendLocalParagraphs(paragraphs);
+      } else {
+        const createdBlocks = await appendPieceBlocks(pieceId, paragraphs);
+        onBlocksAppended?.(createdBlocks);
+      }
+
       setAllSparks((prev) => prev.filter((item) => item.id !== spark.id));
 
       try {
@@ -119,16 +136,16 @@ export default function DetailSparksSection({
       } catch (consumeError) {
         console.error('Failed to consume spark after append', consumeError);
         addToast(
-          'Notion 本文へ追記しましたが、Spark の消化更新に失敗しました',
+          `${bodyLabel}へ追記しましたが、Spark の消化更新に失敗しました`,
           'alert',
         );
         return;
       }
 
-      addToast('Notion 本文に Spark を追記しました', 'info');
+      addToast(`${bodyLabel}に Spark を追記しました`, 'info');
     } catch (error) {
-      console.error('Failed to append spark to Notion body', error);
-      addToast('Notion 本文への追記に失敗しました', 'alert');
+      console.error('Failed to append spark to piece body', error);
+      addToast(`${bodyLabel}への追記に失敗しました`, 'alert');
     } finally {
       setBusySparkIds((prev) => {
         const next = new Set(prev);
@@ -146,15 +163,23 @@ export default function DetailSparksSection({
     setIsBulkAppending(true);
 
     try {
-      const createdBlocks = await appendPieceBlocks(
-        pieceId,
-        targetSparks.map((spark) => ({
+      const paragraphs: PieceBodyParagraphInput[] = targetSparks.map(
+        (spark) => ({
           timestamp: formatSparkTimestampForBody(spark.recorded_at),
           content: spark.content,
-        })),
+        }),
       );
 
-      onBlocksAppended(createdBlocks);
+      if (pieceSource === 'LOCAL') {
+        if (!onAppendLocalParagraphs) {
+          throw new Error('Local body append handler is not configured');
+        }
+        await onAppendLocalParagraphs(paragraphs);
+      } else {
+        const createdBlocks = await appendPieceBlocks(pieceId, paragraphs);
+        onBlocksAppended?.(createdBlocks);
+      }
+
       const idSet = new Set(targetIds);
       setAllSparks((prev) => prev.filter((item) => !idSet.has(item.id)));
 
@@ -171,14 +196,14 @@ export default function DetailSparksSection({
       } catch (consumeError) {
         console.error('Failed to bulk consume sparks', consumeError);
         addToast(
-          'Notion 本文へ追記しましたが、Spark の一括消化に失敗しました',
+          `${bodyLabel}へ追記しましたが、Spark の一括消化に失敗しました`,
           'alert',
         );
         return;
       }
 
       addToast(
-        `${targetSparks.length}件の Spark を Notion 本文に追記しました`,
+        `${targetSparks.length}件の Spark を${bodyLabel}に追記しました`,
         'info',
       );
     } catch (error) {

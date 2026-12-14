@@ -15,6 +15,8 @@ export interface RawApiPiece {
   flags?: string[] | null;
   fkw?: string[] | null;
   note?: string | null;
+  body?: string | null;
+  has_body?: boolean;
   url?: string | null;
   prefs?: string[] | null;
   imageUrl?: string | null;
@@ -98,6 +100,10 @@ export const mapApiPieceToLifeItem = (
     flags: piece.flags || [],
     fkw: piece.fkw || [],
     note: piece.note || '',
+    ...(typeof piece.body === 'string' ? { body: piece.body } : {}),
+    ...(typeof piece.has_body === 'boolean'
+      ? { has_body: piece.has_body }
+      : {}),
     url: piece.url || '',
     prefs: piece.prefs || [],
     imageUrl: piece.imageUrl || '',

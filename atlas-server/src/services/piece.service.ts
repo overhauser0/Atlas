@@ -1,6 +1,7 @@
 // atlas-server/src/services/piece.service.ts
 
 import {
+  AppendPieceBodyInput,
   AppendPieceParagraphInput,
   Piece,
   DbPiece,
@@ -12,6 +13,7 @@ import * as personRepository from '../repositories/person.repository';
 import * as notificationService from './notification.service';
 import { syncNotionToLocal } from './sync.service';
 import { getCalendarDateKey } from '@atlas/shared/date';
+import { formatParagraphsAsMarkdown } from '@atlas/shared/domain';
 import { convertMarkdownToNotionBlocks } from '../utils/markdownToNotionBlocks';
 import { broadcastEvent } from '../utils/ws-events';
 
@@ -63,6 +65,7 @@ export const createPiecesBulk = async (pieces: Piece[]) => {
     area: piece.area || 'Work',
     start_date: piece.start_date || new Date().toISOString().split('T')[0],
     note: '',
+    body: piece.body ?? '',
     url: '',
     parent_id: piece.parent_id || null,
     duration_minutes: piece.duration_minutes ?? null,
@@ -89,6 +92,7 @@ export const getPiecesFromCache = async (filters: {
   beforeDate?: string;
   afterDate?: string;
   parentId?: string;
+  query?: string;
 }) => {
   return await pieceRepository.getPieces(filters);
 };
@@ -200,6 +204,37 @@ export const appendPieceMarkdownBlocks = async (
   }
 
   return await notionRepository.appendPageBlocks(id, blocks);
+};
+
+/** ローカル Piece の Markdown 本文末尾へ追記する。 */
+export const appendLocalPieceBody = async (
+  id: string,
+  input: AppendPieceBodyInput,
+) => {
+  const piece = await pieceRepository.getPieceById(id);
+  if (!piece) {
+    throw new PieceServiceError(404, 'Piece not found');
+  }
+  if (piece.source !== 'LOCAL') {
+    throw new PieceServiceError(400, 'Only local pieces support SQL body append');
+  }
+
+  const addition =
+    'markdown' in input
+      ? input.markdown.trim()
+      : formatParagraphsAsMarkdown(input.paragraphs);
+
+  if (!addition) {
+    throw new PieceServiceError(400, 'Body content is empty');
+  }
+
+  const updatedPiece = await pieceRepository.appendLocalPieceBody(id, addition);
+  if (!updatedPiece) {
+    throw new PieceServiceError(404, 'Piece not found');
+  }
+
+  broadcastEvent('REFRESH_PIECES');
+  return updatedPiece;
 };
 
 export const deletePiece = async (id: string) => {
@@ -331,7 +366,7 @@ export async function checkSiblingTaskState(childId: string): Promise<boolean> {
 }
 
 /**
- * ローカル Piece を Notion へ昇格させ、関連する person_pieces と子タスクの parent_id を移行する。
+ * ローカル Piece を Notion へ昇格させ、本文・人物紐付け・子タスクの parent_id を移行する。
  */
 export async function promoteLocalPiece(localId: string, localPiece: Piece) {
   const notionPiece = await createNewPiece({
@@ -341,6 +376,15 @@ export async function promoteLocalPiece(localId: string, localPiece: Piece) {
 
   if (!notionPiece?.id) {
     throw new Error('Failed to create Notion piece during promotion');
+  }
+
+  // ローカル本文がある場合は Notion ブロックへ変換・転送してからローカルを削除する
+  const localBody = localPiece.body?.trim() ?? '';
+  if (localBody) {
+    const blocks = convertMarkdownToNotionBlocks(localBody);
+    if (blocks.length > 0) {
+      await notionRepository.appendPageBlocks(notionPiece.id, blocks);
+    }
   }
 
   // ローカル削除の ON DELETE CASCADE で人物紐付けや親子関係が消えないよう先に付け替える

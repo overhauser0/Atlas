@@ -1,25 +1,32 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlignLeft,
   ArrowDownToLine,
   Calendar,
   CheckSquare,
+  Eye,
   FileText,
   Info,
+  ListTodo,
   Loader2,
   Minimize2,
+  PenLine,
+  RefreshCw,
   Save,
   Tag,
 } from 'lucide-react';
 import type { LifeItem, Person } from '@/types';
+import type { PieceBodyParagraphInput } from '@atlas/shared/domain';
+import { toggleChecklistLine } from '@atlas/shared/markdown';
 import {
   PIECE_NOTE_MAX_LENGTH,
   fetchPieceBlocks,
   type NotionBlock,
 } from '@atlas/shared/notion';
 import type { PieceShareAction } from '@atlas/shared/share';
+import MarkdownPreview from '@/components/ui/MarkdownPreview';
 import PageHeader from '@/components/ui/PageHeader';
 import ShareMenuButton from '@/components/ui/ShareMenuButton';
 import DetailDateTimeSection from './DetailDateTimeSection';
@@ -40,6 +47,11 @@ interface DetailFullscreenViewProps {
   isSaving: boolean;
   isDeleting: boolean;
   isExistingNotionPiece: boolean;
+  isExistingLocalPiece: boolean;
+  isLoadingLocalBody: boolean;
+  localBodyError: string;
+  onRefreshLocalBody: () => void;
+  onAppendLocalSparks: (paragraphs: PieceBodyParagraphInput[]) => Promise<void>;
   isMovingNoteToBody: boolean;
   hasInvalidSchedule: boolean;
   noteLength: number;
@@ -87,6 +99,11 @@ export default function DetailFullscreenView({
   isSaving,
   isDeleting,
   isExistingNotionPiece,
+  isExistingLocalPiece,
+  isLoadingLocalBody,
+  localBodyError,
+  onRefreshLocalBody,
+  onAppendLocalSparks,
   isMovingNoteToBody,
   hasInvalidSchedule,
   noteLength,
@@ -118,6 +135,37 @@ export default function DetailFullscreenView({
   renderUrlField,
   renderPeopleSection,
 }: DetailFullscreenViewProps) {
+  const [bodyMode, setBodyMode] = useState<'edit' | 'preview'>('edit');
+  const bodyTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const bodyText = formData.body ?? '';
+
+  const handleToggleBodyChecklist = (lineIndex: number) => {
+    const next = toggleChecklistLine(bodyText, lineIndex);
+    if (next === bodyText) return;
+    setFormData((prev) => ({ ...prev, body: next }));
+  };
+
+  const handleInsertBodyChecklist = () => {
+    const el = bodyTextareaRef.current;
+    if (!el) {
+      const next = bodyText ? `${bodyText.trimEnd()}\n- [ ] ` : '- [ ] ';
+      setFormData((prev) => ({ ...prev, body: next }));
+      return;
+    }
+    const start = el.selectionStart ?? bodyText.length;
+    const end = el.selectionEnd ?? bodyText.length;
+    const prefix =
+      start > 0 && bodyText[start - 1] !== '\n' ? '\n- [ ] ' : '- [ ] ';
+    const next = `${bodyText.slice(0, start)}${prefix}${bodyText.slice(end)}`;
+    setFormData((prev) => ({ ...prev, body: next }));
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursor = start + prefix.length;
+      el.setSelectionRange(cursor, cursor);
+    });
+  };
+
   const fullscreenIcon =
     formData.type === 'Task' ? (
       <CheckSquare />
@@ -132,6 +180,7 @@ export default function DetailFullscreenView({
   );
   const hasFullscreenSubSections =
     isExistingNotionPiece ||
+    formData.source === 'LOCAL' ||
     isSavedPiece ||
     Boolean(startDateKey && !hasInvalidSchedule);
 
@@ -336,22 +385,27 @@ export default function DetailFullscreenView({
                         {noteLength} / {PIECE_NOTE_MAX_LENGTH}
                       </span>
                     )}
-                    {isExistingNotionPiece && (formData.note || '').trim() && (
-                      <button
-                        type="button"
-                        onClick={() => void onMoveNoteToBody()}
-                        disabled={isMovingNoteToBody}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-50 transition-colors"
-                        title="Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします"
-                      >
-                        {isMovingNoteToBody ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <ArrowDownToLine className="w-3.5 h-3.5" />
-                        )}
-                        <span>Bodyへ移動</span>
-                      </button>
-                    )}
+                    {(isExistingNotionPiece || formData.source === 'LOCAL') &&
+                      (formData.note || '').trim() && (
+                        <button
+                          type="button"
+                          onClick={() => void onMoveNoteToBody()}
+                          disabled={isMovingNoteToBody || isLoadingLocalBody}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-50 transition-colors"
+                          title={
+                            isExistingNotionPiece
+                              ? 'Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします'
+                              : 'Note を本文（Body）の末尾へ追記し、Note 欄を空にします'
+                          }
+                        >
+                          {isMovingNoteToBody ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <ArrowDownToLine className="w-3.5 h-3.5" />
+                          )}
+                          <span>Bodyへ移動</span>
+                        </button>
+                      )}
                   </div>
                 </div>
                 <textarea
@@ -367,15 +421,15 @@ export default function DetailFullscreenView({
                       : 'border-gray-100 focus:border-primary-300'
                   } ${
                     hasFullscreenSubSections
-                      ? 'min-h-[160px] resize-y'
+                      ? 'min-h-[140px] resize-y'
                       : 'flex-1 min-h-[300px] resize-y md:resize-none'
                   }`}
                 />
                 {isNoteTooLong && (
                   <p role="alert" className="text-xs text-red-500">
                     メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
-                    {isExistingNotionPiece
-                      ? '「Bodyへ移動」で Notion 本文へ退避できます。'
+                    {isExistingNotionPiece || formData.source === 'LOCAL'
+                      ? '「Bodyへ移動」で本文へ退避できます。'
                       : ''}
                   </p>
                 )}
@@ -398,11 +452,149 @@ export default function DetailFullscreenView({
                 onAddPrefs={onAddSuggestedPrefs}
               />
 
+              {/* LOCAL Piece：未消化 Spark（保存済み）＋ Markdown 本文エディタ */}
+              {formData.source === 'LOCAL' && (
+                <>
+                  {isExistingLocalPiece && (
+                    <DetailSparksSection
+                      pieceId={formData.id}
+                      pieceSource="LOCAL"
+                      startDate={formData.start_date}
+                      endDate={formData.end_date ?? null}
+                      onAppendLocalParagraphs={onAppendLocalSparks}
+                    />
+                  )}
+                  <section className="bg-white rounded-3xl border border-gray-100 p-5 md:p-6 shadow-sm flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-3.5 h-3.5 text-primary-500" />
+                        <label
+                          htmlFor="detail-body-textarea"
+                          className="trails-section-label"
+                        >
+                          Body (Markdown)
+                        </label>
+                        <span className="font-mono text-[11px] text-gray-400">
+                          {bodyText.length.toLocaleString()} chars
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="inline-flex items-center rounded-xl bg-gray-100 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setBodyMode('edit')}
+                            disabled={isLoadingLocalBody}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all disabled:opacity-50 ${
+                              bodyMode === 'edit'
+                                ? 'bg-white text-gray-900 shadow-xs'
+                                : 'text-gray-500 hover:text-gray-700'
+                            }`}
+                          >
+                            <PenLine className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBodyMode('preview')}
+                            disabled={isLoadingLocalBody}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all disabled:opacity-50 ${
+                              bodyMode === 'preview'
+                                ? 'bg-white text-primary-700 shadow-xs'
+                                : 'text-gray-500 hover:text-gray-700'
+                            }`}
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Preview</span>
+                          </button>
+                        </div>
+
+                        {bodyMode === 'edit' && (
+                          <button
+                            type="button"
+                            onClick={handleInsertBodyChecklist}
+                            disabled={isLoadingLocalBody}
+                            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-600 transition-colors disabled:opacity-40"
+                            title="チェックリスト行を挿入 (- [ ])"
+                            aria-label="本文にチェックリスト行を挿入"
+                          >
+                            <ListTodo className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                        {isExistingLocalPiece && (
+                          <button
+                            type="button"
+                            onClick={onRefreshLocalBody}
+                            disabled={isLoadingLocalBody}
+                            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-600 transition-colors disabled:opacity-40"
+                            title="本文を再読み込み"
+                            aria-label="本文を再読み込み"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${
+                                isLoadingLocalBody ? 'animate-spin text-primary-500' : ''
+                              }`}
+                            />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isLoadingLocalBody ? (
+                      <div className="flex items-center justify-center gap-2 rounded-2xl border border-gray-100 bg-gray-50/60 px-4 py-8 text-xs text-gray-500">
+                        <Loader2 className="w-4 h-4 animate-spin text-primary-500" />
+                        <span>本文を読み込み中...</span>
+                      </div>
+                    ) : localBodyError ? (
+                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600">
+                        <span>{localBodyError}</span>
+                        <button
+                          type="button"
+                          onClick={onRefreshLocalBody}
+                          className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        >
+                          再試行
+                        </button>
+                      </div>
+                    ) : bodyMode === 'edit' ? (
+                      <textarea
+                        ref={bodyTextareaRef}
+                        id="detail-body-textarea"
+                        value={bodyText}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            body: e.target.value,
+                          }))
+                        }
+                        placeholder="Markdown で本文を記入...（保存ボタンで反映されます）"
+                        className="w-full min-h-[260px] resize-y rounded-2xl border border-gray-100 bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar"
+                      />
+                    ) : (
+                      <div className="w-full min-h-[260px] rounded-2xl border border-gray-100 bg-gray-50/60 p-4 overflow-y-auto trails-scrollbar">
+                        {bodyText.trim() ? (
+                          <MarkdownPreview
+                            content={bodyText}
+                            onToggleChecklist={handleToggleBodyChecklist}
+                          />
+                        ) : (
+                          <p className="text-sm text-gray-400 italic">
+                            本文はまだありません
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+
               {/* Notion由来かつ保存済み：未消化 Spark ＋ Notion 本文 */}
               {isExistingNotionPiece && (
                 <>
                   <DetailSparksSection
                     pieceId={formData.id}
+                    pieceSource="NOTION"
                     startDate={formData.start_date}
                     endDate={formData.end_date ?? null}
                     onBlocksAppended={onBlocksAppended}

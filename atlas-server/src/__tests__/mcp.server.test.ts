@@ -11,6 +11,7 @@ const {
   checkSiblingTaskStateMock,
   appendPieceBlocksMock,
   appendPieceMarkdownBlocksMock,
+  appendLocalPieceBodyMock,
   getLastSyncTimeMock,
 } = vi.hoisted(() => {
   class MockPieceServiceError extends Error {
@@ -32,6 +33,7 @@ const {
     checkSiblingTaskStateMock: vi.fn(),
     appendPieceBlocksMock: vi.fn(),
     appendPieceMarkdownBlocksMock: vi.fn(),
+    appendLocalPieceBodyMock: vi.fn(),
     getLastSyncTimeMock: vi.fn(),
   };
 });
@@ -46,6 +48,7 @@ vi.mock('../services/piece.service', () => ({
   checkSiblingTaskState: checkSiblingTaskStateMock,
   appendPieceBlocks: appendPieceBlocksMock,
   appendPieceMarkdownBlocks: appendPieceMarkdownBlocksMock,
+  appendLocalPieceBody: appendLocalPieceBodyMock,
 }));
 
 vi.mock('../services/sync.service', () => ({
@@ -316,8 +319,8 @@ describe('Atlas MCP Server (/mcp)', () => {
       }
     });
 
-    it('list_pieces forwards filters and applies source, query, and pagination', async () => {
-      getPiecesFromCacheMock.mockResolvedValue(samplePieces);
+    it('list_pieces forwards filters including query to DB and applies source and pagination', async () => {
+      getPiecesFromCacheMock.mockResolvedValue([samplePieces[0], samplePieces[2]]);
       const app = createTestApp();
 
       const res = await postRpc(
@@ -351,6 +354,7 @@ describe('Atlas MCP Server (/mcp)', () => {
         beforeDate: undefined,
         afterDate: undefined,
         parentId: undefined,
+        query: 'mcp',
       });
 
       const json = await readJson<ToolCallResult>(res);
@@ -538,7 +542,7 @@ describe('Atlas MCP Server (/mcp)', () => {
       expect(createNewPieceMock).not.toHaveBeenCalled();
     });
 
-    it('exposes create_piece, update_piece, and append_piece_blocks (without delete) when MCP_ALLOW_WRITE=true', async () => {
+    it('exposes create_piece, update_piece, and append_piece_body (without delete) when MCP_ALLOW_WRITE=true', async () => {
       process.env.MCP_ALLOW_WRITE = 'true';
       const app = createTestApp();
 
@@ -558,7 +562,7 @@ describe('Atlas MCP Server (/mcp)', () => {
       const tools = json.result?.tools ?? [];
 
       expect(tools.map((tool) => tool.name).sort()).toEqual([
-        'append_piece_blocks',
+        'append_piece_body',
         'create_piece',
         'get_piece',
         'get_piece_blocks',
@@ -570,7 +574,7 @@ describe('Atlas MCP Server (/mcp)', () => {
       const writeToolNames = new Set([
         'create_piece',
         'update_piece',
-        'append_piece_blocks',
+        'append_piece_body',
       ]);
       for (const tool of tools) {
         expect(tool.annotations?.destructiveHint).toBe(false);
@@ -580,9 +584,14 @@ describe('Atlas MCP Server (/mcp)', () => {
       }
     });
 
-    it('create_piece validates input, defaults source to LOCAL, and creates piece', async () => {
+    it('create_piece supports LOCAL body, rejects body for NOTION, and validates input', async () => {
       process.env.MCP_ALLOW_WRITE = 'true';
-      const created = { ...samplePieces[1], id: 'local-new', title: 'New Task' };
+      const created = {
+        ...samplePieces[1],
+        id: 'local-new',
+        title: 'New Task',
+        body: '## Spec\nDetails',
+      };
       createNewPieceMock.mockResolvedValueOnce(created);
       const app = createTestApp();
 
@@ -598,6 +607,7 @@ describe('Atlas MCP Server (/mcp)', () => {
               title: 'New Task',
               area: 'Work',
               topics: ['mcp'],
+              body: '## Spec\nDetails',
             },
           },
         },
@@ -612,12 +622,36 @@ describe('Atlas MCP Server (/mcp)', () => {
           status: 'INBOX',
           type: 'Task',
           topics: ['mcp'],
+          body: '## Spec\nDetails',
         }),
       );
       const json = await readJson<ToolCallResult>(res);
       expect(json.result?.isError).toBeUndefined();
       const payload = JSON.parse(json.result!.content[0].text);
       expect(payload.piece.id).toBe('local-new');
+
+      const notionBodyRes = await postRpc(
+        app,
+        {
+          jsonrpc: '2.0',
+          id: 220,
+          method: 'tools/call',
+          params: {
+            name: 'create_piece',
+            arguments: {
+              title: 'Notion With Body',
+              source: 'NOTION',
+              body: 'not supported on create',
+            },
+          },
+        },
+        { Authorization: 'Bearer atlas-secret-key' },
+      );
+      const notionBodyJson = await readJson<ToolCallResult>(notionBodyRes);
+      expect(notionBodyJson.result?.isError).toBe(true);
+      expect(notionBodyJson.result?.content[0].text).toContain(
+        'SQL body is only supported',
+      );
 
       const invalidRes = await postRpc(
         app,
@@ -642,10 +676,15 @@ describe('Atlas MCP Server (/mcp)', () => {
       expect(createNewPieceMock).toHaveBeenCalledTimes(1);
     });
 
-    it('update_piece updates an existing piece, checks sibling state, and validates inputs', async () => {
+    it('update_piece updates LOCAL body, rejects body update on NOTION, and validates inputs', async () => {
       process.env.MCP_ALLOW_WRITE = 'true';
-      const updated = { ...samplePieces[0], status: 'Done', duration_minutes: 90 };
-      getPieceByIdMock.mockResolvedValueOnce(samplePieces[0]);
+      const updated = {
+        ...samplePieces[1],
+        status: 'Done',
+        body: '# Updated Body',
+        duration_minutes: 30,
+      };
+      getPieceByIdMock.mockResolvedValueOnce(samplePieces[1]);
       updatePieceMock.mockResolvedValueOnce(updated);
       checkSiblingTaskStateMock.mockResolvedValueOnce(false);
       const app = createTestApp();
@@ -659,8 +698,9 @@ describe('Atlas MCP Server (/mcp)', () => {
           params: {
             name: 'update_piece',
             arguments: {
-              id: 'notion-1',
+              id: 'local-1',
               status: 'Done',
+              body: '# Updated Body',
               duration_minutes_delta: 30,
             },
           },
@@ -668,15 +708,39 @@ describe('Atlas MCP Server (/mcp)', () => {
         { Authorization: 'Bearer atlas-secret-key' },
       );
 
-      expect(updatePieceMock).toHaveBeenCalledWith('notion-1', {
+      expect(updatePieceMock).toHaveBeenCalledWith('local-1', {
         status: 'Done',
+        body: '# Updated Body',
         duration_minutes_delta: 30,
       });
-      expect(checkSiblingTaskStateMock).toHaveBeenCalledWith('notion-1');
+      expect(checkSiblingTaskStateMock).toHaveBeenCalledWith('local-1');
       const json = await readJson<ToolCallResult>(res);
       expect(json.result?.isError).toBeUndefined();
       const payload = JSON.parse(json.result!.content[0].text);
-      expect(payload.piece.status).toBe('Done');
+      expect(payload.piece.body).toBe('# Updated Body');
+
+      getPieceByIdMock.mockResolvedValueOnce(samplePieces[0]);
+      const notionBodyRes = await postRpc(
+        app,
+        {
+          jsonrpc: '2.0',
+          id: 240,
+          method: 'tools/call',
+          params: {
+            name: 'update_piece',
+            arguments: {
+              id: 'notion-1',
+              body: 'cannot overwrite notion via SQL body',
+            },
+          },
+        },
+        { Authorization: 'Bearer atlas-secret-key' },
+      );
+      const notionBodyJson = await readJson<ToolCallResult>(notionBodyRes);
+      expect(notionBodyJson.result?.isError).toBe(true);
+      expect(notionBodyJson.result?.content[0].text).toContain(
+        'SQL body updates are only supported for LOCAL pieces',
+      );
 
       getPieceByIdMock.mockResolvedValueOnce(samplePieces[0]);
       const conflictRes = await postRpc(
@@ -721,10 +785,45 @@ describe('Atlas MCP Server (/mcp)', () => {
       expect(missingJson.result?.content[0].text).toContain('Piece not found');
     });
 
-    it('append_piece_blocks appends markdown or paragraphs and handles PieceServiceError', async () => {
+    it('append_piece_body routes LOCAL to SQL append and NOTION to Notion blocks', async () => {
       process.env.MCP_ALLOW_WRITE = 'true';
       const app = createTestApp();
 
+      getPieceByIdMock.mockResolvedValueOnce(samplePieces[1]);
+      appendLocalPieceBodyMock.mockResolvedValueOnce({
+        ...samplePieces[1],
+        body: 'Existing\n\n## Added\nFrom MCP',
+      });
+      const localRes = await postRpc(
+        app,
+        {
+          jsonrpc: '2.0',
+          id: 27,
+          method: 'tools/call',
+          params: {
+            name: 'append_piece_body',
+            arguments: {
+              id: 'local-1',
+              markdown: '## Added\nFrom MCP',
+            },
+          },
+        },
+        { Authorization: 'Bearer atlas-secret-key' },
+      );
+
+      expect(appendLocalPieceBodyMock).toHaveBeenCalledWith('local-1', {
+        markdown: '## Added\nFrom MCP',
+      });
+      const localJson = await readJson<ToolCallResult>(localRes);
+      expect(localJson.result?.isError).toBeUndefined();
+      const localPayload = JSON.parse(localJson.result!.content[0].text);
+      expect(localPayload).toEqual({
+        pieceId: 'local-1',
+        source: 'LOCAL',
+        body: 'Existing\n\n## Added\nFrom MCP',
+      });
+
+      getPieceByIdMock.mockResolvedValueOnce(samplePieces[0]);
       appendPieceMarkdownBlocksMock.mockResolvedValueOnce([
         { id: 'b1', type: 'heading_2' },
         { id: 'b2', type: 'paragraph' },
@@ -733,10 +832,10 @@ describe('Atlas MCP Server (/mcp)', () => {
         app,
         {
           jsonrpc: '2.0',
-          id: 27,
+          id: 28,
           method: 'tools/call',
           params: {
-            name: 'append_piece_blocks',
+            name: 'append_piece_body',
             arguments: {
               id: 'notion-1',
               markdown: '## Memo\nHello from MCP',
@@ -753,8 +852,10 @@ describe('Atlas MCP Server (/mcp)', () => {
       const mdJson = await readJson<ToolCallResult>(mdRes);
       expect(mdJson.result?.isError).toBeUndefined();
       const mdPayload = JSON.parse(mdJson.result!.content[0].text);
+      expect(mdPayload.source).toBe('NOTION');
       expect(mdPayload.appendedCount).toBe(2);
 
+      getPieceByIdMock.mockResolvedValueOnce(samplePieces[0]);
       appendPieceBlocksMock.mockResolvedValueOnce([
         { id: 'b3', type: 'paragraph' },
       ]);
@@ -762,10 +863,10 @@ describe('Atlas MCP Server (/mcp)', () => {
         app,
         {
           jsonrpc: '2.0',
-          id: 28,
+          id: 29,
           method: 'tools/call',
           params: {
-            name: 'append_piece_blocks',
+            name: 'append_piece_body',
             arguments: {
               id: 'notion-1',
               paragraphs: [{ timestamp: '10:00', content: 'Checked status' }],
@@ -785,10 +886,10 @@ describe('Atlas MCP Server (/mcp)', () => {
         app,
         {
           jsonrpc: '2.0',
-          id: 29,
+          id: 30,
           method: 'tools/call',
           params: {
-            name: 'append_piece_blocks',
+            name: 'append_piece_body',
             arguments: {
               id: 'notion-1',
               markdown: 'Hi',
@@ -802,30 +903,26 @@ describe('Atlas MCP Server (/mcp)', () => {
       expect(bothJson.result?.isError).toBe(true);
       expect(bothJson.result?.content[0].text).toContain('Specify exactly one');
 
-      appendPieceMarkdownBlocksMock.mockRejectedValueOnce(
-        new MockPieceServiceError(400, 'Only Notion pieces support body blocks'),
-      );
-      const localErrRes = await postRpc(
+      getPieceByIdMock.mockResolvedValueOnce(null);
+      const missingRes = await postRpc(
         app,
         {
           jsonrpc: '2.0',
-          id: 30,
+          id: 31,
           method: 'tools/call',
           params: {
-            name: 'append_piece_blocks',
+            name: 'append_piece_body',
             arguments: {
-              id: 'local-1',
+              id: 'missing-id',
               markdown: 'Test',
             },
           },
         },
         { Authorization: 'Bearer atlas-secret-key' },
       );
-      const localErrJson = await readJson<ToolCallResult>(localErrRes);
-      expect(localErrJson.result?.isError).toBe(true);
-      expect(localErrJson.result?.content[0].text).toContain(
-        'Only Notion pieces support body blocks',
-      );
+      const missingJson = await readJson<ToolCallResult>(missingRes);
+      expect(missingJson.result?.isError).toBe(true);
+      expect(missingJson.result?.content[0].text).toContain('Piece not found');
     });
   });
 });

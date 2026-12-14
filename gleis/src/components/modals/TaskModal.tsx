@@ -31,10 +31,15 @@ import {
   PIECE_NOTE_MAX_LENGTH,
   appendPieceMarkdownBlocks,
 } from '@atlas/shared/notion';
+import {
+  appendLocalPieceBody,
+  appendMarkdownBody,
+} from '@atlas/shared/pieceBody';
 import type { AtlasDevice } from '@atlas/shared/device';
 import { buildPieceShareActions } from '@atlas/shared/share';
 import { useClickOutside } from '@atlas/shared/hooks/useClickOutside';
 import { useNotionBlocks } from '@atlas/shared/hooks/useNotionBlocks';
+import { useLocalPieceBody } from '@atlas/shared/hooks/useLocalPieceBody';
 import { triggerHaptics } from '@/lib/haptics';
 import { useMarkdownEditor } from '@/hooks/useMarkdownEditor';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
@@ -61,6 +66,7 @@ export interface TaskSavePayload {
   topics: string[];
   fkw: string[];
   note: string;
+  body?: string;
   url: string | null;
   source?: string;
   parent_id: string | null;
@@ -121,6 +127,7 @@ export default function TaskModal({
   const [editForm, setEditForm] = useState<TaskEditFormState>({
     title: '',
     note: '',
+    body: '',
     area: 'Work',
     status: 'INBOX',
     start_date: '',
@@ -167,6 +174,13 @@ export default function TaskModal({
       editForm.source === 'NOTION',
   );
 
+  const isExistingLocalPiece = Boolean(
+    internalMode === 'edit' &&
+      task?.id &&
+      editForm.id &&
+      editForm.source === 'LOCAL',
+  );
+
   const {
     blocks: notionBlocks,
     isLoading: isLoadingBlocks,
@@ -176,6 +190,21 @@ export default function TaskModal({
   } = useNotionBlocks({
     pieceId: editForm.id,
     enabled: isOpen && isDetailMode && isExistingNotionPiece,
+  });
+
+  const {
+    loadedBody: loadedLocalBody,
+    isLoaded: isLocalBodyLoaded,
+    isLoading: isLoadingLocalBody,
+    error: localBodyError,
+    loadBody: loadLocalBody,
+    markSynced: markLocalBodySynced,
+    resetBody: resetLocalBody,
+  } = useLocalPieceBody({
+    pieceId: editForm.id,
+    enabled: isOpen && isDetailMode && isExistingLocalPiece,
+    onLoaded: (fetchedBody) =>
+      setEditForm((prev) => ({ ...prev, body: fetchedBody })),
   });
 
   const {
@@ -194,6 +223,26 @@ export default function TaskModal({
     onChangeFromSnapshot: (snapshot, formatted) =>
       setEditForm((prev) =>
         prev.note === snapshot ? { ...prev, note: formatted } : prev,
+      ),
+    addToast,
+  });
+
+  const {
+    editorMode: bodyEditorMode,
+    setEditorMode: setBodyEditorMode,
+    isFormatting: isFormattingBody,
+    textareaRef: detailBodyTextareaRef,
+    handleFormatMarkdown: handleFormatDetailBody,
+    handleSwitchToPreview: handleSwitchDetailBodyToPreview,
+    handleToggleChecklist: handleToggleDetailBodyChecklist,
+    handleInsertChecklist: handleInsertDetailBodyChecklist,
+    resetEditor: resetBodyEditor,
+  } = useMarkdownEditor({
+    value: editForm.body,
+    onChange: (nextBody) => setEditForm((prev) => ({ ...prev, body: nextBody })),
+    onChangeFromSnapshot: (snapshot, formatted) =>
+      setEditForm((prev) =>
+        prev.body === snapshot ? { ...prev, body: formatted } : prev,
       ),
     addToast,
   });
@@ -218,6 +267,7 @@ export default function TaskModal({
         topics: task?.topics || [],
         fkw: task?.fkw || [],
         note: task?.note || '',
+        body: task?.body || '',
         url: task?.url || '',
         source: task?.source || 'LOCAL',
         parent_id: task?.parent_id || null,
@@ -237,8 +287,18 @@ export default function TaskModal({
     setIsParentSelectorOpen(false);
     setIsMovingNoteToBody(false);
     resetNotionBlocks();
+    resetLocalBody();
     resetNoteEditor('edit');
-  }, [isOpen, mode, task, resetNotionBlocks, resetNoteEditor]);
+    resetBodyEditor('edit');
+  }, [
+    isOpen,
+    mode,
+    task,
+    resetNotionBlocks,
+    resetLocalBody,
+    resetNoteEditor,
+    resetBodyEditor,
+  ]);
 
   const shareActions = buildPieceShareActions({
     pieceId: internalMode === 'edit' ? task?.id || editForm.id : null,
@@ -264,7 +324,15 @@ export default function TaskModal({
   const isNoteTooLong = noteLength > PIECE_NOTE_MAX_LENGTH;
 
   const handleSave = async () => {
-    if (hasInvalidSchedule || isMovingNoteToBody || isFormattingNote) return;
+    if (
+      hasInvalidSchedule ||
+      isMovingNoteToBody ||
+      isFormattingNote ||
+      isFormattingBody ||
+      isLoadingLocalBody
+    ) {
+      return;
+    }
     if (isNoteTooLong) {
       addToast(
         `メモは${PIECE_NOTE_MAX_LENGTH}文字以内で入力してください`,
@@ -289,6 +357,13 @@ export default function TaskModal({
       ? editForm.duration_minutes !== initialDurationMinutes
       : editForm.duration_minutes !== null;
 
+    const resolvedSource = isEdit ? task.source : editForm.source || 'LOCAL';
+    const shouldIncludeBody =
+      resolvedSource === 'LOCAL' &&
+      (isEdit
+        ? isLocalBodyLoaded && editForm.body !== loadedLocalBody
+        : editForm.body.length > 0);
+
     const payload: TaskSavePayload = {
       title: editForm.title || 'No Title',
       area: editForm.area,
@@ -298,8 +373,9 @@ export default function TaskModal({
       topics: editForm.topics || [],
       fkw: editForm.fkw || [],
       note: editForm.note || '',
+      ...(shouldIncludeBody ? { body: editForm.body } : {}),
       url: editForm.url || null,
-      source: isEdit ? task.source : editForm.source || 'LOCAL',
+      source: resolvedSource,
       parent_id: editForm.parent_id,
       ...(shouldIncludeDuration
         ? { duration_minutes: editForm.duration_minutes }
@@ -323,9 +399,92 @@ export default function TaskModal({
   };
 
   const handleMoveNoteToBody = async () => {
-    if (!isExistingNotionPiece || isMovingNoteToBody) return;
+    if (isMovingNoteToBody || isLoadingLocalBody) return;
     const noteToMove = editForm.note;
     if (!noteToMove.trim()) return;
+
+    if (editForm.source === 'LOCAL') {
+      if (!isExistingLocalPiece) {
+        const nextBody = appendMarkdownBody(editForm.body, noteToMove);
+        setEditForm((prev) => ({ ...prev, note: '', body: nextBody }));
+        setNoteEditorMode('edit');
+        triggerHaptics(10);
+        addToast('Note を本文（Body）へ移動しました', 'info');
+        return;
+      }
+
+      const confirmed = await confirm(
+        '本文（Body）へ移動',
+        <>
+          現在の Note を本文の末尾へ追記し、
+          <br />
+          Note 欄を空にしますか？
+        </>,
+        'Body へ移動',
+        'キャンセル',
+      );
+      if (!confirmed) return;
+
+      setIsMovingNoteToBody(true);
+      onSyncStart();
+      try {
+        let nextBody: string;
+        if (isLocalBodyLoaded) {
+          nextBody = appendMarkdownBody(editForm.body, noteToMove);
+          const patchRes = await atlasFetch(
+            `/pieces/${encodeURIComponent(editForm.id)}`,
+            {
+              method: 'PATCH',
+              body: JSON.stringify({
+                note: '',
+                body: nextBody,
+                source: 'LOCAL',
+              }),
+            },
+          );
+          if (!patchRes.ok) {
+            throw new Error(`本文への移動に失敗しました (${patchRes.status})`);
+          }
+        } else {
+          nextBody = await appendLocalPieceBody(editForm.id, {
+            markdown: noteToMove,
+          });
+          const patchRes = await atlasFetch(
+            `/pieces/${encodeURIComponent(editForm.id)}`,
+            {
+              method: 'PATCH',
+              body: JSON.stringify({ note: '', source: 'LOCAL' }),
+            },
+          );
+          if (!patchRes.ok) {
+            markLocalBodySynced(nextBody);
+            setEditForm((prev) => ({ ...prev, body: nextBody }));
+            throw new Error(`Note のクリアに失敗しました (${patchRes.status})`);
+          }
+        }
+
+        setEditForm((prev) => ({ ...prev, note: '', body: nextBody }));
+        markLocalBodySynced(nextBody);
+        setNoteEditorMode('edit');
+        onSuccess();
+        triggerHaptics(10);
+        addToast('Note を本文（Body）へ移動しました', 'info');
+      } catch (error) {
+        console.error('Failed to move note to local body:', error);
+        addToast(
+          error instanceof Error
+            ? error.message
+            : '本文への移動に失敗しました',
+          'alert',
+        );
+      } finally {
+        setIsMovingNoteToBody(false);
+        onSyncEnd();
+      }
+      return;
+    }
+
+    if (!isExistingNotionPiece) return;
 
     const confirmed = await confirm(
       'Notion 本文へ移動',
@@ -452,6 +611,7 @@ export default function TaskModal({
       duration_minutes: null,
     }));
     resetNotionBlocks();
+    resetLocalBody();
     addToast('タスクを複製しました。編集して保存してください。', 'info');
   };
 
@@ -693,6 +853,7 @@ export default function TaskModal({
         editForm={editForm}
         setEditForm={setEditForm}
         isExistingNotionPiece={isExistingNotionPiece}
+        isExistingLocalPiece={isExistingLocalPiece}
         noteLength={noteLength}
         isNoteTooLong={isNoteTooLong}
         hasInvalidSchedule={hasInvalidSchedule}
@@ -705,6 +866,17 @@ export default function TaskModal({
         handleSwitchDetailNoteToPreview={handleSwitchDetailNoteToPreview}
         handleToggleDetailNoteChecklist={handleToggleDetailNoteChecklist}
         handleInsertDetailNoteChecklist={handleInsertDetailNoteChecklist}
+        bodyEditorMode={bodyEditorMode}
+        setBodyEditorMode={setBodyEditorMode}
+        isFormattingBody={isFormattingBody}
+        isLoadingLocalBody={isLoadingLocalBody}
+        localBodyError={localBodyError}
+        onRefreshLocalBody={() => void loadLocalBody(editForm.id)}
+        detailBodyTextareaRef={detailBodyTextareaRef}
+        handleFormatDetailBody={handleFormatDetailBody}
+        handleSwitchDetailBodyToPreview={handleSwitchDetailBodyToPreview}
+        handleToggleDetailBodyChecklist={handleToggleDetailBodyChecklist}
+        handleInsertDetailBodyChecklist={handleInsertDetailBodyChecklist}
         handleMoveNoteToBody={handleMoveNoteToBody}
         notionBlocks={notionBlocks}
         isLoadingBlocks={isLoadingBlocks}

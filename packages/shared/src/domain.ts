@@ -29,3 +29,36 @@ export type AtlasWsBroadcastType =
 export interface AtlasWsBroadcastEvent {
   type: AtlasWsBroadcastType;
 }
+
+export interface PieceBodyParagraphInput {
+  timestamp?: string;
+  content: string;
+}
+
+/** 段落配列（タイムスタンプ任意）を Markdown 本文断片へ変換する。 */
+export const formatParagraphsAsMarkdown = (
+  paragraphs: PieceBodyParagraphInput[],
+): string =>
+  paragraphs
+    .map(({ timestamp, content }) => {
+      const trimmedContent = content.trim();
+      if (!trimmedContent) return '';
+      const trimmedTimestamp = timestamp?.trim();
+      return trimmedTimestamp
+        ? `**${trimmedTimestamp}** ${trimmedContent}`
+        : trimmedContent;
+    })
+    .filter(Boolean)
+    .join('\n\n');
+
+/** 既存の Markdown 本文の末尾へ新しい断片を空行区切りで結合する。 */
+export const appendMarkdownBody = (
+  existingBody: string,
+  addition: string,
+): string => {
+  const normalizedAddition = addition.trim();
+  if (!normalizedAddition) return existingBody;
+  const trimmedExisting = existingBody.trimEnd();
+  if (!trimmedExisting) return normalizedAddition;
+  return `${trimmedExisting}\n\n${normalizedAddition}`;
+};

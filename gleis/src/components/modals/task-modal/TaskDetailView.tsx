@@ -16,6 +16,7 @@ import {
   Loader2,
   Minimize2,
   PenLine,
+  RefreshCw,
   Save,
   Sparkles,
   Tag,
@@ -52,6 +53,7 @@ export interface TaskEditFormState {
   topics: string[];
   fkw: string[];
   note: string;
+  body: string;
   url: string;
   source: string;
   parent_id: string | null;
@@ -64,6 +66,7 @@ interface TaskDetailViewProps {
   editForm: TaskEditFormState;
   setEditForm: React.Dispatch<React.SetStateAction<TaskEditFormState>>;
   isExistingNotionPiece: boolean;
+  isExistingLocalPiece: boolean;
   noteLength: number;
   isNoteTooLong: boolean;
   hasInvalidSchedule: boolean;
@@ -76,6 +79,17 @@ interface TaskDetailViewProps {
   handleSwitchDetailNoteToPreview: () => Promise<void>;
   handleToggleDetailNoteChecklist: (lineIndex: number) => void;
   handleInsertDetailNoteChecklist: () => void;
+  bodyEditorMode: MarkdownEditorMode;
+  setBodyEditorMode: (mode: MarkdownEditorMode) => void;
+  isFormattingBody: boolean;
+  isLoadingLocalBody: boolean;
+  localBodyError: string;
+  onRefreshLocalBody: () => void;
+  detailBodyTextareaRef: React.RefObject<HTMLTextAreaElement>;
+  handleFormatDetailBody: () => Promise<void>;
+  handleSwitchDetailBodyToPreview: () => Promise<void>;
+  handleToggleDetailBodyChecklist: (lineIndex: number) => void;
+  handleInsertDetailBodyChecklist: () => void;
   handleMoveNoteToBody: () => Promise<void>;
   notionBlocks: NotionBlock[] | null;
   isLoadingBlocks: boolean;
@@ -115,6 +129,7 @@ export default function TaskDetailView({
   editForm,
   setEditForm,
   isExistingNotionPiece,
+  isExistingLocalPiece,
   noteLength,
   isNoteTooLong,
   hasInvalidSchedule,
@@ -127,6 +142,17 @@ export default function TaskDetailView({
   handleSwitchDetailNoteToPreview,
   handleToggleDetailNoteChecklist,
   handleInsertDetailNoteChecklist,
+  bodyEditorMode,
+  setBodyEditorMode,
+  isFormattingBody,
+  isLoadingLocalBody,
+  localBodyError,
+  onRefreshLocalBody,
+  detailBodyTextareaRef,
+  handleFormatDetailBody,
+  handleSwitchDetailBodyToPreview,
+  handleToggleDetailBodyChecklist,
+  handleInsertDetailBodyChecklist,
   handleMoveNoteToBody,
   notionBlocks,
   isLoadingBlocks,
@@ -501,22 +527,32 @@ export default function TaskDetailView({
                       </>
                     )}
 
-                    {isExistingNotionPiece && editForm.note.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => void handleMoveNoteToBody()}
-                        disabled={isMovingNoteToBody || isFormattingNote}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-status-info hover:bg-neon/20 disabled:opacity-50 transition-colors"
-                        title="Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします"
-                      >
-                        {isMovingNoteToBody ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <ArrowDownToLine className="w-3.5 h-3.5" />
-                        )}
-                        <span>Bodyへ移動</span>
-                      </button>
-                    )}
+                    {(isExistingNotionPiece || editForm.source === 'LOCAL') &&
+                      editForm.note.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMoveNoteToBody()}
+                          disabled={
+                            isMovingNoteToBody ||
+                            isFormattingNote ||
+                            isFormattingBody ||
+                            isLoadingLocalBody
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-status-info hover:bg-neon/20 disabled:opacity-50 transition-colors"
+                          title={
+                            isExistingNotionPiece
+                              ? 'Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします'
+                              : 'Note を本文（Body）の末尾へ追記し、Note 欄を空にします'
+                          }
+                        >
+                          {isMovingNoteToBody ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <ArrowDownToLine className="w-3.5 h-3.5" />
+                          )}
+                          <span>Bodyへ移動</span>
+                        </button>
+                      )}
                   </div>
                 </div>
                 {noteEditorMode === 'edit' ? (
@@ -533,8 +569,8 @@ export default function TaskDetailView({
                         ? 'border-red-500/60 focus:border-red-400'
                         : 'border-line focus:border-neon'
                     } ${
-                      isExistingNotionPiece
-                        ? 'min-h-[160px] resize-y'
+                      isExistingNotionPiece || editForm.source === 'LOCAL'
+                        ? 'min-h-[140px] resize-y'
                         : 'flex-1 min-h-[300px] resize-y md:resize-none'
                     }`}
                   />
@@ -543,8 +579,8 @@ export default function TaskDetailView({
                     className={`w-full rounded-xl border bg-inset p-3.5 overflow-y-auto noir-scrollbar ${
                       isNoteTooLong ? 'border-red-500/60' : 'border-line'
                     } ${
-                      isExistingNotionPiece
-                        ? 'min-h-[160px] max-h-[360px]'
+                      isExistingNotionPiece || editForm.source === 'LOCAL'
+                        ? 'min-h-[140px] max-h-[320px]'
                         : 'flex-1 min-h-[300px]'
                     }`}
                   >
@@ -557,12 +593,158 @@ export default function TaskDetailView({
                 {isNoteTooLong && (
                   <p role="alert" className="text-xs text-status-danger">
                     メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
-                    {isExistingNotionPiece
-                      ? '「Bodyへ移動」で Notion 本文へ退避できます。'
+                    {isExistingNotionPiece || editForm.source === 'LOCAL'
+                      ? '「Bodyへ移動」で本文へ退避できます。'
                       : ''}
                   </p>
                 )}
               </section>
+
+              {editForm.source === 'LOCAL' && (
+                <section className="rounded-2xl border border-line bg-surface-faint p-4 md:p-5 flex flex-col gap-3 flex-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <FileText className="w-3.5 h-3.5 text-neon" />
+                      <label
+                        htmlFor="gleis-detail-body-textarea"
+                        className="noir-label"
+                      >
+                        Body (Markdown)
+                      </label>
+                      <span className="font-mono text-[11px] text-fg-subtle">
+                        {editForm.body.length.toLocaleString()} chars
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="flex items-center bg-inset p-0.5 rounded-xl border border-line">
+                        <button
+                          type="button"
+                          onClick={() => setBodyEditorMode('edit')}
+                          disabled={isFormattingBody || isLoadingLocalBody}
+                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+                            bodyEditorMode === 'edit'
+                              ? 'bg-surface-strong text-fg'
+                              : 'text-fg-muted hover:text-fg-secondary'
+                          }`}
+                          title="編集モード"
+                        >
+                          <PenLine className="w-3 h-3" />
+                          <span className="hidden sm:inline">Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSwitchDetailBodyToPreview()}
+                          disabled={isFormattingBody || isLoadingLocalBody}
+                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+                            bodyEditorMode === 'preview'
+                              ? 'bg-neon/20 text-neon'
+                              : 'text-fg-muted hover:text-fg-secondary'
+                          }`}
+                          title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span className="hidden sm:inline">Preview</span>
+                        </button>
+                      </div>
+
+                      {bodyEditorMode === 'edit' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={handleInsertDetailBodyChecklist}
+                            disabled={isLoadingLocalBody}
+                            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+                            title="チェックリスト行を挿入 (- [ ])"
+                            aria-label="本文にチェックリスト行を挿入"
+                          >
+                            <ListTodo className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleFormatDetailBody()}
+                            disabled={
+                              isFormattingBody ||
+                              isMovingNoteToBody ||
+                              isLoadingLocalBody ||
+                              !editForm.body.trim()
+                            }
+                            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                            title="Markdown を整形 (Prettier)"
+                            aria-label="本文の Markdown を整形"
+                          >
+                            <Sparkles
+                              className={`w-3.5 h-3.5 ${
+                                isFormattingBody
+                                  ? 'animate-pulse text-neon'
+                                  : ''
+                              }`}
+                            />
+                          </button>
+                        </>
+                      )}
+
+                      {isExistingLocalPiece && (
+                        <button
+                          type="button"
+                          onClick={onRefreshLocalBody}
+                          disabled={isLoadingLocalBody}
+                          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+                          title="本文を再読み込み"
+                          aria-label="本文を再読み込み"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${
+                              isLoadingLocalBody ? 'animate-spin text-neon' : ''
+                            }`}
+                          />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isLoadingLocalBody ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-line bg-inset px-4 py-8 text-xs text-fg-muted justify-center">
+                      <Loader2 className="w-4 h-4 animate-spin text-neon" />
+                      <span>本文を読み込み中...</span>
+                    </div>
+                  ) : localBodyError ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-status-danger">
+                      <span>{localBodyError}</span>
+                      <button
+                        type="button"
+                        onClick={onRefreshLocalBody}
+                        className="rounded-lg border border-red-400/40 px-2.5 py-1 text-xs font-semibold hover:bg-red-500/20"
+                      >
+                        再試行
+                      </button>
+                    </div>
+                  ) : bodyEditorMode === 'edit' ? (
+                    <textarea
+                      ref={detailBodyTextareaRef}
+                      id="gleis-detail-body-textarea"
+                      value={editForm.body}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, body: e.target.value })
+                      }
+                      placeholder="Markdown で本文を記入...（保存ボタンで反映されます）"
+                      className="w-full flex-1 min-h-[260px] resize-y rounded-xl border border-line bg-inset p-3.5 text-sm md:text-base leading-relaxed text-fg placeholder:text-fg-faint focus:border-neon focus:outline-none noir-scrollbar"
+                    />
+                  ) : (
+                    <div className="w-full flex-1 min-h-[260px] rounded-xl border border-line bg-inset p-3.5 overflow-y-auto noir-scrollbar">
+                      {editForm.body.trim() ? (
+                        <MarkdownPreview
+                          content={editForm.body}
+                          onToggleChecklist={handleToggleDetailBodyChecklist}
+                        />
+                      ) : (
+                        <p className="text-sm text-fg-faint italic">
+                          本文はまだありません
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
 
               {isExistingNotionPiece && (
                 <NotionBodyViewer

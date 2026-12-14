@@ -36,25 +36,26 @@ Push の入力フィールド: `title`（必須）、`note`、`category`（`TASK
 
 ## Pieces（タスク／アイテム）
 
-`Piece` の主なフィールド: `title`（必須）、`note`、`status`（`INBOX` / `Waiting` / `Going` / `Wrapper` / `Canceled` / `Done`）、`source`（`NOTION` / `LOCAL`）、`start_date` / `end_date`（`YYYY-MM-DD`）、`start_time` / `end_time`、`area`（`Work` / `Life`）、`type`（`Task` / `Note` / `Event` / `Memo`）、`topics` / `flags` / `fkw` / `prefs`（文字列配列）、`url`、`parent_id`、`duration_minutes`（0以上の整数・分）。日付・時刻や任意項目は `null` または省略可能です。作成・更新ではモデルによるバリデーションが行われます。
+`Piece` の主なフィールド: `title`（必須）、`note`（最大 1000 文字）、`body`（`LOCAL` Piece 専用の長文 Markdown 本文、既定 `''`）、`has_body`（`LOCAL` Piece に本文があるかの boolean）、`status`（`INBOX` / `Waiting` / `Going` / `Wrapper` / `Canceled` / `Done`）、`source`（`NOTION` / `LOCAL`）、`start_date` / `end_date`（`YYYY-MM-DD`）、`start_time` / `end_time`、`area`（`Work` / `Life`）、`type`（`Task` / `Note` / `Event` / `Memo`）、`topics` / `flags` / `fkw` / `prefs`（文字列配列）、`url`、`parent_id`、`duration_minutes`（0以上の整数・分）。日付・時刻や任意項目は `null` または省略可能です。一覧取得では転送量削減のため `LOCAL` Piece の `body` 本文自体は返さず `has_body` のみを返し、詳細取得（`GET /api/v1/pieces/:id`）で `body` を返却します。
 
 | Method | Endpoint | 引数 | 成功レスポンス |
 |---|---|---|---|
-| `GET` | `/api/v1/pieces` | Query: `area`, `type`, `status`, `excludeStatus`（カンマ区切り）, `beforeDate`, `afterDate`, `parentId`（すべて任意） | `{ "pieces": Piece[] }` |
-| `POST` | `/api/v1/pieces` | JSON: `Piece` | `201 { "piece": Piece }` |
+| `GET` | `/api/v1/pieces` | Query: `area`, `type`, `status`, `excludeStatus`（カンマ区切り）, `beforeDate`, `afterDate`, `parentId`, `query`（`title`・`note`・`LOCAL` の `body` を部分一致検索）（すべて任意） | `{ "pieces": Piece[] }`（`LOCAL` は `body` 省略・`has_body` 付与） |
+| `POST` | `/api/v1/pieces` | JSON: `Piece`（`LOCAL` は `body` 指定可） | `201 { "piece": Piece }` |
 | `POST` | `/api/v1/pieces/bulk` | JSON: `{ "pieces": Piece[] }`（空配列不可） | `201 { "success": true, "count": number, "data": Piece[] }` |
 | `GET` | `/api/v1/pieces/sync` | なし | `{ "lastSyncTime": string \| null }` |
 | `POST` | `/api/v1/pieces/sync` | なし | `{ "ok": "SYNC_SUCCESS", ...同期結果 }` |
 | `POST` | `/api/v1/pieces/reschedule-overdue` | なし | `{ "pieces": Piece[] }` |
-| `GET` | `/api/v1/pieces/:id` | Path: `id` | `{ "piece": Piece }` |
+| `GET` | `/api/v1/pieces/:id` | Path: `id` | `{ "piece": Piece }`（`LOCAL` は `body` を含む） |
 | `GET` | `/api/v1/pieces/:id/blocks` | Path: `id`; Query: `depth`（任意、1〜3、既定 1） | `{ "blocks": object[] }`（`depth >= 2` の場合は子ブロックを `children_blocks` に展開） |
-| `POST` | `/api/v1/pieces/:id/blocks` | Path: `id`（Notion 由来 Piece）; JSON: `{ "paragraphs": { "timestamp"?: string, "content": string }[] }` | `201 { "blocks": object[] }`（Notion 本文末尾へ通常段落ブロックを追記） |
+| `POST` | `/api/v1/pieces/:id/blocks` | Path: `id`（Notion 由来 Piece）; JSON: `{ "markdown": string }` または `{ "paragraphs": { "timestamp"?: string, "content": string }[] }` | `201 { "blocks": object[] }`（Notion 本文末尾へブロックを追記） |
+| `POST` | `/api/v1/pieces/:id/body/append` | Path: `id`（LOCAL Piece）; JSON: `{ "markdown": string }` または `{ "paragraphs": { "timestamp"?: string, "content": string }[] }` | `200 { "body": string, "piece": Piece }`（SQL の Markdown 本文末尾へ追記） |
 | `GET` | `/api/v1/pieces/:id/people` | Path: `id`; Query: `source`（`NOTION` または `LOCAL`、必須） | `{ "people": Person[] }` |
 | `GET` | `/api/v1/pieces/:id/immich-album` | Path: `id`; Query: `source`（`NOTION` または `LOCAL`、必須） | `{ "success": true, "data": PieceImmichAlbumLink \| null }` |
 | `PUT` | `/api/v1/pieces/:id/immich-album` | Path: `id`; JSON: `{ "source": "NOTION" \| "LOCAL", "immich_album_id": string, "album_name"?: string }` | `{ "success": true, "data": PieceImmichAlbumLink }` |
 | `DELETE` | `/api/v1/pieces/:id/immich-album` | Path: `id`; Query: `source`（`NOTION` または `LOCAL`、必須） | `{ "success": true, "deleted": boolean }` |
-| `POST` | `/api/v1/pieces/:id/promote` | Path: `id`; Body なし | `{ "pieces": Piece[] }`（Notion へ昇格） |
-| `PATCH` | `/api/v1/pieces/:id` | Path: `id`; JSON: `Piece` の任意フィールド（`id` を除く）または加算用の `duration_minutes_delta`（1以上の整数、`duration_minutes` と排他） | `{ "piece": Piece }` |
+| `POST` | `/api/v1/pieces/:id/promote` | Path: `id`; Body なし | `{ "pieces": Piece[] }`（Notion へ昇格。`body` がある場合は Notion ブロックへ変換・転送） |
+| `PATCH` | `/api/v1/pieces/:id` | Path: `id`; JSON: `Piece` の任意フィールド（`id` を除く、`body` 未指定時は既存 `body` を維持）または加算用の `duration_minutes_delta`（1以上の整数、`duration_minutes` と排他） | `{ "piece": Piece }` |
 | `DELETE` | `/api/v1/pieces/:id` | Path: `id` | 削除結果オブジェクト |
 | `POST` | `/api/v1/pieces/:id/apply-preset` | Path: `id`; JSON: `{ "presetId": string, "baseDate"?: "YYYY-MM-DD", "titlePrefix"?: string }` | `201 { "created_count": number, "created_tasks": Piece[] }` |
 
@@ -247,8 +248,8 @@ Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/vi
 
 | Tool 名 | 概要 | 主な引数 |
 |---|---|---|
-| `list_pieces` | Notion キャッシュおよびローカル DB の Pieces を検索・一覧取得 | `area`, `type`, `status`, `excludeStatus`, `source`, `flags`, `topics`, `beforeDate`, `afterDate`, `parentId`, `query`（タイトル・メモ部分一致）, `limit`（既定50、最大200）, `offset`（既定0） |
-| `get_piece` | 指定 ID の Piece 詳細を取得 | `id`（必須）, `includeChildren`（任意、`true` で直下の子 Piece も返却） |
+| `list_pieces` | Notion キャッシュおよびローカル DB の Pieces を検索・一覧取得（`LOCAL` は `body` 省略・`has_body` 付与） | `area`, `type`, `status`, `excludeStatus`, `source`, `flags`, `topics`, `beforeDate`, `afterDate`, `parentId`, `query`（タイトル・メモ・`LOCAL` 本文の部分一致検索）, `limit`（既定50、最大200）, `offset`（既定0） |
+| `get_piece` | 指定 ID の Piece 詳細を取得（`LOCAL` は `body` 全文を含む） | `id`（必須）, `includeChildren`（任意、`true` で直下の子 Piece も返却） |
 | `get_piece_blocks` | Notion 由来 Piece の本文ブロックを取得 | `id`（必須）, `depth`（任意、1〜3、既定1） |
 | `get_pieces_sync_status` | Notion 同期キャッシュの最終同期時刻を取得 | なし |
 
@@ -256,9 +257,9 @@ Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/vi
 
 | Tool 名 | 概要 | 主な引数 |
 |---|---|---|
-| `create_piece` | 新規 Piece を作成（既定 `source: "LOCAL"`） | `title`（必須）, `note`, `status`, `source`（`LOCAL` / `NOTION`）, `area`, `type`, `start_date`, `start_time`, `end_date`, `end_time`, `topics`, `flags`, `fkw`, `prefs`, `url`, `parent_id`, `duration_minutes` |
-| `update_piece` | 既存 Piece を部分更新（子タスク完了判定も実行） | `id`（必須）+ 任意フィールドまたは `duration_minutes_delta`（`duration_minutes` と排他） |
-| `append_piece_blocks` | Notion 由来 Piece 本文末尾へ追記 | `id`（必須）+ `markdown`（文字列）または `paragraphs`（`{ timestamp?, content }[]`）のいずれか一方 |
+| `create_piece` | 新規 Piece を作成（既定 `source: "LOCAL"`、`LOCAL` は `body` 指定可） | `title`（必須）, `note`, `body`（`LOCAL` のみ）, `status`, `source`（`LOCAL` / `NOTION`）, `area`, `type`, `start_date`, `start_time`, `end_date`, `end_time`, `topics`, `flags`, `fkw`, `prefs`, `url`, `parent_id`, `duration_minutes` |
+| `update_piece` | 既存 Piece を部分更新（`LOCAL` は `body` 更新可・未指定で維持、子タスク完了判定も実行） | `id`（必須）+ 任意フィールドまたは `duration_minutes_delta`（`duration_minutes` と排他） |
+| `append_piece_body` | Piece 本文末尾へ追記（`LOCAL` は SQL Markdown 追記、`NOTION` は Notion ブロック追記へ自動振り分け） | `id`（必須）+ `markdown`（文字列）または `paragraphs`（`{ timestamp?, content }[]`）のいずれか一方 |
 
 ---
 
