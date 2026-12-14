@@ -646,7 +646,14 @@ export default function TaskModal({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen || isParentSelectorOpen || confirmProps.isOpen) return;
+      if (
+        e.defaultPrevented ||
+        !isOpen ||
+        isParentSelectorOpen ||
+        confirmProps.isOpen
+      ) {
+        return;
+      }
 
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;

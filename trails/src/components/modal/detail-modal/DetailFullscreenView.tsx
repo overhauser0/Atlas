@@ -23,6 +23,7 @@ import type { PieceBodyParagraphInput } from '@atlas/shared/domain';
 import { toggleChecklistLine } from '@atlas/shared/markdown';
 import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
 import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
+import { useMarkdownAssist } from '@atlas/shared/hooks/useMarkdownAssist';
 import {
   PIECE_NOTE_MAX_LENGTH,
   fetchPieceBlocks,
@@ -32,6 +33,7 @@ import type { PieceShareAction } from '@atlas/shared/share';
 import MarkdownPreview from '@/components/ui/MarkdownPreview';
 import PageHeader from '@/components/ui/PageHeader';
 import ShareMenuButton from '@/components/ui/ShareMenuButton';
+import SlashCommandMenu from '@/components/ui/SlashCommandMenu';
 import { useToast } from '@/components/ui/Toast';
 import DetailDateTimeSection from './DetailDateTimeSection';
 import DetailTagsSection from './DetailTagsSection';
@@ -162,6 +164,16 @@ export default function DetailFullscreenView({
     disabled: isLoadingLocalBody || formData.source !== 'LOCAL',
     onUploaded: () => addToast('画像をアップロードしました', 'info'),
     onError: (message) => addToast(message, 'alert'),
+  });
+
+  const bodyAssist = useMarkdownAssist({
+    value: bodyText,
+    onChange: (nextBody) =>
+      setFormData((prev) => ({ ...prev, body: nextBody })),
+    textareaRef: bodyTextareaRef,
+    disabled:
+      isLoadingLocalBody || bodyMode !== 'edit' || formData.source !== 'LOCAL',
+    onInsertImage: openBodyImagePicker,
   });
 
   const handleToggleBodyChecklist = (lineIndex: number) => {
@@ -593,27 +605,35 @@ export default function DetailFullscreenView({
                         </button>
                       </div>
                     ) : bodyMode === 'edit' ? (
-                      <div className="relative">
+                      <div className="relative flex flex-1 flex-col">
                         <textarea
                           ref={bodyTextareaRef}
                           id="detail-body-textarea"
                           value={bodyText}
-                          onChange={(e) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              body: e.target.value,
-                            }))
-                          }
-                          onPaste={handleBodyPaste}
+                          onChange={bodyAssist.handleChange}
+                          onKeyDown={bodyAssist.handleKeyDown}
+                          onSelect={bodyAssist.handleSelect}
+                          onBlur={bodyAssist.handleBlur}
+                          onCompositionStart={bodyAssist.handleCompositionStart}
+                          onCompositionEnd={bodyAssist.handleCompositionEnd}
+                          onPaste={(e) => {
+                            handleBodyPaste(e);
+                            bodyAssist.handlePaste(e);
+                          }}
                           onDragOver={handleBodyDragOver}
                           onDragLeave={handleBodyDragLeave}
                           onDrop={handleBodyDrop}
-                          placeholder="Markdown で本文を記入...（画像の貼り付け・ドラッグ＆ドロップ対応）"
-                          className={`w-full min-h-[260px] resize-y rounded-2xl border p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar transition-colors ${
+                          placeholder="Markdown で本文を記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
+                          className={`w-full flex-1 min-h-[260px] resize-y rounded-2xl border p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar transition-colors ${
                             isBodyImageDragOver
                               ? 'border-primary-400 bg-primary-50/40'
                               : 'border-gray-100 bg-gray-50/60'
                           }`}
+                        />
+                        <SlashCommandMenu
+                          menu={bodyAssist.slashMenu}
+                          onSelect={bodyAssist.selectSlashItem}
+                          onHover={bodyAssist.setActiveSlashIndex}
                         />
                         {isUploadingBodyImage && (
                           <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-xl border border-primary-200 bg-white/95 px-2.5 py-1 text-[11px] font-medium text-primary-600 shadow-xs backdrop-blur-sm">

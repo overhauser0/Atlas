@@ -26,6 +26,7 @@ import {
 import type { Task } from '@/types';
 import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
 import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
+import { useMarkdownAssist } from '@atlas/shared/hooks/useMarkdownAssist';
 import {
   PIECE_NOTE_MAX_LENGTH,
   fetchPieceBlocks,
@@ -34,6 +35,7 @@ import {
 import type { PieceShareAction } from '@atlas/shared/share';
 import type { MarkdownEditorMode } from '@/hooks/useMarkdownEditor';
 import MarkdownPreview from '@/components/ui/MarkdownPreview';
+import SlashCommandMenu from '@/components/ui/SlashCommandMenu';
 import { useToast } from '@/components/ui/Toast';
 import NotionBodyViewer from './NotionBodyViewer';
 import ShareMenuButton from './ShareMenuButton';
@@ -191,6 +193,19 @@ export default function TaskDetailView({
       isLoadingLocalBody || isFormattingBody || editForm.source !== 'LOCAL',
     onUploaded: () => addToast('画像をアップロードしました', 'info'),
     onError: (message) => addToast(message, 'alert'),
+  });
+
+  const bodyAssist = useMarkdownAssist({
+    value: editForm.body,
+    onChange: (nextBody) =>
+      setEditForm((prev) => ({ ...prev, body: nextBody })),
+    textareaRef: detailBodyTextareaRef,
+    disabled:
+      isLoadingLocalBody ||
+      isFormattingBody ||
+      bodyEditorMode !== 'edit' ||
+      editForm.source !== 'LOCAL',
+    onInsertImage: openBodyImagePicker,
   });
 
   const detailIcon =
@@ -678,19 +693,30 @@ export default function TaskDetailView({
                         ref={detailBodyTextareaRef}
                         id="gleis-detail-body-textarea"
                         value={editForm.body}
-                        onChange={(e) =>
-                          setEditForm({ ...editForm, body: e.target.value })
-                        }
-                        onPaste={handleBodyPaste}
+                        onChange={bodyAssist.handleChange}
+                        onKeyDown={bodyAssist.handleKeyDown}
+                        onSelect={bodyAssist.handleSelect}
+                        onBlur={bodyAssist.handleBlur}
+                        onCompositionStart={bodyAssist.handleCompositionStart}
+                        onCompositionEnd={bodyAssist.handleCompositionEnd}
+                        onPaste={(e) => {
+                          handleBodyPaste(e);
+                          bodyAssist.handlePaste(e);
+                        }}
                         onDragOver={handleBodyDragOver}
                         onDragLeave={handleBodyDragLeave}
                         onDrop={handleBodyDrop}
-                        placeholder="Markdown で本文を記入...（画像の貼り付け・ドラッグ＆ドロップ対応）"
+                        placeholder="Markdown で本文を記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
                         className={`w-full flex-1 min-h-[260px] resize-y rounded-xl border bg-inset p-3.5 text-sm md:text-base leading-relaxed text-fg placeholder:text-fg-faint focus:border-neon focus:outline-none noir-scrollbar transition-colors ${
                           isBodyImageDragOver
                             ? 'border-neon bg-neon/5'
                             : 'border-line'
                         }`}
+                      />
+                      <SlashCommandMenu
+                        menu={bodyAssist.slashMenu}
+                        onSelect={bodyAssist.selectSlashItem}
+                        onHover={bodyAssist.setActiveSlashIndex}
                       />
                       {isUploadingBodyImage && (
                         <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg border border-neon/30 bg-canvas/90 px-2.5 py-1 text-[11px] font-medium text-neon backdrop-blur-sm">

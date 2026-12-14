@@ -21,6 +21,7 @@ import {
 import type { LocalNote } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { getChecklistStats } from '@atlas/shared/markdown';
+import { useMarkdownAssist } from '@atlas/shared/hooks/useMarkdownAssist';
 import { appendPieceMarkdownBlocks } from '@atlas/shared/notion';
 import { useMarkdownEditor } from '@/hooks/useMarkdownEditor';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
@@ -29,6 +30,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import FAB from '@/components/ui/FAB';
 import SearchBar from '@/components/ui/SearchBar';
 import MarkdownPreview from '@/components/ui/MarkdownPreview';
+import SlashCommandMenu from '@/components/ui/SlashCommandMenu';
 
 // ==========================================
 // 1. Types
@@ -325,6 +327,16 @@ function EditorView({
     onChange: setContent,
     textareaRef,
     onError: (msg) => addToast(msg, 'alert'),
+  });
+
+  const noteAssist = useMarkdownAssist({
+    value: content,
+    onChange: (nextContent) => {
+      if (isVoiceListening) stopVoice();
+      setContent(nextContent);
+    },
+    textareaRef,
+    disabled: isFormatting || editorMode !== 'edit',
   });
 
   const handleToggleVoice = () => {
@@ -627,23 +639,33 @@ function EditorView({
         )}
 
         {editorMode === 'edit' ? (
-          /* CSSグラデーションで「ノートの罫線」を描画する */
-          <textarea
-            ref={textareaRef}
-            value={content}
-            onChange={(e) => {
-              if (isVoiceListening) stopVoice();
-              setContent(e.target.value);
-            }}
-            placeholder="Start typing... (- [ ] でチェックリスト作成)"
-            style={{
-              backgroundImage:
-                'repeating-linear-gradient(transparent, transparent 25px, var(--theme-border-subtle) 25px, transparent 26px)',
-              lineHeight: '26px',
-              backgroundAttachment: 'local',
-            }}
-            className="noir-scrollbar w-full flex-1 bg-transparent border-t border-line text-fg-secondary text-base focus:outline-none placeholder:text-fg-faint resize-none z-10 pt-0.5"
-          />
+          <div className="relative flex flex-1 flex-col min-h-0">
+            {/* CSSグラデーションで「ノートの罫線」を描画する */}
+            <textarea
+              ref={textareaRef}
+              value={content}
+              onChange={noteAssist.handleChange}
+              onKeyDown={noteAssist.handleKeyDown}
+              onPaste={noteAssist.handlePaste}
+              onSelect={noteAssist.handleSelect}
+              onBlur={noteAssist.handleBlur}
+              onCompositionStart={noteAssist.handleCompositionStart}
+              onCompositionEnd={noteAssist.handleCompositionEnd}
+              placeholder="Start typing...（行頭 / コマンド・Tab インデント・Ctrl+B/K 対応）"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(transparent, transparent 25px, var(--theme-border-subtle) 25px, transparent 26px)',
+                lineHeight: '26px',
+                backgroundAttachment: 'local',
+              }}
+              className="noir-scrollbar w-full flex-1 bg-transparent border-t border-line text-fg-secondary text-base focus:outline-none placeholder:text-fg-faint resize-none z-10 pt-0.5"
+            />
+            <SlashCommandMenu
+              menu={noteAssist.slashMenu}
+              onSelect={noteAssist.selectSlashItem}
+              onHover={noteAssist.setActiveSlashIndex}
+            />
+          </div>
         ) : (
           <div className="noir-scrollbar w-full flex-1 overflow-y-auto border-t border-line pt-3 z-10">
             <MarkdownPreview

@@ -9,6 +9,7 @@
     "./domain": "./src/domain.ts",
     "./date": "./src/date.ts",
     "./markdown": "./src/markdown.ts",
+    "./markdownEditor": "./src/markdownEditor.ts",
     "./media": "./src/media.ts",
     "./notion": "./src/notion.ts",
     "./pieceBody": "./src/pieceBody.ts",
@@ -20,6 +21,7 @@
     "./hooks/useNotionBlocks": "./src/hooks/useNotionBlocks.ts",
     "./hooks/useLocalPieceBody": "./src/hooks/useLocalPieceBody.ts",
     "./hooks/useLocalPieceImageUpload": "./src/hooks/useLocalPieceImageUpload.ts",
+    "./hooks/useMarkdownAssist": "./src/hooks/useMarkdownAssist.ts",
     "./hooks/useClickOutside": "./src/hooks/useClickOutside.ts",
     "./server/session": "./src/server/session.ts",
     "./server/proxy": "./src/server/proxy.ts"

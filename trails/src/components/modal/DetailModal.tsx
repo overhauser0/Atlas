@@ -770,7 +770,7 @@ export default function DetailModal({
   // ショートカットキー
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen || confirmProps.isOpen) return;
+      if (e.defaultPrevented || !isOpen || confirmProps.isOpen) return;
 
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
