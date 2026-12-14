@@ -19,7 +19,7 @@ export default function AlarmHandler({ appSettings, setAppSettings }: Props) {
       ...clearAlarmPayload(),
     }));
 
-    addToast('⏰ Alarm: Time to switch tasks.', 'alert');
+    addToast('Alarm: Time to switch tasks.', 'alert', { icon: 'alarm' });
     setIsAlerting(true);
 
     // バイブレーション

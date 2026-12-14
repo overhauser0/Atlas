@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FileText, Loader2, RefreshCw } from 'lucide-react';
+import { CheckSquare, FileText, Loader2, RefreshCw, Square } from 'lucide-react';
 import {
   getNotionBlockContent,
   type NotionBlock,
@@ -188,7 +188,11 @@ function NotionBlockNode({
               isChecked ? 'text-fg-subtle line-through' : 'text-fg-secondary'
             }`}
           >
-            <span className="mt-0.5 shrink-0">{isChecked ? '☑' : '☐'}</span>
+            {isChecked ? (
+              <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-status-success" />
+            ) : (
+              <Square className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle" />
+            )}
             <span className="whitespace-pre-wrap break-words">
               <RichTextRuns items={richText} /> {toggleButton}
             </span>

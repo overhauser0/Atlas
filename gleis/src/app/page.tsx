@@ -252,26 +252,26 @@ function HomeContent() {
       const { validFiles, skippedFiles } = partitionPaperlessUploadFiles(files);
 
       if (validFiles.length === 0) {
-        addToast('⚠️ PDF または画像ファイルのみアップロードできます', 'alert');
+        addToast('PDF または画像ファイルのみアップロードできます', 'alert');
         return;
       }
 
       if (skippedFiles.length > 0) {
         addToast(
-          `⚠️ 非対応ファイル ${skippedFiles.length}件 をスキップしました`,
+          `非対応ファイル ${skippedFiles.length}件 をスキップしました`,
           'alert',
         );
       }
 
       const result = await uploadDocuments(validFiles);
       if (result === null) {
-        addToast('⚠️ 別のアップロードが進行中です', 'alert');
+        addToast('別のアップロードが進行中です', 'alert');
         return;
       }
 
       const toast = formatPaperlessUploadToast(result);
       if (toast) {
-        addToast(toast.message, toast.type);
+        addToast(toast.message, toast.type, { icon: toast.icon });
       }
     },
     [uploadDocuments, addToast],
@@ -311,7 +311,9 @@ function HomeContent() {
         setProjectModalConfig({ isOpen: false, parentTask: null });
         setTaskModalConfig({ isOpen: true, mode: 'edit', task: targetTask });
         addToast(
-          `📱 ${payload.fromDeviceName || '別の端末'} からタスクを開きました`,
+          `${payload.fromDeviceName || '別の端末'} からタスクを開きました`,
+          'info',
+          { icon: 'smartphone' },
         );
       })();
     },
@@ -504,7 +506,7 @@ function HomeContent() {
         directAction: () => {
           void requestWakeLock().then((ok) => {
             if (ok) {
-              addToast('☀️ WakeLock をONにしました', 'info');
+              addToast('WakeLock をONにしました', 'info', { icon: 'sun' });
             } else {
               addToast('WakeLock の有効化に失敗しました', 'alert');
             }
@@ -972,9 +974,9 @@ function HomeContent() {
   const handleSendToPC = useCallback(
     (url: string) => {
       if (sendOpenUrlOnPc(url)) {
-        addToast('💻 PCにURLを送信しました！');
+        addToast('PCにURLを送信しました！', 'info', { icon: 'monitor' });
       } else {
-        addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
+        addToast('サーバー（Atlas）との通信が切断されています。', 'alert');
       }
     },
     [sendOpenUrlOnPc, addToast],
@@ -983,22 +985,22 @@ function HomeContent() {
   const handleOpenDocumentOnPC = useCallback(
     async (paperlessId: number) => {
       if (!hasExtension) {
-        addToast('⚠️ PC側の拡張機能が接続されていません。', 'alert');
+        addToast('PC側の拡張機能が接続されていません。', 'alert');
         return false;
       }
 
       const viewUrl = await getDocumentViewUrl(paperlessId, { absolute: true });
       if (!viewUrl) {
-        addToast('⚠️ ドキュメントの閲覧URL取得に失敗しました。', 'alert');
+        addToast('ドキュメントの閲覧URL取得に失敗しました。', 'alert');
         return false;
       }
 
       if (sendOpenUrlOnPc(viewUrl)) {
-        addToast('💻 PCでドキュメントを開きました！');
+        addToast('PCでドキュメントを開きました！', 'info', { icon: 'monitor' });
         return true;
       }
 
-      addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
+      addToast('サーバー（Atlas）との通信が切断されています。', 'alert');
       return false;
     },
     [hasExtension, getDocumentViewUrl, sendOpenUrlOnPc, addToast],
@@ -1012,9 +1014,11 @@ function HomeContent() {
       source: 'NOTION' | 'LOCAL',
     ) => {
       if (sendOpenPieceModal(deviceId, pieceId, source)) {
-        addToast(`📱 ${deviceName} にモーダルを送信しました`);
+        addToast(`${deviceName} にモーダルを送信しました`, 'info', {
+          icon: 'smartphone',
+        });
       } else {
-        addToast('⚠️ サーバー（Atlas）との通信が切断されています。', 'alert');
+        addToast('サーバー（Atlas）との通信が切断されています。', 'alert');
       }
     },
     [sendOpenPieceModal, addToast],

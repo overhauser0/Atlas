@@ -167,8 +167,9 @@ describe('gleis paperless utilities', () => {
           failedFileNames: [],
         }),
       ).toEqual({
-        message: '📄 「contract.pdf」を Paperless に送信しました',
+        message: '「contract.pdf」を Paperless に送信しました',
         type: 'info',
+        icon: 'document',
       });
 
       expect(
@@ -180,8 +181,9 @@ describe('gleis paperless utilities', () => {
           failedFileNames: [],
         }),
       ).toEqual({
-        message: '📄 3件の書類を Paperless に送信しました',
+        message: '3件の書類を Paperless に送信しました',
         type: 'info',
+        icon: 'document',
       });
     });
 
@@ -195,8 +197,9 @@ describe('gleis paperless utilities', () => {
           failedFileNames: ['bad.pdf'],
         }),
       ).toEqual({
-        message: '⚠️ 2件送信完了・1件失敗（bad.pdf）',
+        message: '2件送信完了・1件失敗（bad.pdf）',
         type: 'alert',
+        icon: 'alert',
       });
 
       expect(
@@ -208,8 +211,9 @@ describe('gleis paperless utilities', () => {
           failedFileNames: ['a.pdf', 'b.pdf', 'c.pdf'],
         }),
       ).toEqual({
-        message: '⚠️ アップロードに失敗しました（a.pdf, b.pdf ほか1件）',
+        message: 'アップロードに失敗しました（a.pdf, b.pdf ほか1件）',
         type: 'alert',
+        icon: 'alert',
       });
     });
   });

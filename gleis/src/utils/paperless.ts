@@ -141,19 +141,25 @@ export const calculateProgressPercent = (
 
 export const formatPaperlessUploadToast = (
   result: PaperlessUploadResult,
-): { message: string; type: 'info' | 'alert' } | null => {
+): {
+  message: string;
+  type: 'info' | 'alert';
+  icon: 'document' | 'alert';
+} | null => {
   if (result.total === 0) return null;
 
   if (result.failed === 0) {
     if (result.succeeded === 1 && result.succeededFileNames[0]) {
       return {
-        message: `📄 「${result.succeededFileNames[0]}」を Paperless に送信しました`,
+        message: `「${result.succeededFileNames[0]}」を Paperless に送信しました`,
         type: 'info',
+        icon: 'document',
       };
     }
     return {
-      message: `📄 ${result.succeeded}件の書類を Paperless に送信しました`,
+      message: `${result.succeeded}件の書類を Paperless に送信しました`,
       type: 'info',
+      icon: 'document',
     };
   }
 
@@ -166,16 +172,18 @@ export const formatPaperlessUploadToast = (
   if (result.succeeded === 0) {
     return {
       message: failedPreview
-        ? `⚠️ アップロードに失敗しました（${failedPreview}${moreSuffix}）`
-        : `⚠️ ${result.failed}件のアップロードに失敗しました`,
+        ? `アップロードに失敗しました（${failedPreview}${moreSuffix}）`
+        : `${result.failed}件のアップロードに失敗しました`,
       type: 'alert',
+      icon: 'alert',
     };
   }
 
   return {
     message: failedPreview
-      ? `⚠️ ${result.succeeded}件送信完了・${result.failed}件失敗（${failedPreview}${moreSuffix}）`
-      : `⚠️ ${result.succeeded}件送信完了・${result.failed}件失敗しました`,
+      ? `${result.succeeded}件送信完了・${result.failed}件失敗（${failedPreview}${moreSuffix}）`
+      : `${result.succeeded}件送信完了・${result.failed}件失敗しました`,
     type: 'alert',
+    icon: 'alert',
   };
 };

@@ -28,13 +28,13 @@ export default function NoirNotionIcon({
       className={`flex items-center justify-center rounded-lg bg-surface-subtle border border-line shadow-sm shrink-0 transition-colors hover:bg-surface-hover ${className}`}
     >
       {isEmoji ? (
-        // 💡 パターン1: 絵文字の場合
+        // パターン1: 絵文字の場合
         // カラフルさを少し抑えるために透明度を下げ、ドロップシャドウでガラスになじませる
         <span className="text-[1.1em] opacity-80 drop-shadow-md leading-none">
           {icon.emoji}
         </span>
       ) : (
-        // 💡 パターン2: 画像URL（カスタムアイコン等）の場合
+        // パターン2: 画像URL（カスタムアイコン等）の場合
         // グレースケール化して彩度を抜き、Gleisの世界観に強制的に合わせる
         <img
           src={imageUrl}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { atlasFetch } from '@atlas/shared/api';
 import type { Task } from '@/types';
+import type { ToastAddFn } from '@/components/ui/Toast';
 import { triggerHaptics } from '@/lib/haptics';
 import { calculateElapsedMinutes } from '@/utils/task';
 
@@ -21,7 +22,7 @@ export const formatFocusTime = (totalSec: number) => {
 };
 
 export function useFocusSession(
-  addToast: (msg: string, type?: 'info' | 'alert') => void,
+  addToast: ToastAddFn,
   onDurationCommitted?: () => void,
 ) {
   const [task, setTask] = useState<Partial<Task> | null>(null);
@@ -47,8 +48,9 @@ export function useFocusSession(
       if (!targetTask?.id || minutesToAdd <= 0) {
         if (options?.isPomodoroComplete) {
           addToast(
-            'ポモドーロ（25分）が終了しました！小休憩に入りましょう ☕',
+            'ポモドーロ（25分）が終了しました！小休憩に入りましょう',
             'info',
+            { icon: 'coffee' },
           );
         }
         return false;
@@ -83,8 +85,9 @@ export function useFocusSession(
         onDurationCommitted?.();
         if (options?.isPomodoroComplete) {
           addToast(
-            `ポモドーロ（25分）が終了しました！+${minutesToAdd}分を記録しました ☕`,
+            `ポモドーロ（25分）が終了しました！+${minutesToAdd}分を記録しました`,
             'info',
+            { icon: 'coffee' },
           );
         } else {
           addToast(`集中時間 +${minutesToAdd}分 を記録しました`, 'info');
@@ -136,8 +139,9 @@ export function useFocusSession(
         void commitDurationDelta(targetTask, minutesToAdd, options);
       } else if (options?.isPomodoroComplete) {
         addToast(
-          'ポモドーロ（25分）が終了しました！小休憩に入りましょう ☕',
+          'ポモドーロ（25分）が終了しました！小休憩に入りましょう',
           'info',
+          { icon: 'coffee' },
         );
       }
     },

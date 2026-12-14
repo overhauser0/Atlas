@@ -32,7 +32,7 @@ const KEYPAD_ROWS: readonly (readonly KeypadButton[])[] = [
     { label: '5', value: '5', kind: 'number' },
     { label: '6', value: '6', kind: 'number' },
     { label: '×', value: '*', kind: 'operator', ariaLabel: '掛ける' },
-    { label: '⌫', value: 'BACKSPACE', kind: 'action', ariaLabel: '1文字削除' },
+    { label: 'Backspace', value: 'BACKSPACE', kind: 'action', ariaLabel: '1文字削除' },
   ],
   [
     { label: '1', value: '1', kind: 'number' },
