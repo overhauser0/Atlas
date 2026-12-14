@@ -231,18 +231,19 @@ Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/vi
 - **メッセージ認証（ブラウザ／拡張機能向け）**: 接続後 5 秒以内に `{ "type": "AUTH", "apiKey": "<ATLAS_API_KEY>" }` または `{ "type": "AUTH", "token": "<ws-ticket>" }` を送信します。認証成功時に `{ "type": "AUTH_OK" }` が返った後、`REGISTER_DEVICE` や `GET_DEVICES`、`OPEN_URL_ON_PC`（`http://` / `https://` のみ許可）、`OPEN_PIECE_MODAL`（`targetDeviceId` と `pieceId` を指定して他の認証済み端末でモーダルを開く）が利用できます。
 - 認証失敗時はクローズコード `4003`、タイムアウト時は `4001`、サーバー側キー未設定時は `1008` で切断されます。
 
-## MCP サーバー（Streamable HTTP / Read-only）
+## MCP サーバー（Streamable HTTP）
 
-`atlas-server` は同一ポート上で MCP（Model Context Protocol）の **Streamable HTTP（ステートレス）** エンドポイントを提供しています。現在は **Pieces の読み取り専用（Read-only）** ツールのみを公開します。
+`atlas-server` は同一ポート上で MCP（Model Context Protocol）の **Streamable HTTP（ステートレス）** エンドポイントを提供しています。既定では **Pieces の読み取り専用（Read-only）** として動作し、環境変数 `MCP_ALLOW_WRITE=true` を設定した場合のみ作成・更新・Notion 本文追記ツールが有効化されます（削除ツールは提供しません）。
 
 - Endpoint: `POST /mcp`（ステートレス運用のため `GET` / `DELETE` は `405 Method Not Allowed`）
 - レスポンス形式: `application/json`（`Accept: application/json, text/event-stream` を指定）
+- 書き込み切り替え: `MCP_ALLOW_WRITE`（`true` で書き込みツールを公開。未設定または `false` の場合は Read-only）
 - 認証: `Authorization: Bearer <API_KEY>` または `X-API-KEY: <API_KEY>` が必須です。
-  - サーバー側で `MCP_API_KEY` が設定されている場合は `MCP_API_KEY` を優先して検証します（Read-only MCP 用にキーを分離可能）。
+  - サーバー側で `MCP_API_KEY` が設定されている場合は `MCP_API_KEY` を優先して検証します（MCP 用にキーを分離可能）。
   - `MCP_API_KEY` 未設定時は `ATLAS_API_KEY` にフォールバックします。
   - 認証失敗時は `401 Unauthorized`（`WWW-Authenticate: Bearer realm="atlas-mcp"` 付き）を返します。
 
-### 提供ツール（Pieces Read-only）
+### 提供ツール（Pieces Read-only：常時有効）
 
 | Tool 名 | 概要 | 主な引数 |
 |---|---|---|
@@ -250,6 +251,14 @@ Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/vi
 | `get_piece` | 指定 ID の Piece 詳細を取得 | `id`（必須）, `includeChildren`（任意、`true` で直下の子 Piece も返却） |
 | `get_piece_blocks` | Notion 由来 Piece の本文ブロックを取得 | `id`（必須）, `depth`（任意、1〜3、既定1） |
 | `get_pieces_sync_status` | Notion 同期キャッシュの最終同期時刻を取得 | なし |
+
+### 提供ツール（Pieces Write：`MCP_ALLOW_WRITE=true` 時のみ有効）
+
+| Tool 名 | 概要 | 主な引数 |
+|---|---|---|
+| `create_piece` | 新規 Piece を作成（既定 `source: "LOCAL"`） | `title`（必須）, `note`, `status`, `source`（`LOCAL` / `NOTION`）, `area`, `type`, `start_date`, `start_time`, `end_date`, `end_time`, `topics`, `flags`, `fkw`, `prefs`, `url`, `parent_id`, `duration_minutes` |
+| `update_piece` | 既存 Piece を部分更新（子タスク完了判定も実行） | `id`（必須）+ 任意フィールドまたは `duration_minutes_delta`（`duration_minutes` と排他） |
+| `append_piece_blocks` | Notion 由来 Piece 本文末尾へ追記 | `id`（必須）+ `markdown`（文字列）または `paragraphs`（`{ timestamp?, content }[]`）のいずれか一方 |
 
 ---
 
