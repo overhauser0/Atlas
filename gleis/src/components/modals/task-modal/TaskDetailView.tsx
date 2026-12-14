@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Eye,
   FileText,
+  ImagePlus,
   Info,
   Leaf,
   ListTodo,
@@ -23,6 +24,8 @@ import {
   X,
 } from 'lucide-react';
 import type { Task } from '@/types';
+import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
+import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
 import {
   PIECE_NOTE_MAX_LENGTH,
   fetchPieceBlocks,
@@ -31,6 +34,7 @@ import {
 import type { PieceShareAction } from '@atlas/shared/share';
 import type { MarkdownEditorMode } from '@/hooks/useMarkdownEditor';
 import MarkdownPreview from '@/components/ui/MarkdownPreview';
+import { useToast } from '@/components/ui/Toast';
 import NotionBodyViewer from './NotionBodyViewer';
 import ShareMenuButton from './ShareMenuButton';
 import TaskMoreMenuButton from './TaskMoreMenuButton';
@@ -182,6 +186,29 @@ export default function TaskDetailView({
   renderStatusSelect,
   sharedSubModals,
 }: TaskDetailViewProps) {
+  const { addToast } = useToast();
+  const {
+    isUploading: isUploadingBodyImage,
+    isDragOver: isBodyImageDragOver,
+    fileInputRef: bodyImageFileInputRef,
+    handlePaste: handleBodyPaste,
+    handleDragOver: handleBodyDragOver,
+    handleDragLeave: handleBodyDragLeave,
+    handleDrop: handleBodyDrop,
+    handleFileInputChange: handleBodyImageFileChange,
+    openFilePicker: openBodyImagePicker,
+  } = useLocalPieceImageUpload({
+    pieceId: isExistingLocalPiece ? editForm.id : null,
+    value: editForm.body,
+    onChange: (nextBody) =>
+      setEditForm((prev) => ({ ...prev, body: nextBody })),
+    textareaRef: detailBodyTextareaRef,
+    disabled:
+      isLoadingLocalBody || isFormattingBody || editForm.source !== 'LOCAL',
+    onUploaded: () => addToast('画像をアップロードしました', 'info'),
+    onError: (message) => addToast(message, 'alert'),
+  });
+
   const detailIcon =
     editForm.type === 'Event' ? (
       <Calendar className="w-5 h-5" />
@@ -652,6 +679,33 @@ export default function TaskDetailView({
 
                       {bodyEditorMode === 'edit' && (
                         <>
+                          <input
+                            ref={bodyImageFileInputRef}
+                            type="file"
+                            accept={ALLOWED_MEDIA_ACCEPT}
+                            multiple
+                            onChange={handleBodyImageFileChange}
+                            className="hidden"
+                            aria-hidden="true"
+                          />
+                          <button
+                            type="button"
+                            onClick={openBodyImagePicker}
+                            disabled={
+                              isLoadingLocalBody ||
+                              isFormattingBody ||
+                              isUploadingBodyImage
+                            }
+                            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+                            title="画像を挿入（貼り付け・D&D対応 / 最大10MB）"
+                            aria-label="本文に画像を挿入"
+                          >
+                            {isUploadingBodyImage ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-neon" />
+                            ) : (
+                              <ImagePlus className="w-3.5 h-3.5" />
+                            )}
+                          </button>
                           <button
                             type="button"
                             onClick={handleInsertDetailBodyChecklist}
@@ -669,6 +723,7 @@ export default function TaskDetailView({
                               isFormattingBody ||
                               isMovingNoteToBody ||
                               isLoadingLocalBody ||
+                              isUploadingBodyImage ||
                               !editForm.body.trim()
                             }
                             className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
@@ -722,16 +777,32 @@ export default function TaskDetailView({
                       </button>
                     </div>
                   ) : bodyEditorMode === 'edit' ? (
-                    <textarea
-                      ref={detailBodyTextareaRef}
-                      id="gleis-detail-body-textarea"
-                      value={editForm.body}
-                      onChange={(e) =>
-                        setEditForm({ ...editForm, body: e.target.value })
-                      }
-                      placeholder="Markdown で本文を記入...（保存ボタンで反映されます）"
-                      className="w-full flex-1 min-h-[260px] resize-y rounded-xl border border-line bg-inset p-3.5 text-sm md:text-base leading-relaxed text-fg placeholder:text-fg-faint focus:border-neon focus:outline-none noir-scrollbar"
-                    />
+                    <div className="relative flex flex-1 flex-col">
+                      <textarea
+                        ref={detailBodyTextareaRef}
+                        id="gleis-detail-body-textarea"
+                        value={editForm.body}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, body: e.target.value })
+                        }
+                        onPaste={handleBodyPaste}
+                        onDragOver={handleBodyDragOver}
+                        onDragLeave={handleBodyDragLeave}
+                        onDrop={handleBodyDrop}
+                        placeholder="Markdown で本文を記入...（画像の貼り付け・ドラッグ＆ドロップ対応）"
+                        className={`w-full flex-1 min-h-[260px] resize-y rounded-xl border bg-inset p-3.5 text-sm md:text-base leading-relaxed text-fg placeholder:text-fg-faint focus:border-neon focus:outline-none noir-scrollbar transition-colors ${
+                          isBodyImageDragOver
+                            ? 'border-neon bg-neon/5'
+                            : 'border-line'
+                        }`}
+                      />
+                      {isUploadingBodyImage && (
+                        <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg border border-neon/30 bg-canvas/90 px-2.5 py-1 text-[11px] font-medium text-neon backdrop-blur-sm">
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <span>画像をアップロード中...</span>
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div className="w-full flex-1 min-h-[260px] rounded-xl border border-line bg-inset p-3.5 overflow-y-auto noir-scrollbar">
                       {editForm.body.trim() ? (

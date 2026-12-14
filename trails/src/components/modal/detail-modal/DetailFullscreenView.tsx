@@ -8,6 +8,7 @@ import {
   CheckSquare,
   Eye,
   FileText,
+  ImagePlus,
   Info,
   ListTodo,
   Loader2,
@@ -20,6 +21,8 @@ import {
 import type { LifeItem, Person } from '@/types';
 import type { PieceBodyParagraphInput } from '@atlas/shared/domain';
 import { toggleChecklistLine } from '@atlas/shared/markdown';
+import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
+import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
 import {
   PIECE_NOTE_MAX_LENGTH,
   fetchPieceBlocks,
@@ -29,6 +32,7 @@ import type { PieceShareAction } from '@atlas/shared/share';
 import MarkdownPreview from '@/components/ui/MarkdownPreview';
 import PageHeader from '@/components/ui/PageHeader';
 import ShareMenuButton from '@/components/ui/ShareMenuButton';
+import { useToast } from '@/components/ui/Toast';
 import DetailDateTimeSection from './DetailDateTimeSection';
 import DetailTagsSection from './DetailTagsSection';
 import DetailImmichSection from './DetailImmichSection';
@@ -135,10 +139,32 @@ export default function DetailFullscreenView({
   renderUrlField,
   renderPeopleSection,
 }: DetailFullscreenViewProps) {
+  const { addToast } = useToast();
   const [bodyMode, setBodyMode] = useState<'edit' | 'preview'>('edit');
   const bodyTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const bodyText = formData.body ?? '';
+
+  const {
+    isUploading: isUploadingBodyImage,
+    isDragOver: isBodyImageDragOver,
+    fileInputRef: bodyImageFileInputRef,
+    handlePaste: handleBodyPaste,
+    handleDragOver: handleBodyDragOver,
+    handleDragLeave: handleBodyDragLeave,
+    handleDrop: handleBodyDrop,
+    handleFileInputChange: handleBodyImageFileChange,
+    openFilePicker: openBodyImagePicker,
+  } = useLocalPieceImageUpload({
+    pieceId: isExistingLocalPiece ? formData.id : null,
+    value: bodyText,
+    onChange: (nextBody) =>
+      setFormData((prev) => ({ ...prev, body: nextBody })),
+    textareaRef: bodyTextareaRef,
+    disabled: isLoadingLocalBody || formData.source !== 'LOCAL',
+    onUploaded: () => addToast('画像をアップロードしました', 'info'),
+    onError: (message) => addToast(message, 'alert'),
+  });
 
   const handleToggleBodyChecklist = (lineIndex: number) => {
     const next = toggleChecklistLine(bodyText, lineIndex);
@@ -510,16 +536,43 @@ export default function DetailFullscreenView({
                         </div>
 
                         {bodyMode === 'edit' && (
-                          <button
-                            type="button"
-                            onClick={handleInsertBodyChecklist}
-                            disabled={isLoadingLocalBody}
-                            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-600 transition-colors disabled:opacity-40"
-                            title="チェックリスト行を挿入 (- [ ])"
-                            aria-label="本文にチェックリスト行を挿入"
-                          >
-                            <ListTodo className="w-3.5 h-3.5" />
-                          </button>
+                          <>
+                            <input
+                              ref={bodyImageFileInputRef}
+                              type="file"
+                              accept={ALLOWED_MEDIA_ACCEPT}
+                              multiple
+                              onChange={handleBodyImageFileChange}
+                              className="hidden"
+                              aria-hidden="true"
+                            />
+                            <button
+                              type="button"
+                              onClick={openBodyImagePicker}
+                              disabled={
+                                isLoadingLocalBody || isUploadingBodyImage
+                              }
+                              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-600 transition-colors disabled:opacity-40"
+                              title="画像を挿入（貼り付け・D&D対応 / 最大10MB）"
+                              aria-label="本文に画像を挿入"
+                            >
+                              {isUploadingBodyImage ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-500" />
+                              ) : (
+                                <ImagePlus className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleInsertBodyChecklist}
+                              disabled={isLoadingLocalBody}
+                              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-600 transition-colors disabled:opacity-40"
+                              title="チェックリスト行を挿入 (- [ ])"
+                              aria-label="本文にチェックリスト行を挿入"
+                            >
+                              <ListTodo className="w-3.5 h-3.5" />
+                            </button>
+                          </>
                         )}
 
                         {isExistingLocalPiece && (
@@ -558,19 +611,35 @@ export default function DetailFullscreenView({
                         </button>
                       </div>
                     ) : bodyMode === 'edit' ? (
-                      <textarea
-                        ref={bodyTextareaRef}
-                        id="detail-body-textarea"
-                        value={bodyText}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            body: e.target.value,
-                          }))
-                        }
-                        placeholder="Markdown で本文を記入...（保存ボタンで反映されます）"
-                        className="w-full min-h-[260px] resize-y rounded-2xl border border-gray-100 bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar"
-                      />
+                      <div className="relative">
+                        <textarea
+                          ref={bodyTextareaRef}
+                          id="detail-body-textarea"
+                          value={bodyText}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              body: e.target.value,
+                            }))
+                          }
+                          onPaste={handleBodyPaste}
+                          onDragOver={handleBodyDragOver}
+                          onDragLeave={handleBodyDragLeave}
+                          onDrop={handleBodyDrop}
+                          placeholder="Markdown で本文を記入...（画像の貼り付け・ドラッグ＆ドロップ対応）"
+                          className={`w-full min-h-[260px] resize-y rounded-2xl border p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-primary-300 focus:bg-white focus:outline-none trails-scrollbar transition-colors ${
+                            isBodyImageDragOver
+                              ? 'border-primary-400 bg-primary-50/40'
+                              : 'border-gray-100 bg-gray-50/60'
+                          }`}
+                        />
+                        {isUploadingBodyImage && (
+                          <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-xl border border-primary-200 bg-white/95 px-2.5 py-1 text-[11px] font-medium text-primary-600 shadow-xs backdrop-blur-sm">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <span>画像をアップロード中...</span>
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       <div className="w-full min-h-[260px] rounded-2xl border border-gray-100 bg-gray-50/60 p-4 overflow-y-auto trails-scrollbar">
                         {bodyText.trim() ? (

@@ -300,6 +300,18 @@ CREATE TABLE IF NOT EXISTS piece_immich_albums (
   UNIQUE (local_piece_id)
 );
 
+-- ローカルPiece添付画像メタデータテーブル
+CREATE TABLE IF NOT EXISTS media_assets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    storage_path TEXT NOT NULL UNIQUE,
+    original_filename TEXT NOT NULL DEFAULT '',
+    mime_type VARCHAR(100) NOT NULL,
+    size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+    sha256 CHAR(64) NOT NULL,
+    local_piece_id UUID DEFAULT NULL REFERENCES local_pieces(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- アプリのメタデータを保存するテーブル
 CREATE TABLE IF NOT EXISTS app_metadata (
     key VARCHAR(255) PRIMARY KEY,
@@ -346,3 +358,5 @@ CREATE INDEX IF NOT EXISTS idx_person_pieces_local_piece_id ON person_pieces(loc
 CREATE INDEX IF NOT EXISTS idx_people_tags ON people USING GIN (tags);
 CREATE INDEX IF NOT EXISTS idx_piece_immich_albums_notion_piece_id ON piece_immich_albums(notion_piece_id);
 CREATE INDEX IF NOT EXISTS idx_piece_immich_albums_local_piece_id ON piece_immich_albums(local_piece_id);
+CREATE INDEX IF NOT EXISTS idx_media_assets_local_piece_id ON media_assets(local_piece_id) WHERE local_piece_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_media_assets_created_at ON media_assets(created_at DESC);

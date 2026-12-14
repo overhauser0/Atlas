@@ -23,6 +23,8 @@ const {
   migrateNotionPieceAlbumToLocalMock,
   handleExternalPushMock,
   broadcastMock,
+  importImageFromUrlMock,
+  attachMediaAssetsToLocalPieceMock,
 } = vi.hoisted(() => ({
   insertPiecePageMock: vi.fn(),
   updatePiecePageMock: vi.fn(),
@@ -46,6 +48,8 @@ const {
   migrateNotionPieceAlbumToLocalMock: vi.fn(),
   handleExternalPushMock: vi.fn(),
   broadcastMock: vi.fn(),
+  importImageFromUrlMock: vi.fn(),
+  attachMediaAssetsToLocalPieceMock: vi.fn(),
 }));
 
 vi.mock('../repositories/notion.repository', () => ({
@@ -85,6 +89,11 @@ vi.mock('../repositories/immich.repository', () => ({
 
 vi.mock('../services/notification.service', () => ({
   handleExternalPush: handleExternalPushMock,
+}));
+
+vi.mock('../services/media.service', () => ({
+  importImageFromUrl: importImageFromUrlMock,
+  attachMediaAssetsToLocalPiece: attachMediaAssetsToLocalPieceMock,
 }));
 
 vi.mock('../services/sync.service', () => ({
@@ -732,6 +741,89 @@ describe('piece.service', () => {
       expect(migrateNotionPieceAlbumToLocalMock).not.toHaveBeenCalled();
       expect(archivePiecePageMock).not.toHaveBeenCalled();
       expect(deleteNotionPieceCacheMock).not.toHaveBeenCalled();
+    });
+
+    it('imports Notion file-type images to local media storage while keeping external URLs untouched', async () => {
+      const sampleNotionPiece: Piece = {
+        ...sampleLocalPiece,
+        id: 'notion-src-img',
+        source: 'NOTION',
+      };
+
+      getPageBlocksMock.mockResolvedValueOnce([
+        {
+          id: 'img-file-ok',
+          type: 'image',
+          image: {
+            type: 'file',
+            file: { url: 'https://s3.amazonaws.com/notion/ok.png' },
+            caption: [{ type: 'text', plain_text: 'Canva Thumb' }],
+          },
+        },
+        {
+          id: 'img-file-fail',
+          type: 'image',
+          image: {
+            type: 'file',
+            file: { url: 'https://s3.amazonaws.com/notion/expired.png' },
+            caption: [{ type: 'text', plain_text: 'Expired Shot' }],
+          },
+        },
+        {
+          id: 'img-ext',
+          type: 'image',
+          image: {
+            type: 'external',
+            external: { url: 'https://example.com/keep.png' },
+            caption: [{ type: 'text', plain_text: 'External' }],
+          },
+        },
+      ]);
+
+      importImageFromUrlMock
+        .mockResolvedValueOnce({
+          id: '550e8400-e29b-41d4-a716-446655440010',
+          url: '/api/atlas/media/550e8400-e29b-41d4-a716-446655440010',
+        })
+        .mockRejectedValueOnce(new Error('HTTP 403'));
+
+      insertLocalPieceMock.mockResolvedValueOnce({
+        ...sampleNotionPiece,
+        id: 'local-imported-img',
+        source: 'LOCAL',
+      });
+      migrateNotionPieceLinksToLocalMock.mockResolvedValueOnce([]);
+      migrateNotionPieceAlbumToLocalMock.mockResolvedValueOnce([]);
+      rebindParentIdMock.mockResolvedValueOnce({ localIds: [], notionIds: [] });
+      getPieceByIdMock.mockResolvedValueOnce(sampleNotionPiece);
+      archivePiecePageMock.mockResolvedValueOnce({});
+      deleteNotionPieceCacheMock.mockResolvedValueOnce({});
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await demoteNotionPiece('notion-src-img', sampleNotionPiece);
+      warnSpy.mockRestore();
+
+      expect(importImageFromUrlMock).toHaveBeenCalledTimes(2);
+      expect(importImageFromUrlMock).toHaveBeenNthCalledWith(
+        1,
+        'https://s3.amazonaws.com/notion/ok.png',
+        { originalFilename: 'Canva Thumb' },
+      );
+      expect(insertLocalPieceMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: [
+            '![Canva Thumb](/api/atlas/media/550e8400-e29b-41d4-a716-446655440010)',
+            '',
+            '[画像取得失敗: Expired Shot]',
+            '',
+            '![External](https://example.com/keep.png)',
+          ].join('\n'),
+        }),
+      );
+      expect(attachMediaAssetsToLocalPieceMock).toHaveBeenCalledWith(
+        ['550e8400-e29b-41d4-a716-446655440010'],
+        'local-imported-img',
+      );
     });
   });
 });

@@ -10,14 +10,29 @@ const BLOCKQUOTE_REGEX = /^[ \t]*>[ \t\u3000]?(.*)$/;
 const HR_REGEX = /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const TABLE_SEP_REGEX =
   /^\|?(?:[ \t]*:?-{3,}:?[ \t]*\|)+[ \t]*:?-{3,}:?[ \t]*\|?$/;
+const IMAGE_BLOCK_REGEX = /^[ \t]*!\[([^\]]*)\]\(([^\s)]+)\)[ \t]*$/;
+
+const ATLAS_MEDIA_URL_REGEX =
+  /^\/api\/atlas\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EXTERNAL_HTTP_URL_REGEX = /^https?:\/\/[^\s<>)]+$/i;
 
 const INLINE_TOKEN_REGEX =
-  /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+)/g;
+  /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|!\[[^\]]*\]\((?:https?:\/\/[^\s)]+|\/api\/atlas\/media\/[0-9a-fA-F-]+)\)|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+)/g;
 
 export interface ChecklistStats {
   total: number;
   checked: number;
 }
+
+/** Markdown 画像として描画を許可する安全な URL（Atlas メディア相対パスまたは http(s) URL）かを判定する */
+export const isAllowedImageSrc = (src: string): boolean => {
+  const trimmed = src.trim();
+  if (!trimmed) return false;
+  return (
+    ATLAS_MEDIA_URL_REGEX.test(trimmed) ||
+    EXTERNAL_HTTP_URL_REGEX.test(trimmed)
+  );
+};
 
 export type MarkdownInlineToken =
   | { type: 'text'; value: string }
@@ -25,12 +40,14 @@ export type MarkdownInlineToken =
   | { type: 'strong'; value: string }
   | { type: 'strike'; value: string }
   | { type: 'em'; value: string }
+  | { type: 'image'; alt: string; src: string }
   | { type: 'link'; label: string; href: string }
   | { type: 'autolink'; href: string };
 
 export type MarkdownBlock =
   | { type: 'code'; lineIndex: number; lang: string; code: string }
   | { type: 'table'; lineIndex: number; headers: string[]; rows: string[][] }
+  | { type: 'image'; lineIndex: number; alt: string; src: string }
   | { type: 'empty'; lineIndex: number }
   | { type: 'hr'; lineIndex: number }
   | { type: 'heading'; lineIndex: number; level: number; text: string }
@@ -103,7 +120,7 @@ const splitTableRow = (row: string): string[] =>
     .split('|')
     .map((cell) => cell.trim());
 
-/** インライン Markdown 記法（コード・強調・打消し・リンク等）をトークン配列へ分解する */
+/** インライン Markdown 記法（コード・強調・打消し・画像・リンク等）をトークン配列へ分解する */
 export const parseMarkdownInline = (text: string): MarkdownInlineToken[] => {
   const tokens: MarkdownInlineToken[] = [];
   let lastIndex = 0;
@@ -128,6 +145,17 @@ export const parseMarkdownInline = (text: string): MarkdownInlineToken[] => {
       tokens.push({ type: 'strike', value: token.slice(2, -2) });
     } else if (token.startsWith('*') && token.endsWith('*')) {
       tokens.push({ type: 'em', value: token.slice(1, -1) });
+    } else if (token.startsWith('![')) {
+      const imageMatch = token.match(/^!\[([^\]]*)\]\(([^\s)]+)\)$/);
+      if (imageMatch && isAllowedImageSrc(imageMatch[2])) {
+        tokens.push({
+          type: 'image',
+          alt: imageMatch[1],
+          src: imageMatch[2],
+        });
+      } else {
+        tokens.push({ type: 'text', value: token });
+      }
     } else if (token.startsWith('[')) {
       const linkMatch = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
       if (linkMatch) {
@@ -284,6 +312,19 @@ export const parseMarkdownBlocks = (content: string): MarkdownBlock[] => {
         indentLevel: getIndentLevel(olMatch[1]),
         marker: olMatch[2],
         text: olMatch[3],
+      });
+      i += 1;
+      continue;
+    }
+
+    // Standalone image block
+    const imageMatch = line.match(IMAGE_BLOCK_REGEX);
+    if (imageMatch && isAllowedImageSrc(imageMatch[2])) {
+      blocks.push({
+        type: 'image',
+        lineIndex: i,
+        alt: imageMatch[1],
+        src: imageMatch[2],
       });
       i += 1;
       continue;

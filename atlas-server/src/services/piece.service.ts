@@ -12,11 +12,16 @@ import * as pieceRepository from '../repositories/piece.repository';
 import * as personRepository from '../repositories/person.repository';
 import * as immichRepository from '../repositories/immich.repository';
 import * as notificationService from './notification.service';
+import * as mediaService from './media.service';
 import { syncNotionToLocal } from './sync.service';
 import { getCalendarDateKey } from '@atlas/shared/date';
 import { formatParagraphsAsMarkdown } from '@atlas/shared/domain';
 import { convertMarkdownToNotionBlocks } from '../utils/markdownToNotionBlocks';
-import { convertNotionBlocksToMarkdown } from '../utils/notionBlocksToMarkdown';
+import {
+  collectNotionFileImageBlocks,
+  convertNotionBlocksToMarkdown,
+  type NotionBlockLike,
+} from '../utils/notionBlocksToMarkdown';
 import { broadcastEvent } from '../utils/ws-events';
 
 import { AppError } from '../utils/app-error';
@@ -424,7 +429,7 @@ export async function promoteLocalPiece(localId: string, localPiece: Piece) {
 
 /**
  * Notion Piece をローカルへインポート（降格）させ、
- * 本文ブロック（Markdown 変換）・人物紐付け・Immich アルバム紐付け・子タスクの parent_id を移行し、
+ * 本文ブロック（Markdown 変換・Notion ホスト画像のローカル保存）・人物紐付け・Immich アルバム紐付け・子タスクの parent_id を移行し、
  * 元の Notion ページをアーカイブしてキャッシュを削除する。
  */
 export async function demoteNotionPiece(notionId: string, notionPiece: Piece) {
@@ -432,7 +437,32 @@ export async function demoteNotionPiece(notionId: string, notionPiece: Piece) {
     notionId,
     NOTION_IMPORT_BLOCK_DEPTH,
   );
-  const body = convertNotionBlocksToMarkdown(blocks);
+
+  // Notion ホスト画像（type === 'file'）は期限付き URL のためローカルへ取り込む
+  const fileImages = collectNotionFileImageBlocks(blocks);
+  const resolvedImageUrls = new Map<NotionBlockLike, string | null>();
+  const importedMediaIds: string[] = [];
+
+  for (const target of fileImages) {
+    try {
+      const saved = await mediaService.importImageFromUrl(target.url, {
+        originalFilename: target.caption || undefined,
+      });
+      resolvedImageUrls.set(target.block, saved.url);
+      importedMediaIds.push(saved.id);
+    } catch (error) {
+      console.warn(
+        `[Demote] Failed to import Notion file image for piece ${notionId}:`,
+        error,
+      );
+      resolvedImageUrls.set(target.block, null);
+    }
+  }
+
+  const body = convertNotionBlocksToMarkdown(blocks, {
+    resolveImageUrl: (block, rawUrl) =>
+      resolvedImageUrls.has(block) ? (resolvedImageUrls.get(block) ?? null) : rawUrl,
+  });
 
   const { id: _id, source: _source, ...dbPiece } = notionPiece;
   const localPiece = await pieceRepository.insertLocalPiece({
@@ -442,6 +472,20 @@ export async function demoteNotionPiece(notionId: string, notionPiece: Piece) {
 
   if (!localPiece?.id) {
     throw new Error('Failed to create local piece during demotion');
+  }
+
+  if (importedMediaIds.length > 0) {
+    try {
+      await mediaService.attachMediaAssetsToLocalPiece(
+        importedMediaIds,
+        localPiece.id,
+      );
+    } catch (error) {
+      console.warn(
+        `[Demote] Failed to attach imported media assets to local piece ${localPiece.id}:`,
+        error,
+      );
+    }
   }
 
   // Notion キャッシュ削除の ON DELETE CASCADE で人物紐付けや Immich アルバムが消えないよう先に付け替える

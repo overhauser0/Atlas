@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   getChecklistStats,
+  isAllowedImageSrc,
   normalizeLineEndings,
   parseMarkdownBlocks,
   parseMarkdownInline,
@@ -57,6 +58,44 @@ describe('@atlas/shared/markdown', () => {
 
     expect(parseMarkdownInline('[xss](javascript:alert(1))')).toEqual([
       { type: 'text', value: '[xss](javascript:alert(1))' },
+    ]);
+  });
+
+  it('validates allowed image URLs and parses block & inline images', () => {
+    const mediaUrl = '/api/atlas/media/550e8400-e29b-41d4-a716-446655440000';
+    expect(isAllowedImageSrc(mediaUrl)).toBe(true);
+    expect(isAllowedImageSrc('https://example.com/thumb.png')).toBe(true);
+    expect(isAllowedImageSrc('javascript:alert(1)')).toBe(false);
+    expect(isAllowedImageSrc('data:image/png;base64,AAA')).toBe(false);
+    expect(isAllowedImageSrc('/api/atlas/media/not-a-uuid')).toBe(false);
+
+    const blocks = parseMarkdownBlocks(
+      [
+        `![Canva thumb](${mediaUrl})`,
+        '![External](https://example.com/a.png)',
+        '![Unsafe](javascript:alert(1))',
+      ].join('\n'),
+    );
+
+    expect(blocks).toEqual([
+      { type: 'image', lineIndex: 0, alt: 'Canva thumb', src: mediaUrl },
+      {
+        type: 'image',
+        lineIndex: 1,
+        alt: 'External',
+        src: 'https://example.com/a.png',
+      },
+      {
+        type: 'paragraph',
+        lineIndex: 2,
+        text: '![Unsafe](javascript:alert(1))',
+      },
+    ]);
+
+    expect(parseMarkdownInline(`Look: ![shot](${mediaUrl}) done`)).toEqual([
+      { type: 'text', value: 'Look: ' },
+      { type: 'image', alt: 'shot', src: mediaUrl },
+      { type: 'text', value: ' done' },
     ]);
   });
 

@@ -22,6 +22,7 @@ COPY atlas-server/package.json atlas-server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder --chown=node:node /app/atlas-server/dist ./dist
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
 
 USER node
 EXPOSE 5675

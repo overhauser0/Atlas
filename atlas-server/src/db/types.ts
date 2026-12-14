@@ -25,6 +25,7 @@ import {
   MonthlyReviewsTable,
   WeeklyReviewsTable,
 } from '../models/review.model';
+import { MediaAssetsTable } from '../models/media.model';
 
 // ==========================================
 // Database インターフェース (Kysely全体スキーマ)
@@ -49,4 +50,5 @@ export interface Database {
   people: PeopleTable;
   person_pieces: PersonPiecesTable;
   sparks: SparksTable;
+  media_assets: MediaAssetsTable;
 }

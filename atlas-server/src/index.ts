@@ -17,6 +17,7 @@ import * as routineController from './controllers/routine.controller';
 import * as taskPresetController from './controllers/task-preset.controller';
 import * as personController from './controllers/person.controller';
 import * as sparkController from './controllers/spark.controller';
+import * as mediaController from './controllers/media.controller';
 import { createMcpRouter } from './mcp/server';
 import { initWebSocket } from './utils/websocket';
 import { issueWsTicket, WS_TICKET_TTL_SEC } from './utils/ws-ticket';
@@ -278,6 +279,12 @@ api.post('/paperless/webhook', paperlessController.handleWebhook);
 api.post('/paperless/sync', paperlessController.syncDocuments);
 api.post('/paperless/upload', paperlessController.uploadDocument);
 app.get('/paperless/view', paperlessController.viewDocumentWithTicket); // 認証不要
+
+// media
+api.post('/media', mediaController.uploadMedia);
+api.post('/media/cleanup', mediaController.cleanupMedia);
+api.get('/media/:id', mediaController.getMedia);
+api.delete('/media/:id', mediaController.deleteMedia);
 
 app.route('/api/v1', api);
 app.route('/mcp', createMcpRouter());

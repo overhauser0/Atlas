@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
-import { Check } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ExternalLink, ImageOff, X, ZoomIn } from 'lucide-react';
 import {
   parseMarkdownBlocks,
   parseMarkdownInline,
@@ -10,6 +11,11 @@ import {
 interface MarkdownPreviewProps {
   content: string;
   onToggleChecklist?: (lineIndex: number) => void;
+}
+
+interface LightboxImage {
+  src: string;
+  alt: string;
 }
 
 const HEADING_CLASSES: Record<number, string> = {
@@ -21,7 +27,129 @@ const HEADING_CLASSES: Record<number, string> = {
   6: 'mt-2 mb-1 text-xs font-bold text-gray-500 uppercase tracking-wider',
 };
 
-function renderInline(text: string): React.ReactNode[] {
+function MarkdownImageBlock({
+  src,
+  alt,
+  onOpen,
+}: {
+  src: string;
+  alt: string;
+  onOpen: (image: LightboxImage) => void;
+}) {
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return (
+      <div className="my-3 flex items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-xs text-gray-500">
+        <ImageOff className="h-4 w-4 shrink-0 text-gray-400" />
+        <span className="truncate">
+          画像を読み込めませんでした{alt ? ` (${alt})` : ''}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <figure className="my-3">
+      <button
+        type="button"
+        onClick={() => onOpen({ src, alt })}
+        className="group relative block max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-xs transition-all hover:border-primary-300 focus:outline-none focus:ring-2 focus:ring-primary-400/50"
+        title="クリックで拡大表示"
+      >
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onError={() => setHasError(true)}
+          className="block max-h-[420px] max-w-full object-contain"
+        />
+        <span className="pointer-events-none absolute right-2 top-2 flex items-center gap-1 rounded-lg bg-gray-900/70 px-2 py-1 text-[10px] font-semibold text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+          <ZoomIn className="h-3 w-3" />
+          拡大
+        </span>
+      </button>
+      {alt && (
+        <figcaption className="mt-1.5 text-xs text-gray-500">{alt}</figcaption>
+      )}
+    </figure>
+  );
+}
+
+function ImageLightboxModal({
+  image,
+  onClose,
+}: {
+  image: LightboxImage;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [onClose]);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={image.alt || '画像プレビュー'}
+      onClick={onClose}
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-gray-950/85 p-4 backdrop-blur-md"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex max-h-[92vh] max-w-[94vw] flex-col items-center gap-3"
+      >
+        <div className="flex w-full items-center justify-between gap-3">
+          <p className="truncate text-xs font-medium text-white/85">
+            {image.alt || '画像プレビュー'}
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={image.src}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
+              title="新しいタブで開く"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">原寸で開く</span>
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="閉じる"
+              title="閉じる (Esc)"
+              className="rounded-xl border border-white/15 bg-white/10 p-1.5 text-white hover:bg-white/20 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <img
+          src={image.src}
+          alt={image.alt}
+          className="max-h-[82vh] max-w-[92vw] rounded-2xl border border-white/15 bg-black/30 object-contain shadow-2xl"
+        />
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function renderInline(
+  text: string,
+  onOpenImage: (image: LightboxImage) => void,
+): React.ReactNode[] {
   return parseMarkdownInline(text).map((token, idx) => {
     switch (token.type) {
       case 'code':
@@ -50,6 +178,23 @@ function renderInline(text: string): React.ReactNode[] {
           <em key={idx} className="italic text-gray-700">
             {token.value}
           </em>
+        );
+      case 'image':
+        return (
+          <button
+            key={idx}
+            type="button"
+            onClick={() => onOpenImage({ src: token.src, alt: token.alt })}
+            className="my-1 inline-block overflow-hidden rounded-xl border border-gray-200 bg-white align-middle transition-colors hover:border-primary-300"
+            title="クリックで拡大表示"
+          >
+            <img
+              src={token.src}
+              alt={token.alt}
+              loading="lazy"
+              className="block max-h-48 max-w-full object-contain"
+            />
+          </button>
         );
       case 'link':
         return (
@@ -86,6 +231,10 @@ export default function MarkdownPreview({
   content,
   onToggleChecklist,
 }: MarkdownPreviewProps) {
+  const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(
+    null,
+  );
+
   if (!content.trim()) {
     return (
       <div className="py-12 text-center text-sm text-gray-400">
@@ -95,11 +244,22 @@ export default function MarkdownPreview({
   }
 
   const blocks = parseMarkdownBlocks(content);
+  const inline = (text: string) => renderInline(text, setLightboxImage);
 
   return (
-    <div className="space-y-0.5 pb-6">
-      {blocks.map((block) => {
-        switch (block.type) {
+    <>
+      <div className="space-y-0.5 pb-6">
+        {blocks.map((block) => {
+          switch (block.type) {
+            case 'image':
+              return (
+                <MarkdownImageBlock
+                  key={`img-${block.lineIndex}`}
+                  src={block.src}
+                  alt={block.alt}
+                  onOpen={setLightboxImage}
+                />
+              );
           case 'code':
             return (
               <div
@@ -131,7 +291,7 @@ export default function MarkdownPreview({
                           key={idx}
                           className="border-b border-gray-200 px-3 py-2 font-bold"
                         >
-                          {renderInline(header)}
+                          {inline(header)}
                         </th>
                       ))}
                     </tr>
@@ -141,7 +301,7 @@ export default function MarkdownPreview({
                       <tr key={rowIdx} className="hover:bg-gray-50/70">
                         {block.headers.map((_, colIdx) => (
                           <td key={colIdx} className="px-3 py-2">
-                            {renderInline(row[colIdx] ?? '')}
+                            {inline(row[colIdx] ?? '')}
                           </td>
                         ))}
                       </tr>
@@ -168,7 +328,7 @@ export default function MarkdownPreview({
                 key={`h-${block.lineIndex}`}
                 className={HEADING_CLASSES[block.level] ?? HEADING_CLASSES[3]}
               >
-                {renderInline(block.text)}
+                {inline(block.text)}
               </div>
             );
 
@@ -197,7 +357,7 @@ export default function MarkdownPreview({
                       : 'text-gray-800'
                   }`}
                 >
-                  {renderInline(block.label)}
+                  {inline(block.label)}
                 </span>
               </button>
             );
@@ -209,7 +369,7 @@ export default function MarkdownPreview({
                 className="my-2 space-y-1 rounded-r-xl border-l-3 border-primary-400 bg-primary-50/50 py-2 pl-3.5 pr-3 text-sm leading-relaxed text-gray-600"
               >
                 {block.lines.map((qLine, qIdx) => (
-                  <p key={qIdx}>{renderInline(qLine)}</p>
+                  <p key={qIdx}>{inline(qLine)}</p>
                 ))}
               </blockquote>
             );
@@ -228,7 +388,7 @@ export default function MarkdownPreview({
                 className="flex items-start gap-2.5 py-0.5 text-sm leading-relaxed text-gray-800 md:text-base"
               >
                 <span className={`mt-2.5 shrink-0 ${bulletStyle}`} />
-                <span className="flex-1">{renderInline(block.text)}</span>
+                <span className="flex-1">{inline(block.text)}</span>
               </div>
             );
           }
@@ -243,7 +403,7 @@ export default function MarkdownPreview({
                 <span className="min-w-5 shrink-0 pt-0.5 font-mono text-xs font-semibold text-primary-600">
                   {block.marker}.
                 </span>
-                <span className="flex-1">{renderInline(block.text)}</span>
+                <span className="flex-1">{inline(block.text)}</span>
               </div>
             );
 
@@ -254,11 +414,18 @@ export default function MarkdownPreview({
                 key={`p-${block.lineIndex}`}
                 className="py-0.5 text-sm leading-relaxed text-gray-800 md:text-base"
               >
-                {renderInline(block.text)}
+                {inline(block.text)}
               </p>
             );
-        }
-      })}
-    </div>
+          }
+        })}
+      </div>
+      {lightboxImage && (
+        <ImageLightboxModal
+          image={lightboxImage}
+          onClose={() => setLightboxImage(null)}
+        />
+      )}
+    </>
   );
 }

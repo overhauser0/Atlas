@@ -193,7 +193,64 @@ const formatCodeBlock = (content: Record<string, unknown> | null): string => {
   return `${fence}${language}\n${codeText}\n${fence}`;
 };
 
-const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string => {
+export interface NotionBlocksToMarkdownOptions {
+  /**
+   * image ブロックの URL を変換するフック。
+   * null を返すと画像取得失敗フォールバック文字列を出力する。
+   */
+  resolveImageUrl?: (block: NotionBlockLike, rawUrl: string) => string | null;
+}
+
+export interface NotionFileImageTarget {
+  block: NotionBlockLike;
+  url: string;
+  caption: string;
+}
+
+/** ネストを含む Notion ブロック配列から、期限付き Notion ホスト画像（type === 'file'）のみを抽出する。 */
+export const collectNotionFileImageBlocks = (
+  blocks: NotionBlockLike[],
+): NotionFileImageTarget[] => {
+  const results: NotionFileImageTarget[] = [];
+
+  const visit = (items: NotionBlockLike[]) => {
+    for (const block of items) {
+      if (block.type === 'image') {
+        const content = getBlockContent(block);
+        if (
+          content &&
+          content.type === 'file' &&
+          isRecord(content.file) &&
+          typeof content.file.url === 'string' &&
+          content.file.url.trim()
+        ) {
+          const caption = convertRichTextToMarkdown(
+            getRichTextArray(content, 'caption'),
+          );
+          results.push({
+            block,
+            url: content.file.url.trim(),
+            caption,
+          });
+        }
+      }
+      if (Array.isArray(block.children_blocks) && block.children_blocks.length > 0) {
+        visit(block.children_blocks);
+      }
+    }
+  };
+
+  if (Array.isArray(blocks)) {
+    visit(blocks);
+  }
+  return results;
+};
+
+const renderBlocks = (
+  blocks: NotionBlockLike[],
+  indentLevel: number,
+  options?: NotionBlocksToMarkdownOptions,
+): string => {
   if (!Array.isArray(blocks) || blocks.length === 0) return '';
 
   const indent = '  '.repeat(indentLevel);
@@ -217,7 +274,7 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
     switch (type) {
       case 'paragraph': {
         const text = convertRichTextToMarkdown(getRichTextArray(content));
-        const childMd = renderBlocks(children, indentLevel + 1);
+        const childMd = renderBlocks(children, indentLevel + 1, options);
         rendered = [text ? prefixLines(text, indent) : '', childMd]
           .filter(Boolean)
           .join('\n');
@@ -230,7 +287,7 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
         const level = type === 'heading_1' ? 1 : type === 'heading_2' ? 2 : 3;
         const text = convertRichTextToMarkdown(getRichTextArray(content));
         const heading = text ? `${indent}${'#'.repeat(level)} ${text}` : '';
-        const childMd = renderBlocks(children, indentLevel);
+        const childMd = renderBlocks(children, indentLevel, options);
         rendered = [heading, childMd].filter(Boolean).join('\n\n');
         break;
       }
@@ -238,7 +295,7 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
       case 'bulleted_list_item': {
         const text = convertRichTextToMarkdown(getRichTextArray(content));
         const line = `${indent}- ${text}`.trimEnd();
-        const childMd = renderBlocks(children, indentLevel + 1);
+        const childMd = renderBlocks(children, indentLevel + 1, options);
         rendered = [line, childMd].filter(Boolean).join('\n');
         break;
       }
@@ -247,7 +304,7 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
         numberedIndex += 1;
         const text = convertRichTextToMarkdown(getRichTextArray(content));
         const line = `${indent}${numberedIndex}. ${text}`.trimEnd();
-        const childMd = renderBlocks(children, indentLevel + 1);
+        const childMd = renderBlocks(children, indentLevel + 1, options);
         rendered = [line, childMd].filter(Boolean).join('\n');
         break;
       }
@@ -256,7 +313,7 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
         const checked = Boolean(content?.checked);
         const text = convertRichTextToMarkdown(getRichTextArray(content));
         const line = `${indent}- [${checked ? 'x' : ' '}] ${text}`.trimEnd();
-        const childMd = renderBlocks(children, indentLevel + 1);
+        const childMd = renderBlocks(children, indentLevel + 1, options);
         rendered = [line, childMd].filter(Boolean).join('\n');
         break;
       }
@@ -264,14 +321,14 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
       case 'toggle': {
         const text = convertRichTextToMarkdown(getRichTextArray(content));
         const line = text ? `${indent}- ${text}` : '';
-        const childMd = renderBlocks(children, indentLevel + 1);
+        const childMd = renderBlocks(children, indentLevel + 1, options);
         rendered = [line, childMd].filter(Boolean).join('\n');
         break;
       }
 
       case 'quote': {
         const text = convertRichTextToMarkdown(getRichTextArray(content));
-        const childMd = renderBlocks(children, 0);
+        const childMd = renderBlocks(children, 0, options);
         const combined = [text, childMd].filter(Boolean).join('\n\n');
         rendered = combined ? prefixLines(combined, `${indent}> `) : '';
         break;
@@ -286,7 +343,7 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
             : '';
         const text = convertRichTextToMarkdown(getRichTextArray(content));
         const head = `${icon}${text}`.trim();
-        const childMd = renderBlocks(children, 0);
+        const childMd = renderBlocks(children, 0, options);
         const combined = [head, childMd].filter(Boolean).join('\n\n');
         rendered = combined ? prefixLines(combined, `${indent}> `) : '';
         break;
@@ -333,12 +390,20 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
       }
 
       case 'image': {
-        const url = extractMediaUrl(content);
+        const rawUrl = extractMediaUrl(content);
         const caption = convertRichTextToMarkdown(
           getRichTextArray(content, 'caption'),
         );
-        if (url) {
-          rendered = `${indent}![${caption}](${url})`;
+        const resolvedUrl =
+          rawUrl && options?.resolveImageUrl
+            ? options.resolveImageUrl(block, rawUrl)
+            : rawUrl;
+        if (resolvedUrl === null) {
+          rendered = caption
+            ? `${indent}[画像取得失敗: ${caption}]`
+            : `${indent}[画像取得失敗]`;
+        } else if (resolvedUrl) {
+          rendered = `${indent}![${caption}](${resolvedUrl})`;
         } else if (caption) {
           rendered = `${indent}[画像: ${caption}]`;
         }
@@ -382,13 +447,13 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
       case 'column_list':
       case 'column':
       case 'synced_block': {
-        rendered = renderBlocks(children, indentLevel);
+        rendered = renderBlocks(children, indentLevel, options);
         break;
       }
 
       default: {
         const text = convertRichTextToMarkdown(getRichTextArray(content));
-        const childMd = renderBlocks(children, indentLevel + 1);
+        const childMd = renderBlocks(children, indentLevel + 1, options);
         rendered = [text ? prefixLines(text, indent) : '', childMd]
           .filter(Boolean)
           .join('\n');
@@ -419,4 +484,5 @@ const renderBlocks = (blocks: NotionBlockLike[], indentLevel: number): string =>
 /** Notion ブロック配列（ネスト含む）を Markdown 文字列へ変換する。 */
 export const convertNotionBlocksToMarkdown = (
   blocks: NotionBlockLike[],
-): string => renderBlocks(blocks, 0).trim();
+  options?: NotionBlocksToMarkdownOptions,
+): string => renderBlocks(blocks, 0, options).trim();

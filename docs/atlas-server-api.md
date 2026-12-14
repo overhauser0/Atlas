@@ -214,6 +214,17 @@ Routine の作成フィールド: `title`（必須）、`frequency`（`weekly` /
 
 Ticket は `POST /api/v1/paperless/:id/ticket` で発行し、`GET /paperless/view?ticket=...` に渡します。後者は API キー不要ですが、使用済み・期限切れ・無効な ticket は `403`、Paperless 上に文書がなければ `404` です。`file` がない場合は `400` です。
 
+## Media（ローカル画像ストレージ）
+
+`LOCAL` Piece 本文へ Markdown 埋め込みする画像（PNG / JPEG / WebP / GIF、既定上限 10MB）をローカルボリューム（`MEDIA_STORAGE_DIR`）と PostgreSQL（`media_assets`）で管理します。マジックバイト検証により許可フォーマット以外は `415`、サイズ超過は `413` を返します。
+
+| Method | Endpoint | 引数 | 成功レスポンス |
+|---|---|---|---|
+| `POST` | `/api/v1/media` | Multipart form: `file`（必須）, `localPieceId`（任意・UUID） | `201 { "media": { "id": string, "url": "/api/atlas/media/<id>", "original_filename": string, "mime_type": string, "size_bytes": number, "local_piece_id": string \| null, "created_at": string } }` |
+| `GET` | `/api/v1/media/:id` | Path: `id`（UUID） | 画像バイナリ（`Cache-Control: private, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`） |
+| `DELETE` | `/api/v1/media/:id` | Path: `id`（UUID） | `{ "success": true, "id": string }` |
+| `POST` | `/api/v1/media/cleanup` | JSON（任意）: `{ "dryRun"?: boolean (既定 true), "olderThanHours"?: number (既定 24) }` | `{ "dryRun": boolean, "olderThanHours": number, "candidates": MediaAsset[], "deletedCount": number }` |
+
 ## エラーについて
 
 - API キー未設定または不一致: `401 { "success": false, "error": "Unauthorized" }`

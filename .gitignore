@@ -46,3 +46,6 @@ yarn-error.log*
 
 # database (if using Prisma in the future)
 /app/generated/prisma
+
+# local media uploads
+uploads/

@@ -40,6 +40,10 @@ services:
       MCP_API_KEY: ${MCP_API_KEY:-}
       MCP_ALLOW_WRITE: ${MCP_ALLOW_WRITE:-false}
       ATLAS_PASSWORD: ${ATLAS_PASSWORD}
+      MEDIA_STORAGE_DIR: /app/uploads
+      MEDIA_MAX_FILE_SIZE_MB: ${MEDIA_MAX_FILE_SIZE_MB:-10}
+    volumes:
+      - ./uploads:/app/uploads
     ports:
       - '5675:5675'
     depends_on:

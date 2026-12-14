@@ -256,6 +256,14 @@ export const handleAtlasProxy = async (
   if (contentDisposition) {
     responseHeaders.set('Content-Disposition', contentDisposition);
   }
+  const contentLength = upstream.headers.get('content-length');
+  if (contentLength) {
+    responseHeaders.set('Content-Length', contentLength);
+  }
+  const xContentTypeOptions = upstream.headers.get('x-content-type-options');
+  if (xContentTypeOptions) {
+    responseHeaders.set('X-Content-Type-Options', xContentTypeOptions);
+  }
   const cacheControl = upstream.headers.get('cache-control');
   responseHeaders.set('Cache-Control', cacheControl || 'no-store');
 

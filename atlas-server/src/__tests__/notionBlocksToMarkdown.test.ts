@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  collectNotionFileImageBlocks,
   convertNotionBlocksToMarkdown,
   convertRichTextToMarkdown,
 } from '../utils/notionBlocksToMarkdown';
@@ -218,6 +219,83 @@ describe('notionBlocksToMarkdown', () => {
         '[Example Site](https://example.com)',
         '',
         '![Photo](https://example.com/pic.png)',
+      ].join('\n'),
+    );
+  });
+
+  it('collects only Notion file-type image blocks recursively and resolves image URLs', () => {
+    const fileImgBlock = {
+      id: 'img-file-1',
+      type: 'image',
+      image: {
+        type: 'file',
+        file: { url: 'https://s3.amazonaws.com/notion/temp-1.png' },
+        caption: [rt('Screenshot')],
+      },
+    };
+    const failedFileImgBlock = {
+      id: 'img-file-2',
+      type: 'image',
+      image: {
+        type: 'file',
+        file: { url: 'https://s3.amazonaws.com/notion/temp-2.png' },
+        caption: [rt('Broken')],
+      },
+    };
+    const externalImgBlock = {
+      id: 'img-ext-1',
+      type: 'image',
+      image: {
+        type: 'external',
+        external: { url: 'https://example.com/static.png' },
+        caption: [rt('External')],
+      },
+    };
+
+    const blocks = [
+      {
+        id: 'toggle-1',
+        type: 'toggle',
+        toggle: { rich_text: [rt('Section')] },
+        has_children: true,
+        children_blocks: [fileImgBlock, externalImgBlock],
+      },
+      failedFileImgBlock,
+    ];
+
+    const collected = collectNotionFileImageBlocks(blocks);
+    expect(collected).toHaveLength(2);
+    expect(collected[0]).toMatchObject({
+      block: fileImgBlock,
+      url: 'https://s3.amazonaws.com/notion/temp-1.png',
+      caption: 'Screenshot',
+    });
+    expect(collected[1]).toMatchObject({
+      block: failedFileImgBlock,
+      url: 'https://s3.amazonaws.com/notion/temp-2.png',
+      caption: 'Broken',
+    });
+
+    const md = convertNotionBlocksToMarkdown(blocks, {
+      resolveImageUrl: (block, rawUrl) => {
+        if (block === fileImgBlock) {
+          return '/api/atlas/media/550e8400-e29b-41d4-a716-446655440000';
+        }
+        if (block === failedFileImgBlock) {
+          return null;
+        }
+        return rawUrl;
+      },
+    });
+
+    expect(md).toBe(
+      [
+        '- Section',
+        '  ![Screenshot](/api/atlas/media/550e8400-e29b-41d4-a716-446655440000)',
+        '',
+        '  ![External](https://example.com/static.png)',
+        '',
+        '[画像取得失敗: Broken]',
       ].join('\n'),
     );
   });
