@@ -1,15 +1,35 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { PieceSourceSchema, PieceStatusSchema } from '../models/piece.model';
+import {
+  AppendPieceBlocksSchema,
+  PIECE_NOTE_MAX_LENGTH,
+  PieceSchema,
+  PieceSourceSchema,
+  PieceStatusSchema,
+  UpdatePieceRequestSchema,
+} from '../models/piece.model';
 import * as pieceService from '../services/piece.service';
 import * as syncService from '../services/sync.service';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?$/;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
 const PieceAreaSchema = z.enum(['Work', 'Life']);
 const PieceTypeSchema = z.enum(['Task', 'Note', 'Event', 'Memo']);
+
+const nullableDateSchema = z
+  .string()
+  .regex(DATE_PATTERN, 'Date must be YYYY-MM-DD')
+  .nullable()
+  .optional();
+
+const nullableTimeSchema = z
+  .string()
+  .regex(TIME_PATTERN, 'Time must be HH:mm or HH:mm:ss')
+  .nullable()
+  .optional();
 
 const toJsonTextResult = (payload: unknown) => ({
   content: [
@@ -29,6 +49,15 @@ const toErrorResult = (message: string) => ({
     },
   ],
 });
+
+const formatZodError = (error: z.ZodError) =>
+  error.issues
+    .map((issue) =>
+      issue.path.length > 0
+        ? `${issue.path.join('.')}: ${issue.message}`
+        : issue.message,
+    )
+    .join('; ');
 
 /** Read-only の Pieces 参照ツールを MCP サーバーへ登録する。 */
 export const registerPieceTools = (server: McpServer) => {
@@ -244,6 +273,260 @@ export const registerPieceTools = (server: McpServer) => {
     async () => {
       const lastSyncTime = await syncService.getLastSyncTime();
       return toJsonTextResult({ lastSyncTime });
+    },
+  );
+};
+
+/**
+ * Pieces の書き込みツール（作成・更新・Notion本文追記）を MCP サーバーへ登録する。
+ * `MCP_ALLOW_WRITE=true` のときのみ呼び出される（削除ツールは提供しない）。
+ */
+export const registerPieceWriteTools = (server: McpServer) => {
+  server.registerTool(
+    'create_piece',
+    {
+      title: 'Create Piece',
+      description:
+        'Create a new Atlas Piece in LOCAL DB or NOTION (defaults to LOCAL). Requires MCP_ALLOW_WRITE=true.',
+      inputSchema: {
+        title: z.string().min(1).describe('Piece title (required)'),
+        note: z
+          .string()
+          .max(PIECE_NOTE_MAX_LENGTH)
+          .nullable()
+          .optional()
+          .describe(`Short note (max ${PIECE_NOTE_MAX_LENGTH} characters)`),
+        status: PieceStatusSchema.optional().describe(
+          'Initial status (defaults to INBOX)',
+        ),
+        source: PieceSourceSchema.optional().describe(
+          'Storage target: LOCAL or NOTION (defaults to LOCAL)',
+        ),
+        area: PieceAreaSchema.optional().describe(
+          'Area: Work or Life (defaults to Work)',
+        ),
+        type: PieceTypeSchema.optional().describe(
+          'Piece type: Task, Note, Event, or Memo (defaults to Task)',
+        ),
+        start_date: nullableDateSchema.describe('Start date (YYYY-MM-DD or null)'),
+        start_time: nullableTimeSchema.describe('Start time (HH:mm[:ss] or null)'),
+        end_date: nullableDateSchema.describe('End date (YYYY-MM-DD or null)'),
+        end_time: nullableTimeSchema.describe('End time (HH:mm[:ss] or null)'),
+        topics: z.array(z.string()).optional().describe('Topic tags'),
+        flags: z.array(z.string()).optional().describe('Flag tags'),
+        fkw: z.array(z.string()).optional().describe('FKW tags'),
+        prefs: z.array(z.string()).optional().describe('Prefecture tags'),
+        url: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Optional HTTP(S) URL associated with the piece'),
+        parent_id: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Optional parent Piece ID'),
+        duration_minutes: z
+          .number()
+          .int()
+          .min(0)
+          .nullable()
+          .optional()
+          .describe('Duration in minutes (>= 0 or null)'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (args) => {
+      const validation = PieceSchema.safeParse({
+        ...args,
+        source: args.source ?? 'LOCAL',
+      });
+      if (!validation.success) {
+        return toErrorResult(
+          `Invalid piece payload: ${formatZodError(validation.error)}`,
+        );
+      }
+
+      const createdPiece = await pieceService.createNewPiece(validation.data);
+      return toJsonTextResult({ piece: createdPiece });
+    },
+  );
+
+  server.registerTool(
+    'update_piece',
+    {
+      title: 'Update Piece',
+      description:
+        'Partially update an existing Atlas Piece by ID (LOCAL or NOTION). Requires MCP_ALLOW_WRITE=true.',
+      inputSchema: {
+        id: z.string().min(1).describe('Piece ID to update'),
+        title: z.string().min(1).optional().describe('Updated title'),
+        note: z
+          .string()
+          .max(PIECE_NOTE_MAX_LENGTH)
+          .nullable()
+          .optional()
+          .describe(`Updated short note (max ${PIECE_NOTE_MAX_LENGTH} characters)`),
+        status: PieceStatusSchema.optional().describe('Updated status'),
+        area: PieceAreaSchema.optional().describe('Updated area (Work or Life)'),
+        type: PieceTypeSchema.optional().describe(
+          'Updated type (Task, Note, Event, or Memo)',
+        ),
+        start_date: nullableDateSchema.describe('Start date (YYYY-MM-DD or null)'),
+        start_time: nullableTimeSchema.describe('Start time (HH:mm[:ss] or null)'),
+        end_date: nullableDateSchema.describe('End date (YYYY-MM-DD or null)'),
+        end_time: nullableTimeSchema.describe('End time (HH:mm[:ss] or null)'),
+        topics: z.array(z.string()).optional().describe('Updated topic tags'),
+        flags: z.array(z.string()).optional().describe('Updated flag tags'),
+        fkw: z.array(z.string()).optional().describe('Updated FKW tags'),
+        prefs: z.array(z.string()).optional().describe('Updated prefecture tags'),
+        url: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Updated URL (or null / empty string to clear)'),
+        parent_id: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Updated parent Piece ID (or null to clear)'),
+        duration_minutes: z
+          .number()
+          .int()
+          .min(0)
+          .nullable()
+          .optional()
+          .describe(
+            'Absolute duration in minutes (mutually exclusive with duration_minutes_delta)',
+          ),
+        duration_minutes_delta: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            'Minutes to add to current duration_minutes (mutually exclusive with duration_minutes)',
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async ({ id, ...updates }) => {
+      const existingPiece = await pieceService.getPieceById(id);
+      if (!existingPiece) {
+        return toErrorResult(`Piece not found: ${id}`);
+      }
+
+      const validation = UpdatePieceRequestSchema.safeParse(updates);
+      if (!validation.success) {
+        return toErrorResult(
+          `Invalid update payload: ${formatZodError(validation.error)}`,
+        );
+      }
+
+      try {
+        const updatedPiece = await pieceService.updatePiece(id, validation.data);
+        await pieceService.checkSiblingTaskState(id);
+        return toJsonTextResult({ piece: updatedPiece });
+      } catch (error) {
+        if (error instanceof pieceService.PieceServiceError) {
+          return toErrorResult(error.message);
+        }
+        throw error;
+      }
+    },
+  );
+
+  server.registerTool(
+    'append_piece_blocks',
+    {
+      title: 'Append Piece Blocks',
+      description:
+        'Append Markdown or paragraph blocks to the end of a Notion-backed Piece body. Requires MCP_ALLOW_WRITE=true.',
+      inputSchema: {
+        id: z.string().min(1).describe('Notion Piece ID'),
+        markdown: z
+          .string()
+          .optional()
+          .describe(
+            'Markdown text to convert into Notion blocks and append (mutually exclusive with paragraphs)',
+          ),
+        paragraphs: z
+          .array(
+            z.object({
+              timestamp: z
+                .string()
+                .trim()
+                .max(40)
+                .optional()
+                .describe('Optional bold timestamp prefix'),
+              content: z.string().trim().min(1).describe('Paragraph body text'),
+            }),
+          )
+          .min(1)
+          .max(100)
+          .optional()
+          .describe(
+            'Paragraph blocks to append (mutually exclusive with markdown)',
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async ({ id, markdown, paragraphs }) => {
+      const hasMarkdown = markdown !== undefined;
+      const hasParagraphs = paragraphs !== undefined;
+
+      if (hasMarkdown === hasParagraphs) {
+        return toErrorResult(
+          'Specify exactly one of "markdown" or "paragraphs".',
+        );
+      }
+
+      const validation = AppendPieceBlocksSchema.safeParse(
+        hasMarkdown ? { markdown } : { paragraphs },
+      );
+      if (!validation.success) {
+        return toErrorResult(
+          `Invalid blocks payload: ${formatZodError(validation.error)}`,
+        );
+      }
+
+      try {
+        const blocks =
+          'markdown' in validation.data
+            ? await pieceService.appendPieceMarkdownBlocks(
+                id,
+                validation.data.markdown,
+              )
+            : await pieceService.appendPieceBlocks(
+                id,
+                validation.data.paragraphs,
+              );
+        return toJsonTextResult({
+          pieceId: id,
+          appendedCount: blocks.length,
+          blocks,
+        });
+      } catch (error) {
+        if (error instanceof pieceService.PieceServiceError) {
+          return toErrorResult(error.message);
+        }
+        throw error;
+      }
     },
   );
 };

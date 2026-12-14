@@ -2,9 +2,16 @@ import { Context, Hono } from 'hono';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { mcpAuthMiddleware } from './auth';
-import { registerPieceTools } from './pieces.tools';
+import { registerPieceTools, registerPieceWriteTools } from './pieces.tools';
 
-/** Atlas Read-only MCP サーバーのインスタンスを生成する。 */
+/**
+ * MCP 経由の書き込み操作を許可するかどうかを判定する。
+ * 環境変数 `MCP_ALLOW_WRITE` が `true`（大文字小文字無視）のときのみ有効。既定は `false`（Read-only）。
+ */
+export const isMcpWriteEnabled = (): boolean =>
+  process.env.MCP_ALLOW_WRITE?.trim().toLowerCase() === 'true';
+
+/** Atlas MCP サーバーのインスタンスを生成する。 */
 export const createAtlasMcpServer = () => {
   const server = new McpServer({
     name: 'atlas-server',
@@ -12,6 +19,10 @@ export const createAtlasMcpServer = () => {
   });
 
   registerPieceTools(server);
+
+  if (isMcpWriteEnabled()) {
+    registerPieceWriteTools(server);
+  }
 
   return server;
 };
