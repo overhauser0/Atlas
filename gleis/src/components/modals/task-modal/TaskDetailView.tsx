@@ -75,14 +75,6 @@ interface TaskDetailViewProps {
   isNoteTooLong: boolean;
   hasInvalidSchedule: boolean;
   isMovingNoteToBody: boolean;
-  noteEditorMode: MarkdownEditorMode;
-  setNoteEditorMode: (mode: MarkdownEditorMode) => void;
-  isFormattingNote: boolean;
-  detailNoteTextareaRef: React.RefObject<HTMLTextAreaElement>;
-  handleFormatDetailNote: () => Promise<void>;
-  handleSwitchDetailNoteToPreview: () => Promise<void>;
-  handleToggleDetailNoteChecklist: (lineIndex: number) => void;
-  handleInsertDetailNoteChecklist: () => void;
   bodyEditorMode: MarkdownEditorMode;
   setBodyEditorMode: (mode: MarkdownEditorMode) => void;
   isFormattingBody: boolean;
@@ -139,14 +131,6 @@ export default function TaskDetailView({
   isNoteTooLong,
   hasInvalidSchedule,
   isMovingNoteToBody,
-  noteEditorMode,
-  setNoteEditorMode,
-  isFormattingNote,
-  detailNoteTextareaRef,
-  handleFormatDetailNote,
-  handleSwitchDetailNoteToPreview,
-  handleToggleDetailNoteChecklist,
-  handleInsertDetailNoteChecklist,
   bodyEditorMode,
   setBodyEditorMode,
   isFormattingBody,
@@ -300,7 +284,8 @@ export default function TaskDetailView({
               onClick={() => void onSave()}
               disabled={
                 isMovingNoteToBody ||
-                isFormattingNote ||
+                isFormattingBody ||
+                isLoadingLocalBody ||
                 hasInvalidSchedule ||
                 isNoteTooLong
               }
@@ -465,13 +450,9 @@ export default function TaskDetailView({
               />
             </div>
 
-            {/* Right Pane: Note & Notion Body */}
+            {/* Right Pane: Note & Body */}
             <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto noir-scrollbar md:pr-1">
-              <section
-                className={`rounded-2xl border border-line bg-surface-faint p-5 md:p-6 flex flex-col gap-3 ${
-                  isExistingNotionPiece ? '' : 'flex-1'
-                }`}
-              >
+              <section className="rounded-2xl border border-line bg-surface-faint p-4 md:p-5 flex flex-col gap-2.5 shrink-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2">
                     <AlignLeft className="w-3.5 h-3.5 text-neon" />
@@ -494,69 +475,6 @@ export default function TaskDetailView({
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <div className="flex items-center bg-inset p-0.5 rounded-xl border border-line">
-                      <button
-                        type="button"
-                        onClick={() => setNoteEditorMode('edit')}
-                        disabled={isFormattingNote}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                          noteEditorMode === 'edit'
-                            ? 'bg-surface-strong text-fg'
-                            : 'text-fg-muted hover:text-fg-secondary'
-                        }`}
-                        title="編集モード"
-                      >
-                        <PenLine className="w-3 h-3" />
-                        <span className="hidden sm:inline">Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleSwitchDetailNoteToPreview()}
-                        disabled={isFormattingNote}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                          noteEditorMode === 'preview'
-                            ? 'bg-neon/20 text-neon'
-                            : 'text-fg-muted hover:text-fg-secondary'
-                        }`}
-                        title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span className="hidden sm:inline">Preview</span>
-                      </button>
-                    </div>
-
-                    {noteEditorMode === 'edit' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleInsertDetailNoteChecklist}
-                          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors"
-                          title="チェックリスト行を挿入 (- [ ])"
-                          aria-label="チェックリスト行を挿入"
-                        >
-                          <ListTodo className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleFormatDetailNote()}
-                          disabled={
-                            isFormattingNote ||
-                            isMovingNoteToBody ||
-                            !editForm.note.trim()
-                          }
-                          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
-                          title="Markdown を整形 (Prettier)"
-                          aria-label="Markdown を整形"
-                        >
-                          <Sparkles
-                            className={`w-3.5 h-3.5 ${
-                              isFormattingNote ? 'animate-pulse text-neon' : ''
-                            }`}
-                          />
-                        </button>
-                      </>
-                    )}
-
                     {(isExistingNotionPiece || editForm.source === 'LOCAL') &&
                       editForm.note.trim() && (
                         <button
@@ -564,7 +482,6 @@ export default function TaskDetailView({
                           onClick={() => void handleMoveNoteToBody()}
                           disabled={
                             isMovingNoteToBody ||
-                            isFormattingNote ||
                             isFormattingBody ||
                             isLoadingLocalBody
                           }
@@ -585,41 +502,20 @@ export default function TaskDetailView({
                       )}
                   </div>
                 </div>
-                {noteEditorMode === 'edit' ? (
-                  <textarea
-                    ref={detailNoteTextareaRef}
-                    id="gleis-detail-note-textarea"
-                    value={editForm.note}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, note: e.target.value })
-                    }
-                    placeholder="Add a note... (- [ ] でチェックリスト作成)"
-                    className={`w-full rounded-xl border bg-inset p-3.5 text-sm md:text-base leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar ${
-                      isNoteTooLong
-                        ? 'border-red-500/60 focus:border-red-400'
-                        : 'border-line focus:border-neon'
-                    } ${
-                      isExistingNotionPiece || editForm.source === 'LOCAL'
-                        ? 'min-h-[140px] resize-y'
-                        : 'flex-1 min-h-[300px] resize-y md:resize-none'
-                    }`}
-                  />
-                ) : (
-                  <div
-                    className={`w-full rounded-xl border bg-inset p-3.5 overflow-y-auto noir-scrollbar ${
-                      isNoteTooLong ? 'border-red-500/60' : 'border-line'
-                    } ${
-                      isExistingNotionPiece || editForm.source === 'LOCAL'
-                        ? 'min-h-[140px] max-h-[320px]'
-                        : 'flex-1 min-h-[300px]'
-                    }`}
-                  >
-                    <MarkdownPreview
-                      content={editForm.note}
-                      onToggleChecklist={handleToggleDetailNoteChecklist}
-                    />
-                  </div>
-                )}
+                <textarea
+                  id="gleis-detail-note-textarea"
+                  rows={2}
+                  value={editForm.note}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, note: e.target.value })
+                  }
+                  placeholder="Add a note..."
+                  className={`w-full resize-y rounded-xl border bg-inset px-3.5 py-2.5 text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar ${
+                    isNoteTooLong
+                      ? 'border-red-500/60 focus:border-red-400'
+                      : 'border-line focus:border-neon'
+                  }`}
+                />
                 {isNoteTooLong && (
                   <p role="alert" className="text-xs text-status-danger">
                     メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。

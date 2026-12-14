@@ -279,7 +279,6 @@ export default function DetailModal({
     { ref: moreMenuRef, onOutside: () => setIsMoreMenuOpen(false) },
   ]);
 
-  const startDateKey = formData.start_date?.slice(0, 10) || null;
   const startTimeInput = normalizeTimeForInput(formData.start_time);
   const { isInvalid: hasInvalidSchedule } = getScheduleRangeValidation({
     start_date: formData.start_date,
@@ -1168,7 +1167,6 @@ export default function DetailModal({
           hasInvalidSchedule={hasInvalidSchedule}
           noteLength={noteLength}
           isNoteTooLong={isNoteTooLong}
-          startDateKey={startDateKey}
           shareActions={shareActions}
           isShareMenuOpen={isShareMenuOpen}
           setIsShareMenuOpen={setIsShareMenuOpen}

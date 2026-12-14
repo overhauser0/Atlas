@@ -60,7 +60,6 @@ interface DetailFullscreenViewProps {
   hasInvalidSchedule: boolean;
   noteLength: number;
   isNoteTooLong: boolean;
-  startDateKey: string | null;
   shareActions: PieceShareAction[];
   isShareMenuOpen: boolean;
   setIsShareMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -112,7 +111,6 @@ export default function DetailFullscreenView({
   hasInvalidSchedule,
   noteLength,
   isNoteTooLong,
-  startDateKey,
   shareActions,
   isShareMenuOpen,
   setIsShareMenuOpen,
@@ -200,15 +198,6 @@ export default function DetailFullscreenView({
     ) : (
       <Calendar />
     );
-
-  const isSavedPiece = Boolean(
-    item?.id && (formData.source === 'NOTION' || formData.source === 'LOCAL'),
-  );
-  const hasFullscreenSubSections =
-    isExistingNotionPiece ||
-    formData.source === 'LOCAL' ||
-    isSavedPiece ||
-    Boolean(startDateKey && !hasInvalidSchedule);
 
   return (
     <div
@@ -380,13 +369,9 @@ export default function DetailFullscreenView({
               </section>
             </div>
 
-            {/* 右ペイン：Note・Immich 写真・未消化 Spark・Notion 本文 */}
+            {/* 右ペイン：Note・Immich 写真・未消化 Spark・本文 */}
             <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto trails-scrollbar md:pr-1">
-              <section
-                className={`bg-white rounded-3xl border border-gray-100 p-5 md:p-6 shadow-sm flex flex-col gap-3 ${
-                  hasFullscreenSubSections ? '' : 'flex-1'
-                }`}
-              >
+              <section className="bg-white rounded-3xl border border-gray-100 p-4 md:p-5 shadow-sm flex flex-col gap-2.5 shrink-0">
                 <div className="flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-1.5">
                     <AlignLeft className="w-3.5 h-3.5 text-primary-500" />
@@ -436,19 +421,16 @@ export default function DetailFullscreenView({
                 </div>
                 <textarea
                   id="detail-note-textarea"
+                  rows={2}
                   value={formData.note || ''}
                   onChange={(e) =>
                     setFormData({ ...formData, note: e.target.value })
                   }
                   placeholder="Add a note..."
-                  className={`w-full rounded-2xl border bg-gray-50/60 p-3.5 text-sm md:text-base leading-relaxed text-gray-800 placeholder:text-gray-400 focus:bg-white focus:outline-none trails-scrollbar ${
+                  className={`w-full resize-y rounded-2xl border bg-gray-50/60 px-3.5 py-2.5 text-sm leading-relaxed text-gray-800 placeholder:text-gray-400 focus:bg-white focus:outline-none trails-scrollbar ${
                     isNoteTooLong
                       ? 'border-red-300 focus:border-red-400'
                       : 'border-gray-100 focus:border-primary-300'
-                  } ${
-                    hasFullscreenSubSections
-                      ? 'min-h-[140px] resize-y'
-                      : 'flex-1 min-h-[300px] resize-y md:resize-none'
                   }`}
                 />
                 {isNoteTooLong && (
@@ -490,7 +472,7 @@ export default function DetailFullscreenView({
                       onAppendLocalParagraphs={onAppendLocalSparks}
                     />
                   )}
-                  <section className="bg-white rounded-3xl border border-gray-100 p-5 md:p-6 shadow-sm flex flex-col gap-3">
+                  <section className="bg-white rounded-3xl border border-gray-100 p-5 md:p-6 shadow-sm flex flex-col gap-3 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <FileText className="w-3.5 h-3.5 text-primary-500" />

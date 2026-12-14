@@ -208,26 +208,6 @@ export default function TaskModal({
   });
 
   const {
-    editorMode: noteEditorMode,
-    setEditorMode: setNoteEditorMode,
-    isFormatting: isFormattingNote,
-    textareaRef: detailNoteTextareaRef,
-    handleFormatMarkdown: handleFormatDetailNote,
-    handleSwitchToPreview: handleSwitchDetailNoteToPreview,
-    handleToggleChecklist: handleToggleDetailNoteChecklist,
-    handleInsertChecklist: handleInsertDetailNoteChecklist,
-    resetEditor: resetNoteEditor,
-  } = useMarkdownEditor({
-    value: editForm.note,
-    onChange: (nextNote) => setEditForm((prev) => ({ ...prev, note: nextNote })),
-    onChangeFromSnapshot: (snapshot, formatted) =>
-      setEditForm((prev) =>
-        prev.note === snapshot ? { ...prev, note: formatted } : prev,
-      ),
-    addToast,
-  });
-
-  const {
     editorMode: bodyEditorMode,
     setEditorMode: setBodyEditorMode,
     isFormatting: isFormattingBody,
@@ -288,7 +268,6 @@ export default function TaskModal({
     setIsMovingNoteToBody(false);
     resetNotionBlocks();
     resetLocalBody();
-    resetNoteEditor('edit');
     resetBodyEditor('edit');
   }, [
     isOpen,
@@ -296,7 +275,6 @@ export default function TaskModal({
     task,
     resetNotionBlocks,
     resetLocalBody,
-    resetNoteEditor,
     resetBodyEditor,
   ]);
 
@@ -327,7 +305,6 @@ export default function TaskModal({
     if (
       hasInvalidSchedule ||
       isMovingNoteToBody ||
-      isFormattingNote ||
       isFormattingBody ||
       isLoadingLocalBody
     ) {
@@ -407,7 +384,6 @@ export default function TaskModal({
       if (!isExistingLocalPiece) {
         const nextBody = appendMarkdownBody(editForm.body, noteToMove);
         setEditForm((prev) => ({ ...prev, note: '', body: nextBody }));
-        setNoteEditorMode('edit');
         triggerHaptics(10);
         addToast('Note を本文（Body）へ移動しました', 'info');
         return;
@@ -465,7 +441,6 @@ export default function TaskModal({
 
         setEditForm((prev) => ({ ...prev, note: '', body: nextBody }));
         markLocalBodySynced(nextBody);
-        setNoteEditorMode('edit');
         onSuccess();
         triggerHaptics(10);
         addToast('Note を本文（Body）へ移動しました', 'info');
@@ -516,7 +491,6 @@ export default function TaskModal({
       }
 
       setEditForm((prev) => ({ ...prev, note: '' }));
-      setNoteEditorMode('edit');
       onSuccess();
       await loadNotionBlocks(editForm.id);
       triggerHaptics(10);
@@ -906,14 +880,6 @@ export default function TaskModal({
         isNoteTooLong={isNoteTooLong}
         hasInvalidSchedule={hasInvalidSchedule}
         isMovingNoteToBody={isMovingNoteToBody}
-        noteEditorMode={noteEditorMode}
-        setNoteEditorMode={setNoteEditorMode}
-        isFormattingNote={isFormattingNote}
-        detailNoteTextareaRef={detailNoteTextareaRef}
-        handleFormatDetailNote={handleFormatDetailNote}
-        handleSwitchDetailNoteToPreview={handleSwitchDetailNoteToPreview}
-        handleToggleDetailNoteChecklist={handleToggleDetailNoteChecklist}
-        handleInsertDetailNoteChecklist={handleInsertDetailNoteChecklist}
         bodyEditorMode={bodyEditorMode}
         setBodyEditorMode={setBodyEditorMode}
         isFormattingBody={isFormattingBody}
