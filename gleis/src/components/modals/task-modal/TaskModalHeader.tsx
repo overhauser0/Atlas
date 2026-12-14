@@ -34,6 +34,7 @@ interface TaskModalHeaderProps {
   onOpenPresetModal: () => void;
   onDelete: () => void;
   onPromote: () => void;
+  onDemote: () => void;
   onDuplicate: () => void;
 }
 
@@ -59,6 +60,7 @@ export default function TaskModalHeader({
   onOpenPresetModal,
   onDelete,
   onPromote,
+  onDemote,
   onDuplicate,
 }: TaskModalHeaderProps) {
   const isEditingExistingTask = internalMode === 'edit' && Boolean(task?.id);
@@ -108,6 +110,7 @@ export default function TaskModalHeader({
           onOpenParentSelector={onOpenParentSelector}
           onOpenPresetModal={onOpenPresetModal}
           onPromote={onPromote}
+          onDemote={onDemote}
           onDelete={onDelete}
           iconClassName="w-5 h-5"
         />

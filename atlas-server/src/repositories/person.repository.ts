@@ -147,3 +147,19 @@ export const migrateLocalPieceLinksToNotion = async (
     .returning('id')
     .execute();
 };
+
+/** Notion Piece に紐づく person_pieces の参照先をローカル Piece へ付け替える。 */
+export const migrateNotionPieceLinksToLocal = async (
+  notionPieceId: string,
+  localPieceId: string,
+) => {
+  return await db
+    .updateTable('person_pieces')
+    .set({
+      notion_piece_id: null,
+      local_piece_id: localPieceId,
+    })
+    .where('notion_piece_id', '=', notionPieceId)
+    .returning('id')
+    .execute();
+};

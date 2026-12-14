@@ -164,6 +164,30 @@ export const promotePiece = async (c: Context) => {
   return c.json({ pieces: notionData || [] }, 200);
 };
 
+export const demotePiece = async (c: Context) => {
+  const id = c.req.param('id');
+  if (!id) return c.json({ message: 'Piece ID is required' }, 400);
+
+  const cachedPiece = await pieceService.getPieceById(id);
+  if (!cachedPiece || cachedPiece.source !== 'NOTION') {
+    return c.json({ message: 'Notion piece not found' }, 404);
+  }
+
+  const validation = PieceSchema.safeParse(cachedPiece);
+  if (!validation.success) {
+    return c.json(
+      {
+        message: 'Data validation failed',
+        errors: validation.error.format(),
+      },
+      400,
+    );
+  }
+
+  const localPiece = await pieceService.demoteNotionPiece(id, validation.data);
+  return c.json({ piece: localPiece }, 200);
+};
+
 // ==========================================
 // 2. Specific Operations (Blocks, Reschedule)
 // ==========================================

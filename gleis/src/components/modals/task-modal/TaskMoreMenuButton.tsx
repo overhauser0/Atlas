@@ -7,6 +7,7 @@ import {
   Flame,
   FolderKanban,
   MoreHorizontal,
+  SquareArrowDown,
   SquareArrowUp,
   Trash2,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ interface TaskMoreMenuButtonProps {
   onOpenParentSelector: () => void;
   onOpenPresetModal: () => void;
   onPromote: () => void;
+  onDemote: () => void;
   onDelete: () => void;
   iconClassName?: string;
 }
@@ -37,6 +39,7 @@ export default function TaskMoreMenuButton({
   onOpenParentSelector,
   onOpenPresetModal,
   onPromote,
+  onDemote,
   onDelete,
   iconClassName = 'w-5 h-5',
 }: TaskMoreMenuButtonProps) {
@@ -57,7 +60,7 @@ export default function TaskMoreMenuButton({
       {isOpen && (
         <div
           role="menu"
-          className="noir-subglass absolute right-0 w-48 z-60 mt-2 py-1.5 rounded-xl"
+          className="noir-subglass absolute right-0 w-52 z-60 mt-2 py-1.5 rounded-xl"
         >
           <button
             type="button"
@@ -116,10 +119,25 @@ export default function TaskMoreMenuButton({
                 onPromote();
               }}
               className="w-full text-left px-4 py-3 text-sm text-status-success hover:bg-surface-hover flex items-center gap-3 transition-colors border-t border-line-subtle"
-              title="Notionに昇格 (Ctrl+P)"
+              title="Notionへエクスポート (Ctrl+P)"
             >
               <SquareArrowUp className="w-4 h-4" />
-              Notionに昇格
+              Notionへエクスポート
+            </button>
+          )}
+          {source === 'NOTION' && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onCloseMenu();
+                onDemote();
+              }}
+              className="w-full text-left px-4 py-3 text-sm text-status-success hover:bg-surface-hover flex items-center gap-3 transition-colors border-t border-line-subtle"
+              title="ローカルへインポート (Ctrl+P)"
+            >
+              <SquareArrowDown className="w-4 h-4" />
+              ローカルへインポート
             </button>
           )}
           <button

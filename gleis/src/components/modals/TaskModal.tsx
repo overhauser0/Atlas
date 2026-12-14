@@ -570,9 +570,15 @@ export default function TaskModal({
     if (!task?.id) return;
     if (
       !(await confirm(
-        'タスク昇格確認',
-        <>タスクをNotionに昇格させますか？</>,
-        '昇格する',
+        'Notionへエクスポート',
+        <>
+          このタスクをNotionへエクスポートしますか？
+          <br />
+          <span className="text-xs text-fg-muted">
+            （本文もNotionへ移行され、元のローカルタスクは削除されます）
+          </span>
+        </>,
+        'エクスポート',
         'キャンセル',
       ))
     )
@@ -592,11 +598,53 @@ export default function TaskModal({
           errorData.message || `Server Error: ${response.status}`,
         );
       }
-      addToast('タスクを昇格させました', 'info');
+      addToast('Notionへエクスポートしました', 'info');
       onSuccess();
     } catch (e) {
       console.warn(e);
-      addToast('タスクの昇格に失敗しました', 'alert');
+      addToast('Notionへのエクスポートに失敗しました', 'alert');
+    } finally {
+      onSyncEnd();
+    }
+  };
+
+  const handleDemote = async () => {
+    if (!task?.id || editForm.source !== 'NOTION') return;
+    if (
+      !(await confirm(
+        'ローカルへインポート',
+        <>
+          このタスクをローカルへインポートしますか？
+          <br />
+          <span className="text-xs text-fg-muted">
+            （Notion本文をMarkdownとして取り込み、元のNotionページはアーカイブされます）
+          </span>
+        </>,
+        'インポート',
+        'キャンセル',
+      ))
+    )
+      return;
+
+    onSyncStart();
+
+    try {
+      const response = await atlasFetch(`/pieces/${task.id}/demote`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const errorData: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        throw new Error(
+          errorData.message || `Server Error: ${response.status}`,
+        );
+      }
+      addToast('ローカルへインポートしました', 'info');
+      onSuccess();
+    } catch (e) {
+      console.warn(e);
+      addToast('ローカルへのインポートに失敗しました', 'alert');
     } finally {
       onSyncEnd();
     }
@@ -668,12 +716,12 @@ export default function TaskModal({
 
       if (cmdOrCtrl && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        if (
-          editForm.source === 'LOCAL' &&
-          internalMode === 'edit' &&
-          task?.id
-        ) {
-          void handlePromote();
+        if (internalMode === 'edit' && task?.id) {
+          if (editForm.source === 'LOCAL') {
+            void handlePromote();
+          } else if (editForm.source === 'NOTION') {
+            void handleDemote();
+          }
         }
         return;
       }
@@ -900,6 +948,7 @@ export default function TaskModal({
         onOpenParentSelector={() => setIsParentSelectorOpen(true)}
         onOpenPresetModal={() => setIsTaskPresetModalOpen(true)}
         onPromote={handlePromote}
+        onDemote={handleDemote}
         onDelete={handleDelete}
         renderStatusSelect={renderStatusSelect}
         sharedSubModals={sharedSubModals}
@@ -950,6 +999,7 @@ export default function TaskModal({
           onOpenPresetModal={() => setIsTaskPresetModalOpen(true)}
           onDelete={() => void handleDelete()}
           onPromote={() => void handlePromote()}
+          onDemote={() => void handleDemote()}
           onDuplicate={handleDuplicate}
         />
 

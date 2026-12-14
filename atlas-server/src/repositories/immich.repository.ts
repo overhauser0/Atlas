@@ -129,3 +129,37 @@ export const deletePieceImmichAlbum = async (
 
   return deleted !== undefined;
 };
+
+/** ローカル Piece に紐づく Immich アルバムを Notion Piece へ付け替える。 */
+export const migrateLocalPieceAlbumToNotion = async (
+  localPieceId: string,
+  notionPieceId: string,
+) => {
+  return await db
+    .updateTable('piece_immich_albums')
+    .set({
+      notion_piece_id: notionPieceId,
+      local_piece_id: null,
+      updated_at: new Date(),
+    })
+    .where('local_piece_id', '=', localPieceId)
+    .returning('id')
+    .execute();
+};
+
+/** Notion Piece に紐づく Immich アルバムをローカル Piece へ付け替える。 */
+export const migrateNotionPieceAlbumToLocal = async (
+  notionPieceId: string,
+  localPieceId: string,
+) => {
+  return await db
+    .updateTable('piece_immich_albums')
+    .set({
+      notion_piece_id: null,
+      local_piece_id: localPieceId,
+      updated_at: new Date(),
+    })
+    .where('notion_piece_id', '=', notionPieceId)
+    .returning('id')
+    .execute();
+};

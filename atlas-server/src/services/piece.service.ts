@@ -10,11 +10,13 @@ import {
 import * as notionRepository from '../repositories/notion.repository';
 import * as pieceRepository from '../repositories/piece.repository';
 import * as personRepository from '../repositories/person.repository';
+import * as immichRepository from '../repositories/immich.repository';
 import * as notificationService from './notification.service';
 import { syncNotionToLocal } from './sync.service';
 import { getCalendarDateKey } from '@atlas/shared/date';
 import { formatParagraphsAsMarkdown } from '@atlas/shared/domain';
 import { convertMarkdownToNotionBlocks } from '../utils/markdownToNotionBlocks';
+import { convertNotionBlocksToMarkdown } from '../utils/notionBlocksToMarkdown';
 import { broadcastEvent } from '../utils/ws-events';
 
 import { AppError } from '../utils/app-error';
@@ -365,8 +367,11 @@ export async function checkSiblingTaskState(childId: string): Promise<boolean> {
   return await checkSiblingTaskStateByParentId(childTask?.parent_id);
 }
 
+const NOTION_IMPORT_BLOCK_DEPTH = 5;
+
 /**
- * ローカル Piece を Notion へ昇格させ、本文・人物紐付け・子タスクの parent_id を移行する。
+ * ローカル Piece を Notion へエクスポート（昇格）させ、
+ * 本文・人物紐付け・Immich アルバム紐付け・子タスクの parent_id を移行する。
  */
 export async function promoteLocalPiece(localId: string, localPiece: Piece) {
   const notionPiece = await createNewPiece({
@@ -387,12 +392,16 @@ export async function promoteLocalPiece(localId: string, localPiece: Piece) {
     }
   }
 
-  // ローカル削除の ON DELETE CASCADE で人物紐付けや親子関係が消えないよう先に付け替える
+  // ローカル削除の ON DELETE CASCADE で人物紐付けや Immich アルバムが消えないよう先に付け替える
   const migratedPersonLinks =
     await personRepository.migrateLocalPieceLinksToNotion(
       localId,
       notionPiece.id,
     );
+  await immichRepository.migrateLocalPieceAlbumToNotion(
+    localId,
+    notionPiece.id,
+  );
 
   const reboundChildren = await pieceRepository.rebindParentId(
     localId,
@@ -411,6 +420,58 @@ export async function promoteLocalPiece(localId: string, localPiece: Piece) {
   }
 
   return notionPiece;
+}
+
+/**
+ * Notion Piece をローカルへインポート（降格）させ、
+ * 本文ブロック（Markdown 変換）・人物紐付け・Immich アルバム紐付け・子タスクの parent_id を移行し、
+ * 元の Notion ページをアーカイブしてキャッシュを削除する。
+ */
+export async function demoteNotionPiece(notionId: string, notionPiece: Piece) {
+  const blocks = await notionRepository.getPageBlocks(
+    notionId,
+    NOTION_IMPORT_BLOCK_DEPTH,
+  );
+  const body = convertNotionBlocksToMarkdown(blocks);
+
+  const { id: _id, source: _source, ...dbPiece } = notionPiece;
+  const localPiece = await pieceRepository.insertLocalPiece({
+    ...dbPiece,
+    body,
+  });
+
+  if (!localPiece?.id) {
+    throw new Error('Failed to create local piece during demotion');
+  }
+
+  // Notion キャッシュ削除の ON DELETE CASCADE で人物紐付けや Immich アルバムが消えないよう先に付け替える
+  const migratedPersonLinks =
+    await personRepository.migrateNotionPieceLinksToLocal(
+      notionId,
+      localPiece.id,
+    );
+  await immichRepository.migrateNotionPieceAlbumToLocal(
+    notionId,
+    localPiece.id,
+  );
+
+  const reboundChildren = await pieceRepository.rebindParentId(
+    notionId,
+    localPiece.id,
+  );
+  for (const notionChildId of reboundChildren.notionIds) {
+    await notionRepository.updatePiecePage(notionChildId, {
+      parent_id: localPiece.id,
+    });
+  }
+
+  await deletePiece(notionId);
+
+  if (migratedPersonLinks.length > 0) {
+    broadcastEvent('REFRESH_PEOPLE');
+  }
+
+  return localPiece;
 }
 
 /**

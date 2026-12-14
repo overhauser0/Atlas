@@ -17,6 +17,8 @@ import {
   Maximize2,
   Clock,
   UsersRound,
+  SquareArrowDown,
+  SquareArrowUp,
 } from 'lucide-react';
 import { LifeItem, Person } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
@@ -38,6 +40,7 @@ import {
 import type { AtlasDevice } from '@atlas/shared/device';
 import { buildPieceShareActions } from '@atlas/shared/share';
 import { useClickOutside } from '@atlas/shared/hooks/useClickOutside';
+import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import { useNotionBlocks } from '@atlas/shared/hooks/useNotionBlocks';
 import { useLocalPieceBody } from '@atlas/shared/hooks/useLocalPieceBody';
 import { formatPersonName } from '@/utils/person';
@@ -45,6 +48,7 @@ import { getStatusColor } from '@/utils/piece';
 import { normalizePref } from '@/utils/prefecture';
 import ShareMenuButton from '@/components/ui/ShareMenuButton';
 import { useToast } from '@/components/ui/Toast';
+import ConfirmModal from './ConfirmModal';
 import DetailFullscreenView from './detail-modal/DetailFullscreenView';
 
 const STATUSES = ['INBOX', 'Waiting', 'Going', 'Done'];
@@ -83,6 +87,7 @@ export default function DetailModal({
   onSendToDevice,
 }: Props) {
   const { addToast } = useToast();
+  const { confirm, confirmProps } = useConfirm();
 
   const [formData, setFormData] = useState<LifeItem>({
     id: '',
@@ -108,6 +113,7 @@ export default function DetailModal({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isTransferring, setIsTransferring] = useState(false);
   const [isUrlInputOpen, setIsUrlInputOpen] = useState(false);
   const [linkedPeople, setLinkedPeople] = useState<LinkedPerson[]>([]);
   const [availablePeople, setAvailablePeople] = useState<Person[]>([]);
@@ -556,6 +562,92 @@ export default function DetailModal({
     }
   };
 
+  const handleExportToNotion = async () => {
+    if (!item?.id || formData.source !== 'LOCAL' || isTransferring) return;
+    if (
+      !(await confirm(
+        'Notionへエクスポート',
+        <>
+          このアイテムをNotionへエクスポートしますか？
+          <br />
+          <span className="text-xs text-gray-500">
+            （本文もNotionへ移行され、元のローカルデータは削除されます）
+          </span>
+        </>,
+        'エクスポート',
+        'キャンセル',
+      ))
+    ) {
+      return;
+    }
+
+    setIsTransferring(true);
+    try {
+      const response = await atlasFetch(`/pieces/${item.id}/promote`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const errorData: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        throw new Error(
+          errorData.message || `Server Error: ${response.status}`,
+        );
+      }
+      await onSaved?.();
+      addToast('Notionへエクスポートしました', 'info');
+      onClose();
+    } catch (error) {
+      console.error('Export to Notion failed', error);
+      addToast('Notionへのエクスポートに失敗しました', 'alert');
+    } finally {
+      setIsTransferring(false);
+    }
+  };
+
+  const handleImportToLocal = async () => {
+    if (!item?.id || formData.source !== 'NOTION' || isTransferring) return;
+    if (
+      !(await confirm(
+        'ローカルへインポート',
+        <>
+          このアイテムをローカルへインポートしますか？
+          <br />
+          <span className="text-xs text-gray-500">
+            （Notion本文をMarkdownとして取り込み、元のNotionページはアーカイブされます）
+          </span>
+        </>,
+        'インポート',
+        'キャンセル',
+      ))
+    ) {
+      return;
+    }
+
+    setIsTransferring(true);
+    try {
+      const response = await atlasFetch(`/pieces/${item.id}/demote`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const errorData: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        throw new Error(
+          errorData.message || `Server Error: ${response.status}`,
+        );
+      }
+      await onSaved?.();
+      addToast('ローカルへインポートしました', 'info');
+      onClose();
+    } catch (error) {
+      console.error('Import to Local failed', error);
+      addToast('ローカルへのインポートに失敗しました', 'alert');
+    } finally {
+      setIsTransferring(false);
+    }
+  };
+
   const handleOpenPeoplePicker = async () => {
     setIsPeoplePickerOpen(true);
     setPeopleError('');
@@ -679,7 +771,7 @@ export default function DetailModal({
   // ショートカットキー
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
+      if (!isOpen || confirmProps.isOpen) return;
 
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
@@ -714,6 +806,7 @@ export default function DetailModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isOpen,
+    confirmProps.isOpen,
     onClose,
     handleSave,
     isShareMenuOpen,
@@ -743,17 +836,55 @@ export default function DetailModal({
         {isMoreMenuOpen && (
           <div
             role="menu"
-            className="absolute right-0 top-full mt-2 z-30 w-40 rounded-xl border border-gray-100 bg-white py-1.5 shadow-xl"
+            className="absolute right-0 top-full mt-2 z-30 w-52 rounded-xl border border-gray-100 bg-white py-1.5 shadow-xl"
           >
+            {formData.source === 'LOCAL' && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isTransferring || isDeleting || isSaving}
+                onClick={() => {
+                  setIsMoreMenuOpen(false);
+                  void handleExportToNotion();
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50 disabled:opacity-50"
+              >
+                {isTransferring ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <SquareArrowUp className="h-4 w-4" />
+                )}
+                Notionへエクスポート
+              </button>
+            )}
+            {formData.source === 'NOTION' && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isTransferring || isDeleting || isSaving}
+                onClick={() => {
+                  setIsMoreMenuOpen(false);
+                  void handleImportToLocal();
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50 disabled:opacity-50"
+              >
+                {isTransferring ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <SquareArrowDown className="h-4 w-4" />
+                )}
+                ローカルへインポート
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
-              disabled={isDeleting}
+              disabled={isDeleting || isTransferring}
               onClick={() => {
                 setIsMoreMenuOpen(false);
                 void handleDelete();
               }}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+              className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
             >
               {isDeleting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1017,56 +1148,59 @@ export default function DetailModal({
   // ============================================================================
   if (isFullscreen) {
     return (
-      <DetailFullscreenView
-        isVisible={isVisible}
-        item={item}
-        formData={formData}
-        setFormData={setFormData}
-        isPiece={isPiece}
-        isSaveBtnNeeds={isSaveBtnNeeds}
-        isSaving={isSaving}
-        isDeleting={isDeleting}
-        isExistingNotionPiece={isExistingNotionPiece}
-        isExistingLocalPiece={isExistingLocalPiece}
-        isLoadingLocalBody={isLoadingLocalBody}
-        localBodyError={localBodyError}
-        onRefreshLocalBody={() => void loadLocalBody(formData.id)}
-        onAppendLocalSparks={handleAppendLocalSparks}
-        isMovingNoteToBody={isMovingNoteToBody}
-        hasInvalidSchedule={hasInvalidSchedule}
-        noteLength={noteLength}
-        isNoteTooLong={isNoteTooLong}
-        startDateKey={startDateKey}
-        shareActions={shareActions}
-        isShareMenuOpen={isShareMenuOpen}
-        setIsShareMenuOpen={setIsShareMenuOpen}
-        shareMenuRef={shareMenuRef}
-        setIsMoreMenuOpen={setIsMoreMenuOpen}
-        setIsStatusMenuOpen={setIsStatusMenuOpen}
-        onExitFullscreen={() => {
-          setIsShareMenuOpen(false);
-          setIsMoreMenuOpen(false);
-          setIsFullscreen(false);
-        }}
-        onClose={onClose}
-        onSave={handleSave}
-        onSendToPC={onSendToPC}
-        onSendToDevice={onSendToDevice}
-        onMoveNoteToBody={handleMoveNoteToBody}
-        linkedPeople={linkedPeople}
-        onLinkPerson={linkPersonToPiece}
-        onAddSuggestedPrefs={handleAddSuggestedPrefs}
-        notionBlocks={notionBlocks}
-        isLoadingBlocks={isLoadingBlocks}
-        blocksError={blocksError}
-        onRefreshBlocks={() => void loadNotionBlocks(formData.id)}
-        onBlocksAppended={handleBlocksAppended}
-        renderMoreMenu={renderMoreMenu}
-        renderSourceToggle={renderSourceToggle}
-        renderStatusSelect={renderStatusSelect}
-        renderUrlField={renderUrlField}
-        renderPeopleSection={renderPeopleSection}
-      />
+      <>
+        <DetailFullscreenView
+          isVisible={isVisible}
+          item={item}
+          formData={formData}
+          setFormData={setFormData}
+          isPiece={isPiece}
+          isSaveBtnNeeds={isSaveBtnNeeds}
+          isSaving={isSaving}
+          isDeleting={isDeleting || isTransferring}
+          isExistingNotionPiece={isExistingNotionPiece}
+          isExistingLocalPiece={isExistingLocalPiece}
+          isLoadingLocalBody={isLoadingLocalBody}
+          localBodyError={localBodyError}
+          onRefreshLocalBody={() => void loadLocalBody(formData.id)}
+          onAppendLocalSparks={handleAppendLocalSparks}
+          isMovingNoteToBody={isMovingNoteToBody}
+          hasInvalidSchedule={hasInvalidSchedule}
+          noteLength={noteLength}
+          isNoteTooLong={isNoteTooLong}
+          startDateKey={startDateKey}
+          shareActions={shareActions}
+          isShareMenuOpen={isShareMenuOpen}
+          setIsShareMenuOpen={setIsShareMenuOpen}
+          shareMenuRef={shareMenuRef}
+          setIsMoreMenuOpen={setIsMoreMenuOpen}
+          setIsStatusMenuOpen={setIsStatusMenuOpen}
+          onExitFullscreen={() => {
+            setIsShareMenuOpen(false);
+            setIsMoreMenuOpen(false);
+            setIsFullscreen(false);
+          }}
+          onClose={onClose}
+          onSave={handleSave}
+          onSendToPC={onSendToPC}
+          onSendToDevice={onSendToDevice}
+          onMoveNoteToBody={handleMoveNoteToBody}
+          linkedPeople={linkedPeople}
+          onLinkPerson={linkPersonToPiece}
+          onAddSuggestedPrefs={handleAddSuggestedPrefs}
+          notionBlocks={notionBlocks}
+          isLoadingBlocks={isLoadingBlocks}
+          blocksError={blocksError}
+          onRefreshBlocks={() => void loadNotionBlocks(formData.id)}
+          onBlocksAppended={handleBlocksAppended}
+          renderMoreMenu={renderMoreMenu}
+          renderSourceToggle={renderSourceToggle}
+          renderStatusSelect={renderStatusSelect}
+          renderUrlField={renderUrlField}
+          renderPeopleSection={renderPeopleSection}
+        />
+        <ConfirmModal {...confirmProps} />
+      </>
     );
   }
 
@@ -1074,6 +1208,7 @@ export default function DetailModal({
   // Compact Modal View (Default)
   // ============================================================================
   return (
+    <>
     <div
       className={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-in-out ${
         isVisible
@@ -1297,6 +1432,7 @@ export default function DetailModal({
               disabled={
                 isSaving ||
                 isDeleting ||
+                isTransferring ||
                 isMovingNoteToBody ||
                 hasInvalidSchedule ||
                 isNoteTooLong
@@ -1323,5 +1459,7 @@ export default function DetailModal({
         </div>
       </div>
     </div>
+    <ConfirmModal {...confirmProps} />
+    </>
   );
 }

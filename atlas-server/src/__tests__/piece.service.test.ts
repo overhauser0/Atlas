@@ -16,7 +16,11 @@ const {
   getPieceByIdMock,
   getPiecesMock,
   rebindParentIdMock,
+  insertLocalPieceMock,
   migrateLocalPieceLinksToNotionMock,
+  migrateNotionPieceLinksToLocalMock,
+  migrateLocalPieceAlbumToNotionMock,
+  migrateNotionPieceAlbumToLocalMock,
   handleExternalPushMock,
   broadcastMock,
 } = vi.hoisted(() => ({
@@ -35,7 +39,11 @@ const {
   getPieceByIdMock: vi.fn(),
   getPiecesMock: vi.fn(),
   rebindParentIdMock: vi.fn(),
+  insertLocalPieceMock: vi.fn(),
   migrateLocalPieceLinksToNotionMock: vi.fn(),
+  migrateNotionPieceLinksToLocalMock: vi.fn(),
+  migrateLocalPieceAlbumToNotionMock: vi.fn(),
+  migrateNotionPieceAlbumToLocalMock: vi.fn(),
   handleExternalPushMock: vi.fn(),
   broadcastMock: vi.fn(),
 }));
@@ -56,7 +64,7 @@ vi.mock('../repositories/piece.repository', () => ({
   getPieceById: getPieceByIdMock,
   getPieces: getPiecesMock,
   rebindParentId: rebindParentIdMock,
-  insertLocalPiece: vi.fn(),
+  insertLocalPiece: insertLocalPieceMock,
   insertBatchLocalPieces: vi.fn(),
   updateNotionPieceCache: updateNotionPieceCacheMock,
   updateLocalPiece: updateLocalPieceMock,
@@ -67,6 +75,12 @@ vi.mock('../repositories/piece.repository', () => ({
 
 vi.mock('../repositories/person.repository', () => ({
   migrateLocalPieceLinksToNotion: migrateLocalPieceLinksToNotionMock,
+  migrateNotionPieceLinksToLocal: migrateNotionPieceLinksToLocalMock,
+}));
+
+vi.mock('../repositories/immich.repository', () => ({
+  migrateLocalPieceAlbumToNotion: migrateLocalPieceAlbumToNotionMock,
+  migrateNotionPieceAlbumToLocal: migrateNotionPieceAlbumToLocalMock,
 }));
 
 vi.mock('../services/notification.service', () => ({
@@ -88,6 +102,7 @@ import {
   appendPieceMarkdownBlocks,
   checkSiblingTaskStateByParentId,
   deletePiece,
+  demoteNotionPiece,
   getPieceBlocks,
   promoteLocalPiece,
   updatePiece,
@@ -607,7 +622,116 @@ describe('piece.service', () => {
           expect.objectContaining({ type: 'paragraph' }),
         ]),
       );
+      expect(migrateLocalPieceAlbumToNotionMock).toHaveBeenCalledWith(
+        'local-1',
+        'notion-promoted-1',
+      );
       expect(deleteLocalPieceMock).toHaveBeenCalledWith('local-1');
+    });
+  });
+
+  describe('demoteNotionPiece', () => {
+    it('imports Notion blocks as Markdown body, migrates links and children, then archives Notion page', async () => {
+      const sampleNotionPiece: Piece = {
+        ...sampleLocalPiece,
+        id: 'notion-src-1',
+        source: 'NOTION',
+      };
+
+      getPageBlocksMock.mockResolvedValueOnce([
+        {
+          id: 'blk-1',
+          type: 'heading_2',
+          heading_2: {
+            rich_text: [{ type: 'text', plain_text: 'Imported Section' }],
+          },
+        },
+        {
+          id: 'blk-2',
+          type: 'to_do',
+          to_do: {
+            checked: true,
+            rich_text: [{ type: 'text', plain_text: 'Done item' }],
+          },
+        },
+      ]);
+      insertLocalPieceMock.mockResolvedValueOnce({
+        ...sampleNotionPiece,
+        id: 'local-imported-1',
+        source: 'LOCAL',
+        body: '## Imported Section\n\n- [x] Done item',
+        has_body: true,
+      });
+      migrateNotionPieceLinksToLocalMock.mockResolvedValueOnce([
+        { id: 'link-1' },
+      ]);
+      migrateNotionPieceAlbumToLocalMock.mockResolvedValueOnce([
+        { id: 'album-link-1' },
+      ]);
+      rebindParentIdMock.mockResolvedValueOnce({
+        localIds: ['child-local-1'],
+        notionIds: ['child-notion-1'],
+      });
+      updatePiecePageMock.mockResolvedValueOnce({});
+      getPieceByIdMock.mockResolvedValueOnce(sampleNotionPiece);
+      archivePiecePageMock.mockResolvedValueOnce({});
+      deleteNotionPieceCacheMock.mockResolvedValueOnce({});
+
+      const imported = await demoteNotionPiece(
+        'notion-src-1',
+        sampleNotionPiece,
+      );
+
+      expect(getPageBlocksMock).toHaveBeenCalledWith('notion-src-1', 5);
+      expect(insertLocalPieceMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: sampleNotionPiece.title,
+          body: '## Imported Section\n\n- [x] Done item',
+        }),
+      );
+      expect(insertLocalPieceMock.mock.calls[0][0]).not.toHaveProperty('id');
+      expect(migrateNotionPieceLinksToLocalMock).toHaveBeenCalledWith(
+        'notion-src-1',
+        'local-imported-1',
+      );
+      expect(migrateNotionPieceAlbumToLocalMock).toHaveBeenCalledWith(
+        'notion-src-1',
+        'local-imported-1',
+      );
+      expect(rebindParentIdMock).toHaveBeenCalledWith(
+        'notion-src-1',
+        'local-imported-1',
+      );
+      expect(updatePiecePageMock).toHaveBeenCalledWith('child-notion-1', {
+        parent_id: 'local-imported-1',
+      });
+      expect(archivePiecePageMock).toHaveBeenCalledWith('notion-src-1');
+      expect(deleteNotionPieceCacheMock).toHaveBeenCalledWith('notion-src-1');
+      expect(broadcastMock).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'REFRESH_PIECES' }),
+      );
+      expect(broadcastMock).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'REFRESH_PEOPLE' }),
+      );
+      expect(imported.id).toBe('local-imported-1');
+    });
+
+    it('does not archive Notion page or migrate links if local creation fails', async () => {
+      getPageBlocksMock.mockResolvedValueOnce([]);
+      insertLocalPieceMock.mockResolvedValueOnce(undefined);
+
+      await expect(
+        demoteNotionPiece('notion-src-2', {
+          ...sampleLocalPiece,
+          id: 'notion-src-2',
+          source: 'NOTION',
+        }),
+      ).rejects.toThrow('Failed to create local piece during demotion');
+
+      expect(migrateNotionPieceLinksToLocalMock).not.toHaveBeenCalled();
+      expect(migrateNotionPieceAlbumToLocalMock).not.toHaveBeenCalled();
+      expect(archivePiecePageMock).not.toHaveBeenCalled();
+      expect(deleteNotionPieceCacheMock).not.toHaveBeenCalled();
     });
   });
 });

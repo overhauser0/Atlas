@@ -18,7 +18,6 @@ import * as taskPresetController from './controllers/task-preset.controller';
 import * as personController from './controllers/person.controller';
 import * as sparkController from './controllers/spark.controller';
 import { createMcpRouter } from './mcp/server';
-import { ensureDatabaseSchema } from './db/migrate';
 import { initWebSocket } from './utils/websocket';
 import { issueWsTicket, WS_TICKET_TTL_SEC } from './utils/ws-ticket';
 import { timingSafeCompare } from './utils/utils';
@@ -175,6 +174,7 @@ api.get('/pieces/:id/blocks', pieceController.getPieceBlocks);
 api.post('/pieces/:id/blocks', pieceController.appendPieceBlocks);
 api.post('/pieces/:id/body/append', pieceController.appendPieceBody);
 api.post('/pieces/:id/promote', pieceController.promotePiece);
+api.post('/pieces/:id/demote', pieceController.demotePiece);
 api.patch('/pieces/:id', pieceController.updatePiece);
 api.delete('/pieces/:id', pieceController.deletePiece);
 api.post('/pieces/:id/apply-preset', taskPresetController.applyTaskPreset);
@@ -285,26 +285,13 @@ app.route('/mcp', createMcpRouter());
 app.onError(errorController.handleServerError);
 
 const port = 5675;
+console.log(`🚀 Atlas Server (Hono) running on port ${port}`);
 
-const startServer = async () => {
-  try {
-    await ensureDatabaseSchema();
-    console.log('✅ Database schema check completed');
-  } catch (error) {
-    console.error('❌ Failed to ensure database schema:', error);
-    process.exit(1);
-  }
+const server = serve({
+  fetch: app.fetch,
+  port,
+});
 
-  console.log(`🚀 Atlas Server (Hono) running on port ${port}`);
-
-  const server = serve({
-    fetch: app.fetch,
-    port,
-  });
-
-  if (server instanceof HttpServer) {
-    initWebSocket(server);
-  }
-};
-
-void startServer();
+if (server instanceof HttpServer) {
+  initWebSocket(server);
+}

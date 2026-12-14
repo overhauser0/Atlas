@@ -118,6 +118,7 @@ interface TaskDetailViewProps {
   onOpenParentSelector: () => void;
   onOpenPresetModal: () => void;
   onPromote: () => Promise<void>;
+  onDemote: () => Promise<void>;
   onDelete: () => Promise<void>;
   renderStatusSelect: () => React.ReactNode;
   sharedSubModals: React.ReactNode;
@@ -176,6 +177,7 @@ export default function TaskDetailView({
   onOpenParentSelector,
   onOpenPresetModal,
   onPromote,
+  onDemote,
   onDelete,
   renderStatusSelect,
   sharedSubModals,
@@ -260,6 +262,7 @@ export default function TaskDetailView({
                 onOpenParentSelector={onOpenParentSelector}
                 onOpenPresetModal={onOpenPresetModal}
                 onPromote={() => void onPromote()}
+                onDemote={() => void onDemote()}
                 onDelete={() => void onDelete()}
                 iconClassName="h-4 w-4"
               />
