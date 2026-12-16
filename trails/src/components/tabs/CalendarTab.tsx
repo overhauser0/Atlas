@@ -19,7 +19,9 @@ import {
 } from '@atlas/shared/date';
 import CalendarItem from '@/components/ui/CalendarItem';
 import PageHeader from '@/components/ui/PageHeader';
+import YearMonthPicker from '@/components/ui/YearMonthPicker';
 import { getStatusColor, googleEventToLifeItem } from '@/utils/piece';
+import { clampDateToYearMonth, shiftYearMonth } from '@/utils/yearMonth';
 
 interface CalendarTabProps {
   appSettings: TrailsAppSettings;
@@ -87,29 +89,29 @@ export default function CalendarTab({
   const [loadedDiaryMonth, setLoadedDiaryMonth] = useState<string | null>(null);
   const [diaryMonthLoadError, setDiaryMonthLoadError] = useState(false);
   const [diaryRetryCount, setDiaryRetryCount] = useState(0);
+  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
   const visibleDiaries =
     loadedDiaryMonth === monthKey ? diaries : [];
 
   // カレンダー移動系のハンドラ
-  const changeMonth = useCallback(
-    (offset: number) => {
-      const nextMonth = new Date(year, month + offset, 1);
+  const selectYearMonth = useCallback(
+    (targetYear: number, targetMonth: number) => {
+      if (targetYear === year && targetMonth === month) return;
       setLoadedDiaryMonth(null);
-      setCurrentDate(nextMonth);
-      setSelectedDate((date) => {
-        const lastDay = new Date(
-          nextMonth.getFullYear(),
-          nextMonth.getMonth() + 1,
-          0,
-        ).getDate();
-        return new Date(
-          nextMonth.getFullYear(),
-          nextMonth.getMonth(),
-          Math.min(date.getDate(), lastDay),
-        );
-      });
+      setCurrentDate(new Date(targetYear, targetMonth, 1));
+      setSelectedDate((date) =>
+        clampDateToYearMonth(date, targetYear, targetMonth),
+      );
     },
     [year, month],
+  );
+
+  const changeMonth = useCallback(
+    (offset: number) => {
+      const next = shiftYearMonth(year, month, offset);
+      selectYearMonth(next.year, next.month);
+    },
+    [year, month, selectYearMonth],
   );
   const prevMonth = useCallback(() => changeMonth(-1), [changeMonth]);
   const nextMonth = useCallback(() => changeMonth(1), [changeMonth]);
@@ -220,9 +222,19 @@ export default function CalendarTab({
 
   // ショートカットキー
   useEffect(() => {
-    if (isDetailModalOpen || isDiaryModalOpen) return;
+    if (isDetailModalOpen || isDiaryModalOpen || isMonthPickerOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         prevMonth();
@@ -236,7 +248,13 @@ export default function CalendarTab({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDetailModalOpen, isDiaryModalOpen, prevMonth, nextMonth]);
+  }, [
+    isDetailModalOpen,
+    isDiaryModalOpen,
+    isMonthPickerOpen,
+    prevMonth,
+    nextMonth,
+  ]);
 
   return (
     <div className="relative mx-auto flex h-full w-full max-w-7xl flex-col px-3 pt-3 pb-3 md:px-8 md:pt-8 md:pb-6">
@@ -247,7 +265,14 @@ export default function CalendarTab({
             Monthly<span className="hidden sm:inline"> Calendar</span>
           </>
         }
-        subtitle={`${year}年${month + 1}月`}
+        subtitle={
+          <YearMonthPicker
+            year={year}
+            month={month}
+            onChange={selectYearMonth}
+            onOpenChange={setIsMonthPickerOpen}
+          />
+        }
         nowrap
         className="mb-2.5 md:mb-4"
         actions={

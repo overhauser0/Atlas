@@ -7,7 +7,7 @@ interface PageHeaderProps {
   icon?: React.ReactNode;
   title: React.ReactNode;
   titleId?: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   onBack?: () => void;
   backLabel?: string;
   backDisabled?: boolean;
@@ -66,11 +66,14 @@ export default function PageHeader({
           >
             {title}
           </h1>
-          {subtitle && (
-            <p className="truncate text-xs text-gray-500 sm:text-sm">
-              {subtitle}
-            </p>
-          )}
+          {subtitle &&
+            (typeof subtitle === 'string' ? (
+              <p className="truncate text-xs text-gray-500 sm:text-sm">
+                {subtitle}
+              </p>
+            ) : (
+              <div className="mt-0.5">{subtitle}</div>
+            ))}
         </div>
       </div>
       {actions && (

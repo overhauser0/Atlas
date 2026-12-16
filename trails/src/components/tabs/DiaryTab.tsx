@@ -13,7 +13,9 @@ import {
 import { DiaryItem } from '@/types';
 import { getDateFullString, toDateKey } from '@atlas/shared/date';
 import { JA_WEEKDAYS } from '@/utils/date';
+import { shiftYearMonth } from '@/utils/yearMonth';
 import PageHeader from '@/components/ui/PageHeader';
+import YearMonthPicker from '@/components/ui/YearMonthPicker';
 
 interface DiaryTabProps {
   diaries: DiaryItem[];
@@ -62,21 +64,27 @@ export default function DiaryTab({
   const monthEnd = getDateFullString(new Date(year, month + 1, 0), 'hyphen');
   const todayKey = getDateFullString(new Date(), 'hyphen');
 
-  const changeMonth = useCallback(
-    (offset: number) => {
+  const selectYearMonth = useCallback(
+    (targetYear: number, targetMonth: number) => {
+      if (targetYear === year && targetMonth === month) return;
       setLoadedMonthKey(null);
-      setCurrentDate(new Date(year, month + offset, 1));
+      setCurrentDate(new Date(targetYear, targetMonth, 1));
     },
     [year, month],
   );
 
+  const changeMonth = useCallback(
+    (offset: number) => {
+      const next = shiftYearMonth(year, month, offset);
+      selectYearMonth(next.year, next.month);
+    },
+    [year, month, selectYearMonth],
+  );
+
   const goToCurrentMonth = useCallback(() => {
     const now = new Date();
-    if (now.getFullYear() !== year || now.getMonth() !== month) {
-      setLoadedMonthKey(null);
-    }
-    setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
-  }, [year, month]);
+    selectYearMonth(now.getFullYear(), now.getMonth());
+  }, [selectYearMonth]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -166,7 +174,13 @@ export default function DiaryTab({
       <PageHeader
         icon={<Notebook />}
         title="Diary"
-        subtitle={`${year}年${month + 1}月`}
+        subtitle={
+          <YearMonthPicker
+            year={year}
+            month={month}
+            onChange={selectYearMonth}
+          />
+        }
         nowrap
         className="mb-4"
         actions={
