@@ -4,6 +4,7 @@ import { Task } from '@/types';
 import { getStatusColor } from '@/utils/task';
 import { getDateShortString } from '@atlas/shared/date';
 import { NEST_DROP_TARGET_CLASS } from '@/hooks/useTaskNestDrag';
+import { isPlainActivationKey } from '@/utils/keyboard';
 
 export interface SimpleListProps {
   tasks: Task[];
@@ -40,10 +41,7 @@ export default function SimpleList({
             tabIndex={0}
             onClick={() => onTaskClick(task)}
             onKeyDown={(e) => {
-              if (
-                (e.key === 'Enter' || e.key === ' ') &&
-                e.target === e.currentTarget
-              ) {
+              if (isPlainActivationKey(e) && e.target === e.currentTarget) {
                 e.preventDefault();
                 onTaskClick(task);
               }

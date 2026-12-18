@@ -7,6 +7,7 @@ import { getDateShortString } from '@atlas/shared/date';
 import { getStatusColor } from '@/utils/task';
 import { formatTaskTimeRange, isTaskHappeningNow } from '@/utils/dashboard';
 import { NEST_DROP_TARGET_CLASS } from '@/hooks/useTaskNestDrag';
+import { isPlainActivationKey } from '@/utils/keyboard';
 import ProgressBar from '@/components/ui/ProgressBar';
 import TaskBadges from '@/components/ui/TaskBadges';
 
@@ -18,7 +19,7 @@ const handleRowKeyDown = (
   e: React.KeyboardEvent<HTMLElement>,
   onActivate: () => void,
 ) => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+  if (isPlainActivationKey(e) && e.target === e.currentTarget) {
     e.preventDefault();
     onActivate();
   }

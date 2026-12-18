@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { triggerHaptics } from '@/lib/haptics';
 import ProgressBar from '@/components/ui/ProgressBar';
+import { isPlainActivationKey } from '@/utils/keyboard';
 import { calculateProgressPercent } from '@/utils/paperless';
 
 export type LiveActivityTone = 'neon' | 'amber' | 'red' | 'emerald';
@@ -426,7 +427,7 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (isPlainActivationKey(e)) {
             e.preventDefault();
             handlePillClick();
           }

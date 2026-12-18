@@ -159,11 +159,8 @@ export default function TaskModal({
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const statusMenuRef = useRef<HTMLDivElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const focusTitleInput = () => {
-    setTimeout(() => {
-      titleInputRef.current?.focus();
-    }, 100);
-  };
+  const compactDialogRef = useRef<HTMLDivElement>(null);
+  const detailDialogRef = useRef<HTMLDivElement>(null);
 
   const [isMovingNoteToBody, setIsMovingNoteToBody] = useState(false);
 
@@ -228,6 +225,7 @@ export default function TaskModal({
   });
 
   useEffect(() => {
+    let titleFocusTimer: ReturnType<typeof setTimeout> | undefined;
     if (isOpen) {
       setInternalMode(mode);
       setEditForm({
@@ -257,7 +255,11 @@ export default function TaskModal({
             : null,
       });
       setIsUrlInputOpen(Boolean(task?.url));
-      if ((task?.title || '') === '') focusTitleInput();
+      if ((task?.title || '') === '') {
+        titleFocusTimer = setTimeout(() => {
+          titleInputRef.current?.focus();
+        }, 100);
+      }
     }
     setIsDetailMode(false);
     setIsShareMenuOpen(false);
@@ -269,6 +271,12 @@ export default function TaskModal({
     resetNotionBlocks();
     resetLocalBody();
     resetBodyEditor('edit');
+
+    return () => {
+      if (titleFocusTimer !== undefined) {
+        clearTimeout(titleFocusTimer);
+      }
+    };
   }, [
     isOpen,
     mode,
@@ -277,6 +285,16 @@ export default function TaskModal({
     resetLocalBody,
     resetBodyEditor,
   ]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const dialogEl = isDetailMode
+      ? detailDialogRef.current
+      : compactDialogRef.current;
+    if (dialogEl && !dialogEl.contains(document.activeElement)) {
+      dialogEl.focus({ preventScroll: true });
+    }
+  }, [isOpen, isDetailMode, task]);
 
   const shareActions = buildPieceShareActions({
     pieceId: internalMode === 'edit' ? task?.id || editForm.id : null,
@@ -726,7 +744,7 @@ export default function TaskModal({
 
       if (cmdOrCtrl && e.key.toLowerCase() === 'd') {
         e.preventDefault();
-        setEditForm({ ...editForm, status: 'Done' });
+        setEditForm((prev) => ({ ...prev, status: 'Done' }));
         return;
       }
 
@@ -925,6 +943,7 @@ export default function TaskModal({
         onDelete={handleDelete}
         renderStatusSelect={renderStatusSelect}
         sharedSubModals={sharedSubModals}
+        dialogRef={detailDialogRef}
       />
     );
   }
@@ -941,7 +960,14 @@ export default function TaskModal({
         }
       }}
     >
-      <div className="noir-glass w-full max-w-md rounded-2xl p-6 flex flex-col gap-6 relative transition-all duration-300">
+      <div
+        ref={compactDialogRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        data-disable-view-shortcuts="true"
+        className="noir-glass w-full max-w-md rounded-2xl p-6 flex flex-col gap-6 relative transition-all duration-300 focus:outline-none"
+      >
         <TaskModalHeader
           internalMode={internalMode}
           source={editForm.source}

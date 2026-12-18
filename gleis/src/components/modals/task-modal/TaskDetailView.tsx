@@ -120,6 +120,7 @@ interface TaskDetailViewProps {
   onDelete: () => Promise<void>;
   renderStatusSelect: () => React.ReactNode;
   sharedSubModals: React.ReactNode;
+  dialogRef: React.RefObject<HTMLDivElement>;
 }
 
 export default function TaskDetailView({
@@ -171,6 +172,7 @@ export default function TaskDetailView({
   onDelete,
   renderStatusSelect,
   sharedSubModals,
+  dialogRef,
 }: TaskDetailViewProps) {
   const { addToast } = useToast();
   const {
@@ -219,10 +221,13 @@ export default function TaskDetailView({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-detail-modal-title"
-      className="fixed inset-0 z-50 flex flex-col bg-canvas/95 backdrop-blur-xl text-fg"
+      tabIndex={-1}
+      data-disable-view-shortcuts="true"
+      className="fixed inset-0 z-50 flex flex-col bg-canvas/95 backdrop-blur-xl text-fg focus:outline-none"
     >
       <div className="mx-auto flex h-full w-full max-w-7xl flex-col overflow-hidden px-4 pt-3.5 md:px-8 md:pt-6 md:pb-6">
         {/* Header */}
