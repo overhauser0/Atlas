@@ -295,11 +295,13 @@ body {
   }
 }
 
-/* inputやtextareaは文字入力のために選択を許可する */
+/* input・textarea・contenteditable は文字入力のために選択を許可する */
 input,
-textarea {
+textarea,
+[contenteditable='true'] {
   -webkit-user-select: auto;
   user-select: auto;
+  -webkit-touch-callout: default;
 }
 
 /* 1. Tailwind v4 セマンティックテーマトークン */
@@ -429,3 +431,281 @@ textarea {
 @utility noir-label {
   @apply text-[12px] font-bold text-fg-subtle uppercase tracking-[0.2em];
 }
+
+/* ============================================================================
+ * Tiptap WYSIWYG Editor Styles
+ * ============================================================================ */
+.atlas-wysiwyg-editor {
+  min-height: 360px;
+  color: var(--theme-fg-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+.atlas-wysiwyg-editor > *:first-child {
+  margin-top: 0;
+}
+
+.atlas-wysiwyg-editor p {
+  margin: 0.35rem 0;
+}
+
+.atlas-wysiwyg-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--theme-fg-faint);
+  pointer-events: none;
+}
+
+.atlas-wysiwyg-editor h1 {
+  margin: 1.5rem 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--theme-border);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--theme-fg);
+}
+
+.atlas-wysiwyg-editor h2 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--theme-fg);
+}
+
+.atlas-wysiwyg-editor h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--theme-fg);
+}
+
+.atlas-wysiwyg-editor strong {
+  font-weight: 700;
+  color: var(--theme-fg);
+}
+
+.atlas-wysiwyg-editor em {
+  font-style: italic;
+}
+
+.atlas-wysiwyg-editor s {
+  color: var(--theme-fg-subtle);
+}
+
+.atlas-wysiwyg-editor a {
+  color: var(--theme-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--theme-accent) 45%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.atlas-wysiwyg-editor a:hover {
+  text-decoration-color: var(--theme-accent);
+}
+
+.atlas-wysiwyg-editor code {
+  border-radius: 0.375rem;
+  background-color: var(--theme-surface-hover);
+  padding: 0.125rem 0.375rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  color: var(--theme-status-warning);
+}
+
+.atlas-wysiwyg-editor pre {
+  margin: 0.85rem 0;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--theme-border);
+  background-color: var(--theme-surface-subtle);
+  padding: 0.875rem 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--theme-fg-secondary);
+}
+
+.atlas-wysiwyg-editor pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.atlas-wysiwyg-editor blockquote {
+  margin: 0.75rem 0;
+  border-left: 2px solid color-mix(in srgb, var(--theme-accent) 65%, transparent);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background-color: var(--theme-surface-faint);
+  padding: 0.5rem 0.875rem;
+  color: var(--theme-fg-muted);
+}
+
+.atlas-wysiwyg-editor ul:not([data-type='taskList']) {
+  margin: 0.4rem 0;
+  padding-left: 1.4rem;
+  list-style-type: disc;
+}
+
+.atlas-wysiwyg-editor ul:not([data-type='taskList']) ul {
+  list-style-type: circle;
+}
+
+.atlas-wysiwyg-editor ol {
+  margin: 0.4rem 0;
+  padding-left: 1.5rem;
+  list-style-type: decimal;
+}
+
+.atlas-wysiwyg-editor li {
+  margin: 0.15rem 0;
+}
+
+.atlas-wysiwyg-editor li > p {
+  margin: 0.15rem 0;
+}
+
+/* Task List (Checklists) */
+.atlas-wysiwyg-editor ul[data-type='taskList'] {
+  margin: 0.5rem 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] ul[data-type='taskList'] {
+  padding-left: 1.5rem;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin: 0.25rem 0;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.28rem;
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+  cursor: pointer;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > label input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 0.35rem;
+  border: 1.5px solid var(--theme-border-strong);
+  background-color: var(--theme-inset);
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+  transition: all 150ms ease;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > label input[type='checkbox']:hover {
+  border-color: var(--theme-accent);
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > label input[type='checkbox']:checked {
+  border-color: var(--theme-accent);
+  background-color: var(--theme-accent);
+  box-shadow: var(--theme-accent-glow-sm);
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > label input[type='checkbox']:checked::after {
+  content: '';
+  width: 0.35rem;
+  height: 0.6rem;
+  border: solid var(--theme-on-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.5px, -1px);
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li[data-checked='true'] > div > p {
+  color: var(--theme-fg-subtle);
+  text-decoration: line-through;
+}
+
+/* Horizontal Rule */
+.atlas-wysiwyg-editor hr {
+  margin: 1.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--theme-border);
+}
+
+/* Images */
+.atlas-wysiwyg-editor img {
+  display: block;
+  margin: 0.85rem 0;
+  max-width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  border-radius: 0.75rem;
+  border: 1px solid var(--theme-border);
+  background-color: var(--theme-surface-subtle);
+}
+
+.atlas-wysiwyg-editor img.ProseMirror-selectednode {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+
+/* Tables */
+.atlas-wysiwyg-editor table {
+  margin: 0.9rem 0;
+  width: 100%;
+  border-collapse: collapse;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--theme-border);
+  font-size: 0.875rem;
+}
+
+.atlas-wysiwyg-editor th,
+.atlas-wysiwyg-editor td {
+  min-width: 4.5rem;
+  border: 1px solid var(--theme-border);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  text-align: left;
+  position: relative;
+}
+
+.atlas-wysiwyg-editor th {
+  background-color: var(--theme-surface-subtle);
+  font-weight: 700;
+  color: var(--theme-fg);
+}
+
+.atlas-wysiwyg-editor td p,
+.atlas-wysiwyg-editor th p {
+  margin: 0;
+}
+
+.atlas-wysiwyg-editor .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--theme-accent) 16%, transparent);
+  pointer-events: none;
+}
+

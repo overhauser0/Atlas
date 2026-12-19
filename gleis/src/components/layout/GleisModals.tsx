@@ -4,6 +4,7 @@ import type React from 'react';
 import TaskModal, {
   type TaskSavePayload,
 } from '@/components/modals/TaskModal';
+import WysiwygBodyModal from '@/components/modals/WysiwygBodyModal';
 import ProjectModal from '@/components/modals/ProjectModal';
 import StatsModal from '@/components/modals/StatsModal';
 import QuickAlarmModal from '@/components/modals/QuickAlarmModal';
@@ -129,6 +130,12 @@ export interface GleisModalsProps {
   };
   onCloseProjectModal: () => void;
   currentSubTasks: Task[];
+  wysiwygModalConfig: {
+    isOpen: boolean;
+    task: Partial<Task> | null;
+  };
+  onCloseWysiwygModal: () => void;
+  onOpenWysiwygModal: (task: Partial<Task>) => void;
   taskModalConfig: {
     isOpen: boolean;
     mode: 'create' | 'edit';
@@ -186,6 +193,9 @@ export default function GleisModals({
   projectModalConfig,
   onCloseProjectModal,
   currentSubTasks,
+  wysiwygModalConfig,
+  onCloseWysiwygModal,
+  onOpenWysiwygModal,
   taskModalConfig,
   onCloseTaskModal,
   subTaskMap,
@@ -246,6 +256,19 @@ export default function GleisModals({
         allTasks={allTasks}
         handleGleisLink={handleGleisLink}
       />
+      <WysiwygBodyModal
+        isOpen={wysiwygModalConfig.isOpen}
+        task={wysiwygModalConfig.task}
+        allTasks={allTasks}
+        onClose={onCloseWysiwygModal}
+        onBackToTask={(targetTask) => {
+          onCloseWysiwygModal();
+          openTaskModal(targetTask);
+        }}
+        onSuccess={onRefreshTasks}
+        onSyncStart={onSyncStart}
+        onSyncEnd={onSyncEnd}
+      />
       <TaskModal
         isOpen={taskModalConfig.isOpen}
         mode={taskModalConfig.mode}
@@ -263,6 +286,7 @@ export default function GleisModals({
         onSendToDevice={onSendToDevice}
         onOpenProjectModal={onOpenProjectModal}
         onOpenFocusModal={onOpenFocusModal}
+        onOpenWysiwygModal={onOpenWysiwygModal}
         openTaskModal={(task) => openTaskModal(task)}
         handleGleisLink={handleGleisLink}
         allTasks={allTasks}

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   CornerLeftUp,
   ExternalLink,
+  FilePenLine,
   FolderKanban,
   LinkIcon,
   MessageSquare,
@@ -96,6 +97,7 @@ interface TaskModalProps {
   ) => void;
   onOpenProjectModal: (task: Partial<Task>) => void;
   onOpenFocusModal: (task: Partial<Task>) => void;
+  onOpenWysiwygModal?: (task: Partial<Task>) => void;
   openTaskModal: (task: Task) => void;
   handleGleisLink: (url: string, callback?: () => void) => void;
 }
@@ -118,6 +120,7 @@ export default function TaskModal({
   onSendToDevice,
   onOpenProjectModal,
   onOpenFocusModal,
+  onOpenWysiwygModal,
   openTaskModal,
   handleGleisLink,
 }: TaskModalProps) {
@@ -991,6 +994,11 @@ export default function TaskModal({
           onCloseMoreMenu={() => setIsMoreMenuOpen(false)}
           onClose={onClose}
           onEnterDetailMode={() => setDetailMode(true)}
+          onOpenWysiwygModal={
+            isExistingLocalPiece && task && onOpenWysiwygModal
+              ? () => onOpenWysiwygModal(task)
+              : undefined
+          }
           onSendToPC={onSendToPC}
           onSendToDevice={onSendToDevice}
           onOpenFocusModal={onOpenFocusModal}
@@ -1195,11 +1203,33 @@ export default function TaskModal({
             </button>
           )}
 
+          {isExistingLocalPiece && task && onOpenWysiwygModal && (
+            <button
+              type="button"
+              onClick={() => onOpenWysiwygModal(task)}
+              className="flex w-full items-center justify-between rounded-xl border border-line bg-surface-subtle px-3 py-2.5 text-xs font-semibold text-fg-secondary transition-colors hover:border-neon/40 hover:bg-surface-hover hover:text-fg group"
+            >
+              <span className="flex items-center gap-2">
+                <FilePenLine className="h-4 w-4 text-neon" />
+                <span>WYSIWYG 本文エディタ</span>
+              </span>
+              {task.has_body ? (
+                <span className="rounded-md border border-neon/30 bg-neon/10 px-2 py-0.5 text-[10px] font-bold text-neon">
+                  本文あり
+                </span>
+              ) : (
+                <span className="text-[11px] font-normal text-fg-subtle group-hover:text-fg-muted">
+                  開く
+                </span>
+              )}
+            </button>
+          )}
+
           {internalMode === 'edit' && (
             <div
               className={
                 totalCount > 0
-                  ? 'mt-6 border-t border-line pt-4'
+                  ? 'mt-2 border-t border-line pt-4'
                   : 'flex justify-start'
               }
             >
