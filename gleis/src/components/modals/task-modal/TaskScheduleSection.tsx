@@ -11,6 +11,7 @@ interface TaskScheduleSectionProps {
   startTime: string | null;
   endDate: string | null;
   endTime: string | null;
+  embedded?: boolean;
   onChange: (updates: {
     start_date?: string | null;
     start_time?: string | null;
@@ -24,6 +25,7 @@ export default function TaskScheduleSection({
   startTime,
   endDate,
   endTime,
+  embedded = false,
   onChange,
 }: TaskScheduleSectionProps) {
   const startDateValue = startDate?.slice(0, 10) || '';
@@ -71,8 +73,13 @@ export default function TaskScheduleSection({
     });
   };
 
+  const Container = embedded ? 'div' : 'section';
+  const containerClassName = embedded
+    ? 'border-t border-line pt-4 space-y-3'
+    : 'rounded-2xl border border-line bg-surface-faint p-5 space-y-3.5';
+
   return (
-    <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-3.5">
+    <Container className={containerClassName}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Calendar className="w-3.5 h-3.5 text-neon" />
@@ -160,6 +167,6 @@ export default function TaskScheduleSection({
           終了時刻は開始時刻以降を指定してください
         </p>
       )}
-    </section>
+    </Container>
   );
 }

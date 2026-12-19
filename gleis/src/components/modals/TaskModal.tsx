@@ -6,7 +6,6 @@ import {
   ChevronDown,
   CornerLeftUp,
   ExternalLink,
-  FilePenLine,
   FolderKanban,
   LinkIcon,
   MessageSquare,
@@ -47,6 +46,7 @@ import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import ApplyTaskPresetModal from '@/components/modals/ApplyTaskPresetModal';
 import ParentTaskPickerModal from './task-modal/ParentTaskPickerModal';
 import TaskDetailView, {
+  type DetailBodyViewMode,
   type TaskEditFormState,
 } from './task-modal/TaskDetailView';
 import TaskModalHeader from './task-modal/TaskModalHeader';
@@ -97,7 +97,6 @@ interface TaskModalProps {
   ) => void;
   onOpenProjectModal: (task: Partial<Task>) => void;
   onOpenFocusModal: (task: Partial<Task>) => void;
-  onOpenWysiwygModal?: (task: Partial<Task>) => void;
   openTaskModal: (task: Task) => void;
   handleGleisLink: (url: string, callback?: () => void) => void;
 }
@@ -120,7 +119,6 @@ export default function TaskModal({
   onSendToDevice,
   onOpenProjectModal,
   onOpenFocusModal,
-  onOpenWysiwygModal,
   openTaskModal,
   handleGleisLink,
 }: TaskModalProps) {
@@ -166,6 +164,10 @@ export default function TaskModal({
   const detailDialogRef = useRef<HTMLDivElement>(null);
 
   const [isMovingNoteToBody, setIsMovingNoteToBody] = useState(false);
+  const [bodyViewMode, setBodyViewMode] =
+    useState<DetailBodyViewMode>('wysiwyg');
+  const [bodySyncVersion, setBodySyncVersion] = useState(0);
+  const [isBodyOverlayOpen, setIsBodyOverlayOpen] = useState(false);
 
   const isExistingNotionPiece = Boolean(
     internalMode === 'edit' &&
@@ -203,18 +205,16 @@ export default function TaskModal({
   } = useLocalPieceBody({
     pieceId: editForm.id,
     enabled: isOpen && isDetailMode && isExistingLocalPiece,
-    onLoaded: (fetchedBody) =>
-      setEditForm((prev) => ({ ...prev, body: fetchedBody })),
+    onLoaded: (fetchedBody) => {
+      setEditForm((prev) => ({ ...prev, body: fetchedBody }));
+      setBodySyncVersion((v) => v + 1);
+    },
   });
 
   const {
-    editorMode: bodyEditorMode,
-    setEditorMode: setBodyEditorMode,
     isFormatting: isFormattingBody,
     textareaRef: detailBodyTextareaRef,
     handleFormatMarkdown: handleFormatDetailBody,
-    handleSwitchToPreview: handleSwitchDetailBodyToPreview,
-    handleToggleChecklist: handleToggleDetailBodyChecklist,
     handleInsertChecklist: handleInsertDetailBodyChecklist,
     resetEditor: resetBodyEditor,
   } = useMarkdownEditor({
@@ -271,6 +271,9 @@ export default function TaskModal({
     if (!isOpen) setIsTaskPresetModalOpen(false);
     setIsParentSelectorOpen(false);
     setIsMovingNoteToBody(false);
+    setBodyViewMode('wysiwyg');
+    setBodySyncVersion((v) => v + 1);
+    setIsBodyOverlayOpen(false);
     resetNotionBlocks();
     resetLocalBody();
     resetBodyEditor('edit');
@@ -405,6 +408,7 @@ export default function TaskModal({
       if (!isExistingLocalPiece) {
         const nextBody = appendMarkdownBody(editForm.body, noteToMove);
         setEditForm((prev) => ({ ...prev, note: '', body: nextBody }));
+        setBodySyncVersion((v) => v + 1);
         triggerHaptics(10);
         addToast('Note を本文（Body）へ移動しました', 'info');
         return;
@@ -456,11 +460,13 @@ export default function TaskModal({
           if (!patchRes.ok) {
             markLocalBodySynced(nextBody);
             setEditForm((prev) => ({ ...prev, body: nextBody }));
+            setBodySyncVersion((v) => v + 1);
             throw new Error(`Note のクリアに失敗しました (${patchRes.status})`);
           }
         }
 
         setEditForm((prev) => ({ ...prev, note: '', body: nextBody }));
+        setBodySyncVersion((v) => v + 1);
         markLocalBodySynced(nextBody);
         onSuccess();
         triggerHaptics(10);
@@ -662,7 +668,18 @@ export default function TaskModal({
     setIsShareMenuOpen(false);
     setIsMoreMenuOpen(false);
     setIsStatusMenuOpen(false);
+    setIsBodyOverlayOpen(false);
     setIsDetailMode(next);
+  };
+
+  const handleChangeBodyViewMode = (nextMode: DetailBodyViewMode) => {
+    if (nextMode === bodyViewMode) return;
+    if (nextMode === 'wysiwyg') {
+      setBodySyncVersion((v) => v + 1);
+    } else {
+      setIsBodyOverlayOpen(false);
+    }
+    setBodyViewMode(nextMode);
   };
 
   useEffect(() => {
@@ -676,18 +693,20 @@ export default function TaskModal({
         return;
       }
 
+      const activeEl = document.activeElement as HTMLElement | null;
+      const isEditableActive = Boolean(
+        activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable),
+      );
+
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
 
       if (e.key === 'Delete') {
-        const activeEl = document.activeElement;
-        const isInputActive =
-          activeEl &&
-          (activeEl.tagName === 'INPUT' ||
-            activeEl.tagName === 'TEXTAREA' ||
-            activeEl.tagName === 'SELECT');
-
-        if (!isInputActive && internalMode === 'edit' && task?.id) {
+        if (!isEditableActive && internalMode === 'edit' && task?.id) {
           e.preventDefault();
           void handleDelete();
         }
@@ -695,6 +714,9 @@ export default function TaskModal({
       }
 
       if (e.key === 'Escape') {
+        if (isBodyOverlayOpen) {
+          return;
+        }
         e.preventDefault();
         if (isTaskPresetModalOpen) {
           setIsTaskPresetModalOpen(false);
@@ -756,7 +778,8 @@ export default function TaskModal({
         !e.shiftKey &&
         !e.altKey &&
         e.key.toLowerCase() === 'i' &&
-        !isTaskPresetModalOpen
+        !isTaskPresetModalOpen &&
+        !activeEl?.isContentEditable
       ) {
         e.preventDefault();
         setDetailMode(!isDetailMode);
@@ -770,6 +793,7 @@ export default function TaskModal({
     isParentSelectorOpen,
     confirmProps.isOpen,
     isDetailMode,
+    isBodyOverlayOpen,
     internalMode,
     task,
     editForm,
@@ -908,16 +932,16 @@ export default function TaskModal({
         isNoteTooLong={isNoteTooLong}
         hasInvalidSchedule={hasInvalidSchedule}
         isMovingNoteToBody={isMovingNoteToBody}
-        bodyEditorMode={bodyEditorMode}
-        setBodyEditorMode={setBodyEditorMode}
+        bodyViewMode={bodyViewMode}
+        onChangeBodyViewMode={handleChangeBodyViewMode}
+        bodySyncKey={`${editForm.id || 'new'}:${bodySyncVersion}`}
+        onEditorOverlayOpenChange={setIsBodyOverlayOpen}
         isFormattingBody={isFormattingBody}
         isLoadingLocalBody={isLoadingLocalBody}
         localBodyError={localBodyError}
         onRefreshLocalBody={() => void loadLocalBody(editForm.id)}
         detailBodyTextareaRef={detailBodyTextareaRef}
         handleFormatDetailBody={handleFormatDetailBody}
-        handleSwitchDetailBodyToPreview={handleSwitchDetailBodyToPreview}
-        handleToggleDetailBodyChecklist={handleToggleDetailBodyChecklist}
         handleInsertDetailBodyChecklist={handleInsertDetailBodyChecklist}
         handleMoveNoteToBody={handleMoveNoteToBody}
         notionBlocks={notionBlocks}
@@ -994,11 +1018,6 @@ export default function TaskModal({
           onCloseMoreMenu={() => setIsMoreMenuOpen(false)}
           onClose={onClose}
           onEnterDetailMode={() => setDetailMode(true)}
-          onOpenWysiwygModal={
-            isExistingLocalPiece && task && onOpenWysiwygModal
-              ? () => onOpenWysiwygModal(task)
-              : undefined
-          }
           onSendToPC={onSendToPC}
           onSendToDevice={onSendToDevice}
           onOpenFocusModal={onOpenFocusModal}
@@ -1203,33 +1222,11 @@ export default function TaskModal({
             </button>
           )}
 
-          {isExistingLocalPiece && task && onOpenWysiwygModal && (
-            <button
-              type="button"
-              onClick={() => onOpenWysiwygModal(task)}
-              className="flex w-full items-center justify-between rounded-xl border border-line bg-surface-subtle px-3 py-2.5 text-xs font-semibold text-fg-secondary transition-colors hover:border-neon/40 hover:bg-surface-hover hover:text-fg group"
-            >
-              <span className="flex items-center gap-2">
-                <FilePenLine className="h-4 w-4 text-neon" />
-                <span>WYSIWYG 本文エディタ</span>
-              </span>
-              {task.has_body ? (
-                <span className="rounded-md border border-neon/30 bg-neon/10 px-2 py-0.5 text-[10px] font-bold text-neon">
-                  本文あり
-                </span>
-              ) : (
-                <span className="text-[11px] font-normal text-fg-subtle group-hover:text-fg-muted">
-                  開く
-                </span>
-              )}
-            </button>
-          )}
-
           {internalMode === 'edit' && (
             <div
               className={
                 totalCount > 0
-                  ? 'mt-2 border-t border-line pt-4'
+                  ? 'mt-6 border-t border-line pt-4'
                   : 'flex justify-start'
               }
             >

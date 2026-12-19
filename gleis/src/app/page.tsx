@@ -115,11 +115,6 @@ function HomeContent() {
     parentTask: Partial<Task> | null;
   }>({ isOpen: false, parentTask: null });
 
-  const [wysiwygModalConfig, setWysiwygModalConfig] = useState<{
-    isOpen: boolean;
-    task: Partial<Task> | null;
-  }>({ isOpen: false, task: null });
-
   // ============================================================================
   // 2. Custom Hooks (データ・同期・システム操作)
   // ============================================================================
@@ -554,7 +549,6 @@ function HomeContent() {
     setCurrentView(view);
     setIsMobileMenuOpen(false);
     closeProjectModal();
-    closeWysiwygModal();
     closeTaskModal();
   }, []);
 
@@ -563,7 +557,6 @@ function HomeContent() {
     setCurrentView('settings');
     setIsMobileMenuOpen(false);
     closeProjectModal();
-    closeWysiwygModal();
     closeTaskModal();
   }, []);
 
@@ -622,13 +615,6 @@ function HomeContent() {
     });
   }, []);
 
-  const closeWysiwygModal = useCallback(() => {
-    setWysiwygModalConfig({
-      isOpen: false,
-      task: null,
-    });
-  }, []);
-
   const openTaskModal = useCallback((task?: Partial<Task>) => {
     const mode = task?.id ? 'edit' : 'create';
     setTaskModalConfig({ isOpen: true, mode, task: task || null });
@@ -642,18 +628,6 @@ function HomeContent() {
     });
     closeTaskModal();
   };
-
-  const openWysiwygModal = useCallback(
-    (task: Partial<Task>) => {
-      if (!task?.id) return;
-      setWysiwygModalConfig({
-        isOpen: true,
-        task,
-      });
-      closeTaskModal();
-    },
-    [closeTaskModal],
-  );
 
   const openFocusModal = (task: Partial<Task>) => {
     if (!task) return;
@@ -1167,7 +1141,6 @@ function HomeContent() {
   const isBlockingModalOpen =
     taskModalConfig.isOpen ||
     projectModalConfig.isOpen ||
-    wysiwygModalConfig.isOpen ||
     isCommandPaletteOpen ||
     isAgentOpen ||
     isQuickAlarmOpen ||
@@ -1472,9 +1445,6 @@ function HomeContent() {
               projectModalConfig={projectModalConfig}
               onCloseProjectModal={closeProjectModal}
               currentSubTasks={currentSubTasks}
-              wysiwygModalConfig={wysiwygModalConfig}
-              onCloseWysiwygModal={closeWysiwygModal}
-              onOpenWysiwygModal={openWysiwygModal}
               taskModalConfig={taskModalConfig}
               onCloseTaskModal={closeTaskModal}
               subTaskMap={subTaskMap}

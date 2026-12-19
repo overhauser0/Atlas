@@ -939,9 +939,9 @@ export default function WysiwygEditor({
             editor.commands.focus('end');
           }
         }}
-        className="relative min-h-0 flex-1 cursor-text overflow-y-auto px-5 py-4 md:px-8 md:py-6 noir-scrollbar"
+        className="relative min-h-0 flex-1 cursor-text overflow-y-auto px-4 py-4 md:px-6 md:py-5 noir-scrollbar"
       >
-        <div className="mx-auto w-full max-w-3xl">
+        <div className="w-full">
           <EditorContent editor={editor} />
         </div>
 

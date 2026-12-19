@@ -1,7 +1,7 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { FilePenLine, HardDrive, Maximize2, X } from 'lucide-react';
+import { HardDrive, Maximize2, X } from 'lucide-react';
 import type { Task } from '@/types';
 import type { PieceShareAction } from '@atlas/shared/share';
 import ShareMenuButton from './ShareMenuButton';
@@ -22,7 +22,6 @@ interface TaskModalHeaderProps {
   onCloseMoreMenu: () => void;
   onClose: () => void;
   onEnterDetailMode: () => void;
-  onOpenWysiwygModal?: () => void;
   onSendToPC?: (url: string) => void;
   onSendToDevice?: (
     deviceId: string,
@@ -54,7 +53,6 @@ export default function TaskModalHeader({
   onCloseMoreMenu,
   onClose,
   onEnterDetailMode,
-  onOpenWysiwygModal,
   onSendToPC,
   onSendToDevice,
   onOpenFocusModal,
@@ -66,8 +64,6 @@ export default function TaskModalHeader({
   onDuplicate,
 }: TaskModalHeaderProps) {
   const isEditingExistingTask = internalMode === 'edit' && Boolean(task?.id);
-  const canOpenWysiwyg =
-    isEditingExistingTask && source === 'LOCAL' && Boolean(onOpenWysiwygModal);
 
   return (
     <div className="flex items-center gap-2">
@@ -91,18 +87,6 @@ export default function TaskModalHeader({
         onAfterSendToPC={onClose}
         iconClassName="w-5 h-5"
       />
-
-      {canOpenWysiwyg && (
-        <button
-          type="button"
-          onClick={onOpenWysiwygModal}
-          className={`noir-icon-btn ${task?.has_body ? 'text-neon hover:text-neon' : ''}`}
-          title="WYSIWYG本文エディタを開く"
-          aria-label="WYSIWYG本文エディタを開く"
-        >
-          <FilePenLine className="w-5 h-5" />
-        </button>
-      )}
 
       <button
         type="button"

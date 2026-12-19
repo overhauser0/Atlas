@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   AlignLeft,
   ArrowDownToLine,
@@ -8,7 +8,7 @@ import {
   Calendar,
   CheckSquare,
   ChevronDown,
-  Eye,
+  Code2,
   FileText,
   ImagePlus,
   Info,
@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Task } from '@/types';
+import { getChecklistStats } from '@atlas/shared/markdown';
 import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
 import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
 import { useMarkdownAssist } from '@atlas/shared/hooks/useMarkdownAssist';
@@ -33,9 +34,8 @@ import {
   type NotionBlock,
 } from '@atlas/shared/notion';
 import type { PieceShareAction } from '@atlas/shared/share';
-import type { MarkdownEditorMode } from '@/hooks/useMarkdownEditor';
-import MarkdownPreview from '@/components/ui/MarkdownPreview';
 import SlashCommandMenu from '@/components/ui/SlashCommandMenu';
+import WysiwygEditor from '@/components/ui/WysiwygEditor';
 import { useToast } from '@/components/ui/Toast';
 import NotionBodyViewer from './NotionBodyViewer';
 import ShareMenuButton from './ShareMenuButton';
@@ -45,6 +45,8 @@ import TaskDurationSection from './TaskDurationSection';
 
 const PIECE_AREAS = ['Work', 'Life'] as const;
 const PIECE_TYPES = ['Task', 'Event', 'Note', 'Memo'] as const;
+
+export type DetailBodyViewMode = 'wysiwyg' | 'markdown';
 
 export interface TaskEditFormState {
   id: string;
@@ -77,16 +79,16 @@ interface TaskDetailViewProps {
   isNoteTooLong: boolean;
   hasInvalidSchedule: boolean;
   isMovingNoteToBody: boolean;
-  bodyEditorMode: MarkdownEditorMode;
-  setBodyEditorMode: (mode: MarkdownEditorMode) => void;
+  bodyViewMode: DetailBodyViewMode;
+  onChangeBodyViewMode: (mode: DetailBodyViewMode) => void;
+  bodySyncKey: string;
+  onEditorOverlayOpenChange: (isOpen: boolean) => void;
   isFormattingBody: boolean;
   isLoadingLocalBody: boolean;
   localBodyError: string;
   onRefreshLocalBody: () => void;
   detailBodyTextareaRef: React.RefObject<HTMLTextAreaElement>;
   handleFormatDetailBody: () => Promise<void>;
-  handleSwitchDetailBodyToPreview: () => Promise<void>;
-  handleToggleDetailBodyChecklist: (lineIndex: number) => void;
   handleInsertDetailBodyChecklist: () => void;
   handleMoveNoteToBody: () => Promise<void>;
   notionBlocks: NotionBlock[] | null;
@@ -134,16 +136,16 @@ export default function TaskDetailView({
   isNoteTooLong,
   hasInvalidSchedule,
   isMovingNoteToBody,
-  bodyEditorMode,
-  setBodyEditorMode,
+  bodyViewMode,
+  onChangeBodyViewMode,
+  bodySyncKey,
+  onEditorOverlayOpenChange,
   isFormattingBody,
   isLoadingLocalBody,
   localBodyError,
   onRefreshLocalBody,
   detailBodyTextareaRef,
   handleFormatDetailBody,
-  handleSwitchDetailBodyToPreview,
-  handleToggleDetailBodyChecklist,
   handleInsertDetailBodyChecklist,
   handleMoveNoteToBody,
   notionBlocks,
@@ -192,7 +194,10 @@ export default function TaskDetailView({
       setEditForm((prev) => ({ ...prev, body: nextBody })),
     textareaRef: detailBodyTextareaRef,
     disabled:
-      isLoadingLocalBody || isFormattingBody || editForm.source !== 'LOCAL',
+      isLoadingLocalBody ||
+      isFormattingBody ||
+      bodyViewMode !== 'markdown' ||
+      editForm.source !== 'LOCAL',
     onUploaded: () => addToast('画像をアップロードしました', 'info'),
     onError: (message) => addToast(message, 'alert'),
   });
@@ -205,10 +210,15 @@ export default function TaskDetailView({
     disabled:
       isLoadingLocalBody ||
       isFormattingBody ||
-      bodyEditorMode !== 'edit' ||
+      bodyViewMode !== 'markdown' ||
       editForm.source !== 'LOCAL',
     onInsertImage: openBodyImagePicker,
   });
+
+  const checklistStats = useMemo(
+    () => getChecklistStats(editForm.body),
+    [editForm.body],
+  );
 
   const detailIcon =
     editForm.type === 'Event' ? (
@@ -229,7 +239,7 @@ export default function TaskDetailView({
       data-disable-view-shortcuts="true"
       className="fixed inset-0 z-50 flex flex-col bg-canvas/95 backdrop-blur-xl text-fg focus:outline-none"
     >
-      <div className="mx-auto flex h-full w-full max-w-7xl flex-col overflow-hidden px-4 pt-3.5 md:px-8 md:pt-6 md:pb-6">
+      <div className="flex h-full w-full flex-col overflow-hidden px-4 pt-3.5 md:px-6 md:pt-5 md:pb-5">
         {/* Header */}
         <header className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3.5 shrink-0">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -328,11 +338,11 @@ export default function TaskDetailView({
           </div>
         </header>
 
-        {/* Body: 2-pane responsive grid */}
+        {/* Body: Full-width 2-pane responsive grid */}
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto noir-scrollbar md:overflow-hidden">
-          <div className="grid w-full flex-1 grid-cols-1 gap-4 pb-10 md:h-full md:grid-cols-12 md:gap-5 md:overflow-hidden md:pb-0">
-            {/* Left Pane: Basic Info & Schedule */}
-            <div className="md:col-span-5 lg:col-span-4 space-y-4 md:overflow-y-auto noir-scrollbar md:pr-1">
+          <div className="grid w-full flex-1 grid-cols-1 gap-4 pb-10 md:h-full md:grid-cols-[360px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)] md:gap-5 md:overflow-hidden md:pb-0">
+            {/* Left Pane: Basic Info (+ Schedule), Note, Duration */}
+            <div className="space-y-4 md:overflow-y-auto noir-scrollbar md:pr-1">
               <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-4">
                 <span className="noir-label block">Basic Info</span>
 
@@ -368,49 +378,53 @@ export default function TaskDetailView({
                   </div>
                 )}
 
-                {/* Area */}
-                <div className="space-y-1.5">
+                {/* Status */}
+                <div className="space-y-1.5 min-w-0">
                   <span className="text-[11px] font-semibold text-fg-muted">
-                    Area
+                    Status
                   </span>
-                  <div
-                    role="group"
-                    aria-label="Area"
-                    className="grid grid-cols-2 gap-1.5 p-1 bg-inset rounded-xl border border-line"
-                  >
-                    {PIECE_AREAS.map((area) => {
-                      const isSelected = editForm.area === area;
-                      return (
-                        <button
-                          key={area}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => setEditForm({ ...editForm, area })}
-                          className={`flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
-                            isSelected
-                              ? 'bg-surface-hover text-fg shadow-sm'
-                              : 'text-fg-subtle hover:text-fg-secondary'
-                          }`}
-                        >
-                          {area === 'Work' ? (
-                            <Briefcase className="w-3.5 h-3.5 text-status-info" />
-                          ) : (
-                            <Leaf className="w-3.5 h-3.5 text-status-success" />
-                          )}
-                          {area}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {renderStatusSelect()}
                 </div>
 
-                {/* Status & Type */}
+                {/* Area & Type Selectors */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1.5 min-w-0">
-                    <span className="text-[11px] font-semibold text-fg-muted">
-                      Status
-                    </span>
-                    {renderStatusSelect()}
+                    <label
+                      htmlFor="gleis-detail-area-select"
+                      className="block text-[11px] font-semibold text-fg-muted"
+                    >
+                      Area
+                    </label>
+                    <div className="relative">
+                      {editForm.area === 'Work' ? (
+                        <Briefcase className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-status-info" />
+                      ) : (
+                        <Leaf className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-status-success" />
+                      )}
+                      <select
+                        id="gleis-detail-area-select"
+                        aria-label="Area"
+                        value={editForm.area}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            area: e.target.value === 'Life' ? 'Life' : 'Work',
+                          })
+                        }
+                        className="w-full appearance-none rounded-xl border border-line bg-inset py-3 pl-9 pr-8 text-sm font-medium text-fg transition-colors hover:border-line-strong focus:border-neon focus:outline-none"
+                      >
+                        {PIECE_AREAS.map((area) => (
+                          <option
+                            key={area}
+                            value={area}
+                            className="bg-popover text-fg"
+                          >
+                            {area}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                    </div>
                   </div>
 
                   <div className="space-y-1.5 min-w-0">
@@ -445,34 +459,22 @@ export default function TaskDetailView({
                     </div>
                   </div>
                 </div>
+
+                {/* Integrated Schedule */}
+                <TaskScheduleSection
+                  embedded
+                  startDate={editForm.start_date}
+                  startTime={editForm.start_time}
+                  endDate={editForm.end_date}
+                  endTime={editForm.end_time}
+                  onChange={(updates) =>
+                    setEditForm((prev) => ({ ...prev, ...updates }))
+                  }
+                />
               </section>
 
-              {/* Schedule */}
-              <TaskScheduleSection
-                startDate={editForm.start_date}
-                startTime={editForm.start_time}
-                endDate={editForm.end_date}
-                endTime={editForm.end_time}
-                onChange={(updates) =>
-                  setEditForm((prev) => ({ ...prev, ...updates }))
-                }
-              />
-
-              {/* Duration */}
-              <TaskDurationSection
-                durationMinutes={editForm.duration_minutes}
-                onChange={(durationMinutes) =>
-                  setEditForm((prev) => ({
-                    ...prev,
-                    duration_minutes: durationMinutes,
-                  }))
-                }
-              />
-            </div>
-
-            {/* Right Pane: Note & Body */}
-            <div className="md:col-span-7 lg:col-span-8 flex flex-col gap-4 md:overflow-y-auto noir-scrollbar md:pr-1">
-              <section className="rounded-2xl border border-line bg-surface-faint p-4 md:p-5 flex flex-col gap-2.5 shrink-0">
+              {/* Note */}
+              <section className="rounded-2xl border border-line bg-surface-faint p-5 flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2">
                     <AlignLeft className="w-3.5 h-3.5 text-neon" />
@@ -524,7 +526,7 @@ export default function TaskDetailView({
                 </div>
                 <textarea
                   id="gleis-detail-note-textarea"
-                  rows={2}
+                  rows={3}
                   value={editForm.note}
                   onChange={(e) =>
                     setEditForm({ ...editForm, note: e.target.value })
@@ -546,54 +548,69 @@ export default function TaskDetailView({
                 )}
               </section>
 
+              {/* Duration */}
+              <TaskDurationSection
+                durationMinutes={editForm.duration_minutes}
+                onChange={(durationMinutes) =>
+                  setEditForm((prev) => ({
+                    ...prev,
+                    duration_minutes: durationMinutes,
+                  }))
+                }
+              />
+            </div>
+
+            {/* Right Pane: Body (WYSIWYG / Markdown or Notion Blocks) */}
+            <div className="flex min-h-0 flex-1 flex-col md:overflow-hidden">
               {editForm.source === 'LOCAL' && (
-                <section className="rounded-2xl border border-line bg-surface-faint p-4 md:p-5 flex flex-col gap-3 flex-1">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
+                <section className="rounded-2xl border border-line bg-surface-faint p-4 md:p-5 flex min-h-0 flex-1 flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
+                    <div className="flex items-center gap-2.5">
                       <FileText className="w-3.5 h-3.5 text-neon" />
-                      <label
-                        htmlFor="gleis-detail-body-textarea"
-                        className="noir-label"
-                      >
-                        Body (Markdown)
-                      </label>
+                      <span className="noir-label">Body</span>
                       <span className="font-mono text-[11px] text-fg-subtle">
                         {editForm.body.length.toLocaleString()} chars
                       </span>
+                      {checklistStats && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
+                          <CheckSquare className="h-3 w-3 text-neon" />
+                          {checklistStats.checked}/{checklistStats.total}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <div className="flex items-center bg-inset p-0.5 rounded-xl border border-line">
                         <button
                           type="button"
-                          onClick={() => setBodyEditorMode('edit')}
+                          onClick={() => onChangeBodyViewMode('wysiwyg')}
                           disabled={isFormattingBody || isLoadingLocalBody}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                            bodyEditorMode === 'edit'
-                              ? 'bg-surface-strong text-fg'
-                              : 'text-fg-muted hover:text-fg-secondary'
-                          }`}
-                          title="編集モード"
-                        >
-                          <PenLine className="w-3 h-3" />
-                          <span className="hidden sm:inline">Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleSwitchDetailBodyToPreview()}
-                          disabled={isFormattingBody || isLoadingLocalBody}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                            bodyEditorMode === 'preview'
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+                            bodyViewMode === 'wysiwyg'
                               ? 'bg-neon/20 text-neon'
                               : 'text-fg-muted hover:text-fg-secondary'
                           }`}
-                          title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
+                          title="WYSIWYG 編集モード"
                         >
-                          <Eye className="w-3 h-3" />
-                          <span className="hidden sm:inline">Preview</span>
+                          <PenLine className="w-3 h-3" />
+                          <span>WYSIWYG</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onChangeBodyViewMode('markdown')}
+                          disabled={isFormattingBody || isLoadingLocalBody}
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+                            bodyViewMode === 'markdown'
+                              ? 'bg-surface-strong text-fg'
+                              : 'text-fg-muted hover:text-fg-secondary'
+                          }`}
+                          title="Markdown ソース編集モード"
+                        >
+                          <Code2 className="w-3 h-3" />
+                          <span>Markdown</span>
                         </button>
                       </div>
 
-                      {bodyEditorMode === 'edit' && (
+                      {bodyViewMode === 'markdown' && (
                         <>
                           <input
                             ref={bodyImageFileInputRef}
@@ -677,7 +694,7 @@ export default function TaskDetailView({
                   </div>
 
                   {isLoadingLocalBody ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-line bg-inset px-4 py-8 text-xs text-fg-muted justify-center">
+                    <div className="flex flex-1 min-h-[280px] items-center gap-2 rounded-xl border border-line bg-inset px-4 py-8 text-xs text-fg-muted justify-center">
                       <Loader2 className="w-4 h-4 animate-spin text-neon" />
                       <span>本文を読み込み中...</span>
                     </div>
@@ -692,8 +709,22 @@ export default function TaskDetailView({
                         再試行
                       </button>
                     </div>
-                  ) : bodyEditorMode === 'edit' ? (
-                    <div className="relative flex flex-1 flex-col">
+                  ) : bodyViewMode === 'wysiwyg' ? (
+                    <div className="flex min-h-[360px] flex-1 flex-col md:min-h-0">
+                      <WysiwygEditor
+                        initialMarkdown={editForm.body}
+                        contentKey={bodySyncKey}
+                        onChangeMarkdown={(nextBody) =>
+                          setEditForm((prev) => ({ ...prev, body: nextBody }))
+                        }
+                        pieceId={isExistingLocalPiece ? editForm.id : null}
+                        disabled={isLoadingLocalBody || isFormattingBody}
+                        onToast={addToast}
+                        onOverlayOpenChange={onEditorOverlayOpenChange}
+                      />
+                    </div>
+                  ) : (
+                    <div className="relative flex min-h-[360px] flex-1 flex-col md:min-h-0">
                       <textarea
                         ref={detailBodyTextareaRef}
                         id="gleis-detail-body-textarea"
@@ -712,7 +743,7 @@ export default function TaskDetailView({
                         onDragLeave={handleBodyDragLeave}
                         onDrop={handleBodyDrop}
                         placeholder="Markdown で本文を記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
-                        className={`w-full flex-1 min-h-[260px] resize-y rounded-xl border bg-inset p-3.5 text-sm md:text-base leading-relaxed text-fg placeholder:text-fg-faint focus:border-neon focus:outline-none noir-scrollbar transition-colors ${
+                        className={`w-full flex-1 resize-none rounded-xl border bg-inset p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:border-neon focus:outline-none noir-scrollbar transition-colors ${
                           isBodyImageDragOver
                             ? 'border-neon bg-neon/5'
                             : 'border-line'
@@ -730,33 +761,22 @@ export default function TaskDetailView({
                         </div>
                       )}
                     </div>
-                  ) : (
-                    <div className="w-full flex-1 min-h-[260px] rounded-xl border border-line bg-inset p-3.5 overflow-y-auto noir-scrollbar">
-                      {editForm.body.trim() ? (
-                        <MarkdownPreview
-                          content={editForm.body}
-                          onToggleChecklist={handleToggleDetailBodyChecklist}
-                        />
-                      ) : (
-                        <p className="text-sm text-fg-faint italic">
-                          本文はまだありません
-                        </p>
-                      )}
-                    </div>
                   )}
                 </section>
               )}
 
               {isExistingNotionPiece && (
-                <NotionBodyViewer
-                  blocks={notionBlocks}
-                  isLoading={isLoadingBlocks}
-                  error={blocksError}
-                  onRefresh={onRefreshBlocks}
-                  onFetchChildren={(blockId) =>
-                    fetchPieceBlocks(blockId, { depth: 1 })
-                  }
-                />
+                <div className="min-h-0 flex-1 overflow-y-auto noir-scrollbar">
+                  <NotionBodyViewer
+                    blocks={notionBlocks}
+                    isLoading={isLoadingBlocks}
+                    error={blocksError}
+                    onRefresh={onRefreshBlocks}
+                    onFetchChildren={(blockId) =>
+                      fetchPieceBlocks(blockId, { depth: 1 })
+                    }
+                  />
+                </div>
               )}
 
               {internalMode === 'create' && editForm.source === 'NOTION' && (
