@@ -14,6 +14,7 @@ import {
   WifiOff,
   Maximize2,
   Pause,
+  PictureInPicture2,
   Play,
   RefreshCw,
   FileStack,
@@ -27,6 +28,7 @@ export type LiveActivityTone = 'neon' | 'amber' | 'red' | 'emerald';
 
 export type LiveActivityKind =
   | 'focus'
+  | 'pip'
   | 'processing'
   | 'alert'
   | 'wakelock'
@@ -134,6 +136,8 @@ function renderKindIcon(kind: LiveActivityKind, className: string) {
   switch (kind) {
     case 'focus':
       return <Flame className={className} />;
+    case 'pip':
+      return <PictureInPicture2 className={className} />;
     case 'wakelock':
       return <Sun className={className} />;
     case 'alert':
@@ -277,13 +281,15 @@ export default function LiveActivityPill({ activities, onOpenLink }: Props) {
                 {renderKindIcon(activity.kind, 'w-3 h-3')}
                 {activity.kind === 'focus'
                   ? 'Focus Mode'
-                  : activity.kind === 'alert'
-                    ? 'Connection Alert'
-                    : activity.kind === 'processing'
-                      ? 'Background Task'
-                      : activity.kind === 'wakelock'
-                        ? 'Wake Lock'
-                        : 'Live Activity'}
+                  : activity.kind === 'pip'
+                    ? 'Mini Editor (PiP)'
+                    : activity.kind === 'alert'
+                      ? 'Connection Alert'
+                      : activity.kind === 'processing'
+                        ? 'Background Task'
+                        : activity.kind === 'wakelock'
+                          ? 'Wake Lock'
+                          : 'Live Activity'}
               </span>
               <h4 className="text-sm font-bold text-fg truncate">
                 {activity.title}

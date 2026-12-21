@@ -44,6 +44,10 @@ import type {
 import { isViewType } from '@/types';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useFocusSession, formatFocusTime } from '@/hooks/useFocusSession';
+import {
+  useWysiwygPipSession,
+  type PipReturnPayload,
+} from '@/hooks/useWysiwygPipSession';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useIosKeyboardFix } from '@/hooks/useIosKeyboardFix';
@@ -108,7 +112,14 @@ function HomeContent() {
     isOpen: boolean;
     mode: 'create' | 'edit';
     task: Partial<Task> | null;
+    initialDetailMode?: boolean;
   }>({ isOpen: false, mode: 'create', task: null });
+  const [pipBodySync, setPipBodySync] = useState<{
+    pieceId: string;
+    body: string;
+    saved: boolean;
+    version: number;
+  } | null>(null);
 
   const [projectModalConfig, setProjectModalConfig] = useState<{
     isOpen: boolean;
@@ -177,6 +188,61 @@ function HomeContent() {
   }, [fetchTasks]);
 
   const focusSession = useFocusSession(addToast, handleFocusDurationCommitted);
+
+  const allTasksRef = useRef<Task[]>([]);
+  allTasksRef.current = allTasks;
+  const taskModalConfigRef = useRef(taskModalConfig);
+  taskModalConfigRef.current = taskModalConfig;
+
+  const handlePipBodySaved = useCallback(
+    (savedPieceId: string, savedBody: string) => {
+      const updateList = (prev: Task[]) =>
+        prev.map((item) =>
+          item.id === savedPieceId ? { ...item, body: savedBody } : item,
+        );
+      setTasks(updateList);
+      setCompletedTasks(updateList);
+    },
+    [setTasks, setCompletedTasks],
+  );
+
+  const handleReturnFromPip = useCallback(
+    ({ pieceId, body, saved }: PipReturnPayload) => {
+      const syncVersion = Date.now();
+      setPipBodySync({ pieceId, body, saved, version: syncVersion });
+
+      const currentModal = taskModalConfigRef.current;
+      if (currentModal.isOpen && currentModal.task?.id === pieceId) {
+        return;
+      }
+
+      const targetTask = allTasksRef.current.find((t) => t.id === pieceId);
+      setProjectModalConfig({ isOpen: false, parentTask: null });
+      setTaskModalConfig({
+        isOpen: true,
+        mode: 'edit',
+        task: targetTask
+          ? { ...targetTask, body }
+          : { id: pieceId, source: 'LOCAL', body },
+        initialDetailMode: true,
+      });
+    },
+    [],
+  );
+
+  const wysiwygPipSession = useWysiwygPipSession({
+    addToast,
+    onBodySaved: handlePipBodySaved,
+    onReturnToDetail: handleReturnFromPip,
+  });
+
+  useEffect(() => {
+    const pipPieceId = wysiwygPipSession.pieceId;
+    if (!pipPieceId) return;
+    const latest = allTasks.find((t) => t.id === pipPieceId);
+    if (!latest) return;
+    wysiwygPipSession.syncTitle(pipPieceId, latest.title);
+  }, [allTasks, wysiwygPipSession.pieceId, wysiwygPipSession.syncTitle]);
 
   useEffect(() => {
     const focusTaskId = focusSession.task?.id;
@@ -276,11 +342,6 @@ function HomeContent() {
     },
     [uploadDocuments, addToast],
   );
-
-  const allTasksRef = useRef<Task[]>([]);
-  useEffect(() => {
-    allTasksRef.current = allTasks;
-  }, [allTasks]);
 
   const handleRemoteOpenPieceModal = useCallback(
     (payload: OpenPieceModalPayload) => {
@@ -397,7 +458,49 @@ function HomeContent() {
       });
     }
 
-    // 2. カウントダウン / QuickAlarm 実行中
+    // 2. 最前面ミニウィンドウ (PiP) で Body 編集中
+    if (wysiwygPipSession.isOpen && wysiwygPipSession.pieceId) {
+      const pipBadge =
+        wysiwygPipSession.saveStatus === 'saving'
+          ? 'SAVING'
+          : wysiwygPipSession.saveStatus === 'error'
+            ? 'ERR'
+            : wysiwygPipSession.saveStatus === 'dirty'
+              ? 'EDIT'
+              : 'PiP';
+      const pipSubtitle =
+        wysiwygPipSession.saveStatus === 'error'
+          ? '保存失敗 — 小窓から再試行してください'
+          : wysiwygPipSession.saveStatus === 'saving'
+            ? '最前面ミニウィンドウ（保存中...）'
+            : wysiwygPipSession.saveStatus === 'dirty'
+              ? '最前面ミニウィンドウ（未保存の変更あり）'
+              : '最前面ミニウィンドウで編集中（保存済み）';
+
+      list.push({
+        id: 'wysiwyg-pip-session',
+        kind: 'pip',
+        tone: wysiwygPipSession.saveStatus === 'error' ? 'red' : 'neon',
+        badge: pipBadge,
+        title: wysiwygPipSession.title || 'Mini Editor',
+        subtitle: pipSubtitle,
+        isSpinner: wysiwygPipSession.saveStatus === 'saving',
+        isPulsing: wysiwygPipSession.saveStatus === 'dirty',
+        primaryAction: {
+          label: '詳細モーダルへ戻す',
+          icon: 'maximize',
+          onClick: () => void wysiwygPipSession.returnToDetail(),
+        },
+        secondaryAction: {
+          label: '閉じる',
+          variant: 'danger',
+          onClick: () => void wysiwygPipSession.closePip(),
+        },
+        onDismiss: () => void wysiwygPipSession.closePip(),
+      });
+    }
+
+    // 3. カウントダウン / QuickAlarm 実行中
     if (effectiveAlarmTarget !== null) {
       list.push({
         id: 'quick-alarm-countdown',
@@ -525,6 +628,12 @@ function HomeContent() {
     focusSession.toggleRunning,
     focusSession.restoreFocus,
     focusSession.endFocus,
+    wysiwygPipSession.isOpen,
+    wysiwygPipSession.pieceId,
+    wysiwygPipSession.title,
+    wysiwygPipSession.saveStatus,
+    wysiwygPipSession.returnToDetail,
+    wysiwygPipSession.closePip,
     effectiveAlarmTarget,
     appSettings.alarmTime,
     handleClearAlarm,
@@ -606,7 +715,11 @@ function HomeContent() {
   }, []);
 
   const closeTaskModal = useCallback(() => {
-    setTaskModalConfig((prev) => ({ ...prev, isOpen: false }));
+    setTaskModalConfig((prev) => ({
+      ...prev,
+      isOpen: false,
+      initialDetailMode: false,
+    }));
   }, []);
   const closeProjectModal = useCallback(() => {
     setProjectModalConfig({
@@ -617,7 +730,12 @@ function HomeContent() {
 
   const openTaskModal = useCallback((task?: Partial<Task>) => {
     const mode = task?.id ? 'edit' : 'create';
-    setTaskModalConfig({ isOpen: true, mode, task: task || null });
+    setTaskModalConfig({
+      isOpen: true,
+      mode,
+      task: task || null,
+      initialDetailMode: false,
+    });
   }, []);
 
   const openProjectModal = (task: Partial<Task>) => {
@@ -1027,7 +1145,7 @@ function HomeContent() {
   const handleSaveTaskWithCheck = async (
     taskId: string | null,
     payload: TaskSavePayload,
-  ) => {
+  ): Promise<Partial<Task> | null> => {
     try {
       // 1. 親が設定されていて、かつ日付が入力されている場合
       if (payload.parent_id && payload.start_date) {
@@ -1060,9 +1178,14 @@ function HomeContent() {
           }
         }
       }
-      await saveTask(taskId, payload);
+      const response = await saveTask(taskId, payload);
+      const data = (await response.json().catch(() => null)) as {
+        piece?: Partial<Task>;
+      } | null;
+      return data?.piece ?? null;
     } catch (e) {
       console.error(e);
+      throw e;
     }
   };
 
@@ -1446,6 +1569,7 @@ function HomeContent() {
               onCloseProjectModal={closeProjectModal}
               currentSubTasks={currentSubTasks}
               taskModalConfig={taskModalConfig}
+              pipBodySync={pipBodySync}
               onCloseTaskModal={closeTaskModal}
               subTaskMap={subTaskMap}
               allTasks={allTasks}
@@ -1482,6 +1606,7 @@ function HomeContent() {
               onClearActionLogs={clearActionLogs}
               confirmProps={confirmProps}
               focusSession={focusSession}
+              wysiwygPipSession={wysiwygPipSession}
               addToast={addToast}
             />
           </main>

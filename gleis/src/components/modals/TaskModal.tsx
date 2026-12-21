@@ -42,6 +42,8 @@ import { useNotionBlocks } from '@atlas/shared/hooks/useNotionBlocks';
 import { useLocalPieceBody } from '@atlas/shared/hooks/useLocalPieceBody';
 import { triggerHaptics } from '@/lib/haptics';
 import { useMarkdownEditor } from '@/hooks/useMarkdownEditor';
+import type { OpenWysiwygPipParams } from '@/hooks/useWysiwygPipSession';
+import { hasNonBodyTaskChanges } from '@/utils/documentPip';
 import { useConfirm } from '@atlas/shared/hooks/useConfirm';
 import ApplyTaskPresetModal from '@/components/modals/ApplyTaskPresetModal';
 import ParentTaskPickerModal from './task-modal/ParentTaskPickerModal';
@@ -78,10 +80,20 @@ interface TaskModalProps {
   isOpen: boolean;
   mode: 'create' | 'edit';
   task: Partial<Task> | null;
+  initialDetailMode?: boolean;
+  pipBodySync?: {
+    pieceId: string;
+    body: string;
+    saved: boolean;
+    version: number;
+  } | null;
   allTasks: Task[];
   subTaskMap: Record<string, { total: number; done: number }>;
   onClose: () => void;
-  onSave: (taskId: string | null, payload: TaskSavePayload) => Promise<void>;
+  onSave: (
+    taskId: string | null,
+    payload: TaskSavePayload,
+  ) => Promise<Partial<Task> | null | void>;
   onSuccess: () => void;
   onSyncStart: () => void;
   onSyncEnd: () => void;
@@ -99,12 +111,20 @@ interface TaskModalProps {
   onOpenFocusModal: (task: Partial<Task>) => void;
   openTaskModal: (task: Task) => void;
   handleGleisLink: (url: string, callback?: () => void) => void;
+  isPipSupported?: boolean;
+  activePipPieceId?: string | null;
+  onOpenWysiwygPip?: (params: OpenWysiwygPipParams) => Promise<boolean>;
+  onFocusWysiwygPip?: () => void;
+  onReturnFromWysiwygPip?: () => Promise<void>;
+  onSyncPipTitle?: (pieceId: string, nextTitle: string) => void;
 }
 
 export default function TaskModal({
   isOpen,
   mode,
   task,
+  initialDetailMode = false,
+  pipBodySync = null,
   allTasks,
   subTaskMap,
   onClose,
@@ -121,6 +141,12 @@ export default function TaskModal({
   onOpenFocusModal,
   openTaskModal,
   handleGleisLink,
+  isPipSupported = false,
+  activePipPieceId = null,
+  onOpenWysiwygPip,
+  onFocusWysiwygPip,
+  onReturnFromWysiwygPip,
+  onSyncPipTitle,
 }: TaskModalProps) {
   const { addToast } = useToast();
   const { confirm, confirmProps } = useConfirm();
@@ -145,6 +171,9 @@ export default function TaskModal({
     duration_minutes: null,
   });
   const [internalMode, setInternalMode] = useState(mode);
+  const [savedTaskSnapshot, setSavedTaskSnapshot] =
+    useState<Partial<Task> | null>(task);
+  const [isSaving, setIsSaving] = useState(false);
   const [isDetailMode, setIsDetailMode] = useState(false);
   const [isUrlInputOpen, setIsUrlInputOpen] = useState(false);
 
@@ -168,19 +197,25 @@ export default function TaskModal({
     useState<DetailBodyViewMode>('wysiwyg');
   const [bodySyncVersion, setBodySyncVersion] = useState(0);
   const [isBodyOverlayOpen, setIsBodyOverlayOpen] = useState(false);
+  const [isBodyFullscreen, setIsBodyFullscreen] = useState(false);
+  const lastPipSyncVersionRef = useRef<number>(0);
+
+  const effectiveTask = savedTaskSnapshot ?? task;
 
   const isExistingNotionPiece = Boolean(
     internalMode === 'edit' &&
-      task?.id &&
       editForm.id &&
       editForm.source === 'NOTION',
   );
 
   const isExistingLocalPiece = Boolean(
     internalMode === 'edit' &&
-      task?.id &&
       editForm.id &&
       editForm.source === 'LOCAL',
+  );
+
+  const isActiveInPip = Boolean(
+    isExistingLocalPiece && activePipPieceId && editForm.id === activePipPieceId,
   );
 
   const {
@@ -204,7 +239,7 @@ export default function TaskModal({
     resetBody: resetLocalBody,
   } = useLocalPieceBody({
     pieceId: editForm.id,
-    enabled: isOpen && isDetailMode && isExistingLocalPiece,
+    enabled: isOpen && isDetailMode && isExistingLocalPiece && !isActiveInPip,
     onLoaded: (fetchedBody) => {
       setEditForm((prev) => ({ ...prev, body: fetchedBody }));
       setBodySyncVersion((v) => v + 1);
@@ -231,6 +266,7 @@ export default function TaskModal({
     let titleFocusTimer: ReturnType<typeof setTimeout> | undefined;
     if (isOpen) {
       setInternalMode(mode);
+      setSavedTaskSnapshot(task);
       setEditForm({
         id: task?.id || '',
         title: task?.title || '',
@@ -258,13 +294,15 @@ export default function TaskModal({
             : null,
       });
       setIsUrlInputOpen(Boolean(task?.url));
-      if ((task?.title || '') === '') {
+      if ((task?.title || '') === '' && !initialDetailMode) {
         titleFocusTimer = setTimeout(() => {
           titleInputRef.current?.focus();
         }, 100);
       }
     }
-    setIsDetailMode(false);
+    setIsDetailMode(Boolean(isOpen && initialDetailMode));
+    setIsSaving(false);
+    setIsBodyFullscreen(false);
     setIsShareMenuOpen(false);
     setIsMoreMenuOpen(false);
     setIsStatusMenuOpen(false);
@@ -287,10 +325,28 @@ export default function TaskModal({
     isOpen,
     mode,
     task,
+    initialDetailMode,
     resetNotionBlocks,
     resetLocalBody,
     resetBodyEditor,
   ]);
+
+  useEffect(() => {
+    if (!isOpen || !pipBodySync) return;
+    if (pipBodySync.version === lastPipSyncVersionRef.current) return;
+    if (editForm.id !== pipBodySync.pieceId) return;
+
+    lastPipSyncVersionRef.current = pipBodySync.version;
+    setEditForm((prev) => ({ ...prev, body: pipBodySync.body }));
+    // 未保存のまま戻した場合はサーバーからの再取得上書きを防ぎつつ dirty 状態を維持する
+    markLocalBodySynced(
+      pipBodySync.saved
+        ? pipBodySync.body
+        : `${pipBodySync.body}\0__unsaved_from_pip__`,
+    );
+    setBodySyncVersion((v) => v + 1);
+    setIsDetailMode(true);
+  }, [isOpen, pipBodySync, editForm.id, markLocalBodySynced]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -303,7 +359,7 @@ export default function TaskModal({
   }, [isOpen, isDetailMode, task]);
 
   const shareActions = buildPieceShareActions({
-    pieceId: internalMode === 'edit' ? task?.id || editForm.id : null,
+    pieceId: internalMode === 'edit' ? editForm.id || effectiveTask?.id : null,
     source: editForm.source,
     hasExtension: Boolean(hasExtension && onSendToPC),
     otherDevices,
@@ -327,6 +383,7 @@ export default function TaskModal({
 
   const handleSave = async () => {
     if (
+      isSaving ||
       hasInvalidSchedule ||
       isMovingNoteToBody ||
       isFormattingBody ||
@@ -343,8 +400,8 @@ export default function TaskModal({
     }
     if (!editForm.title.trim()) return alert('タイトルを入力してください');
 
-    const isEdit = internalMode === 'edit' && task;
-    const taskId = isEdit && task.id ? task.id : null;
+    const isEdit = internalMode === 'edit' && Boolean(editForm.id);
+    const taskId = isEdit ? editForm.id : null;
     const normalizedSchedule = normalizeScheduleForApi({
       start_date: editForm.start_date,
       start_time: editForm.start_time,
@@ -353,14 +410,19 @@ export default function TaskModal({
     });
 
     const initialDurationMinutes =
-      typeof task?.duration_minutes === 'number' ? task.duration_minutes : null;
+      typeof effectiveTask?.duration_minutes === 'number'
+        ? effectiveTask.duration_minutes
+        : null;
     const shouldIncludeDuration = isEdit
       ? editForm.duration_minutes !== initialDurationMinutes
       : editForm.duration_minutes !== null;
 
-    const resolvedSource = isEdit ? task.source : editForm.source || 'LOCAL';
+    const resolvedSource = isEdit
+      ? effectiveTask?.source || editForm.source || 'LOCAL'
+      : editForm.source || 'LOCAL';
     const shouldIncludeBody =
       resolvedSource === 'LOCAL' &&
+      !isActiveInPip &&
       (isEdit
         ? isLocalBodyLoaded && editForm.body !== loadedLocalBody
         : editForm.body.length > 0);
@@ -383,11 +445,64 @@ export default function TaskModal({
         : {}),
     };
 
-    onClose();
+    const keepOpenAfterSave = isDetailMode;
+    if (!keepOpenAfterSave) {
+      onClose();
+    } else {
+      setIsSaving(true);
+    }
     onSyncStart();
 
     try {
-      await onSave(taskId, payload);
+      const savedPiece = await onSave(taskId, payload);
+      const resolvedId =
+        taskId || (typeof savedPiece?.id === 'string' ? savedPiece.id : '');
+
+      if (keepOpenAfterSave) {
+        const nextSource: 'NOTION' | 'LOCAL' =
+          (savedPiece?.source || resolvedSource) === 'NOTION'
+            ? 'NOTION'
+            : 'LOCAL';
+        if (!isEdit && resolvedId) {
+          setInternalMode('edit');
+          setEditForm((prev) => ({
+            ...prev,
+            id: resolvedId,
+            source: nextSource,
+          }));
+        }
+        setSavedTaskSnapshot((prev) => ({
+          ...(prev ?? {}),
+          ...(savedPiece ?? {}),
+          ...(resolvedId ? { id: resolvedId } : {}),
+          title: payload.title,
+          area: payload.area,
+          status: payload.status,
+          start_date: payload.start_date,
+          start_time: payload.start_time ?? null,
+          end_date: payload.end_date,
+          end_time: payload.end_time ?? null,
+          type: payload.type,
+          topics: payload.topics,
+          fkw: payload.fkw,
+          note: payload.note,
+          url: payload.url ?? '',
+          source: nextSource,
+          parent_id: payload.parent_id,
+          duration_minutes: editForm.duration_minutes,
+        }));
+        if (
+          resolvedSource === 'LOCAL' &&
+          !isActiveInPip &&
+          (shouldIncludeBody || !isEdit)
+        ) {
+          markLocalBodySynced(editForm.body);
+        }
+      }
+
+      if (resolvedId && isActiveInPip) {
+        onSyncPipTitle?.(resolvedId, payload.title);
+      }
       onSuccess();
       if (payload.status === 'Done') triggerHaptics(12);
       addToast('タスクを保存しました', 'info');
@@ -395,6 +510,9 @@ export default function TaskModal({
       console.warn(e);
       addToast('タスクの保存に失敗しました', 'alert');
     } finally {
+      if (keepOpenAfterSave) {
+        setIsSaving(false);
+      }
       onSyncEnd();
     }
   };
@@ -537,7 +655,8 @@ export default function TaskModal({
   };
 
   const handleDelete = async () => {
-    if (!task?.id) return;
+    const targetId = editForm.id || effectiveTask?.id;
+    if (!targetId) return;
     if (
       !(await confirm(
         'タスク削除確認',
@@ -551,7 +670,7 @@ export default function TaskModal({
     onClose();
     onSyncStart();
 
-    atlasFetch(`/pieces/${task.id}`, { method: 'DELETE' })
+    atlasFetch(`/pieces/${targetId}`, { method: 'DELETE' })
       .then(async (response) => {
         if (!response.ok)
           throw new Error(`Server Error: ${response.statusText}`);
@@ -568,7 +687,8 @@ export default function TaskModal({
   };
 
   const handlePromote = async () => {
-    if (!task?.id) return;
+    const targetId = editForm.id || effectiveTask?.id;
+    if (!targetId) return;
     if (
       !(await confirm(
         'Notionへエクスポート',
@@ -588,7 +708,7 @@ export default function TaskModal({
     onSyncStart();
 
     try {
-      const response = await atlasFetch(`/pieces/${task.id}/promote`, {
+      const response = await atlasFetch(`/pieces/${targetId}/promote`, {
         method: 'POST',
       });
       if (!response.ok) {
@@ -610,7 +730,8 @@ export default function TaskModal({
   };
 
   const handleDemote = async () => {
-    if (!task?.id || editForm.source !== 'NOTION') return;
+    const targetId = editForm.id || effectiveTask?.id;
+    if (!targetId || editForm.source !== 'NOTION') return;
     if (
       !(await confirm(
         'ローカルへインポート',
@@ -630,7 +751,7 @@ export default function TaskModal({
     onSyncStart();
 
     try {
-      const response = await atlasFetch(`/pieces/${task.id}/demote`, {
+      const response = await atlasFetch(`/pieces/${targetId}/demote`, {
         method: 'POST',
       });
       if (!response.ok) {
@@ -652,8 +773,9 @@ export default function TaskModal({
   };
 
   const handleDuplicate = () => {
-    if (!task?.id) return;
+    if (!editForm.id && !effectiveTask?.id) return;
     setInternalMode('create');
+    setSavedTaskSnapshot(null);
     setEditForm((prev) => ({
       ...prev,
       id: '',
@@ -669,7 +791,34 @@ export default function TaskModal({
     setIsMoreMenuOpen(false);
     setIsStatusMenuOpen(false);
     setIsBodyOverlayOpen(false);
+    if (!next) {
+      setIsBodyFullscreen(false);
+    }
     setIsDetailMode(next);
+  };
+
+  const handleOpenBodyPip = () => {
+    if (!isExistingLocalPiece || !onOpenWysiwygPip || isActiveInPip) return;
+    const isBodyDirty = isLocalBodyLoaded && editForm.body !== loadedLocalBody;
+    const hasOtherChanges = hasNonBodyTaskChanges(effectiveTask, editForm);
+
+    void onOpenWysiwygPip({
+      pieceId: editForm.id,
+      title: editForm.title,
+      initialBody: editForm.body,
+      isDirty: isBodyDirty,
+    }).then((opened) => {
+      if (!opened) return;
+      if (!hasOtherChanges) {
+        onClose();
+      } else {
+        setIsBodyFullscreen(false);
+        addToast(
+          '他項目の未保存変更が残っているため詳細モーダルを維持しました',
+          'info',
+        );
+      }
+    });
   };
 
   const handleChangeBodyViewMode = (nextMode: DetailBodyViewMode) => {
@@ -706,7 +855,7 @@ export default function TaskModal({
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
 
       if (e.key === 'Delete') {
-        if (!isEditableActive && internalMode === 'edit' && task?.id) {
+        if (!isEditableActive && internalMode === 'edit' && editForm.id) {
           e.preventDefault();
           void handleDelete();
         }
@@ -728,6 +877,10 @@ export default function TaskModal({
           setIsStatusMenuOpen(false);
           return;
         }
+        if (isDetailMode && isBodyFullscreen) {
+          setIsBodyFullscreen(false);
+          return;
+        }
         onClose();
         return;
       }
@@ -740,7 +893,7 @@ export default function TaskModal({
 
       if (cmdOrCtrl && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        if (internalMode === 'edit' && task?.id) {
+        if (internalMode === 'edit' && editForm.id) {
           if (editForm.source === 'LOCAL') {
             void handlePromote();
           } else if (editForm.source === 'NOTION') {
@@ -751,17 +904,17 @@ export default function TaskModal({
       }
 
       if (cmdOrCtrl && e.key.toLowerCase() === 'o') {
-        if (editForm.source === 'NOTION' && task?.id) {
+        if (editForm.source === 'NOTION' && editForm.id) {
           e.preventDefault();
-          window.location.assign(getNotionLinkById(task.id, 'notion'));
+          window.location.assign(getNotionLinkById(editForm.id, 'notion'));
         }
         return;
       }
 
       if (cmdOrCtrl && e.key.toLowerCase() === 'e') {
-        if (onSendToPC && editForm.source === 'NOTION' && task?.id) {
+        if (onSendToPC && editForm.source === 'NOTION' && editForm.id) {
           e.preventDefault();
-          onSendToPC(getNotionLinkById(task.id, 'https'));
+          onSendToPC(getNotionLinkById(editForm.id, 'https'));
           onClose();
         }
         return;
@@ -793,9 +946,12 @@ export default function TaskModal({
     isParentSelectorOpen,
     confirmProps.isOpen,
     isDetailMode,
+    isBodyFullscreen,
     isBodyOverlayOpen,
+    isSaving,
     internalMode,
     task,
+    savedTaskSnapshot,
     editForm,
     onClose,
     isShareMenuOpen,
@@ -899,13 +1055,13 @@ export default function TaskModal({
         />
       )}
 
-      {task?.id && (
+      {effectiveTask?.id && (
         <ApplyTaskPresetModal
           isOpen={isTaskPresetModalOpen}
           parentTask={{
-            id: task.id,
-            title: task.title || '',
-            start_date: task.start_date || null,
+            id: effectiveTask.id,
+            title: effectiveTask.title || '',
+            start_date: effectiveTask.start_date || null,
           }}
           onClose={() => setIsTaskPresetModalOpen(false)}
           onApplied={onSuccess}
@@ -923,7 +1079,7 @@ export default function TaskModal({
     return (
       <TaskDetailView
         internalMode={internalMode}
-        task={task}
+        task={effectiveTask}
         editForm={editForm}
         setEditForm={setEditForm}
         isExistingNotionPiece={isExistingNotionPiece}
@@ -931,11 +1087,21 @@ export default function TaskModal({
         noteLength={noteLength}
         isNoteTooLong={isNoteTooLong}
         hasInvalidSchedule={hasInvalidSchedule}
+        isSaving={isSaving}
         isMovingNoteToBody={isMovingNoteToBody}
         bodyViewMode={bodyViewMode}
         onChangeBodyViewMode={handleChangeBodyViewMode}
         bodySyncKey={`${editForm.id || 'new'}:${bodySyncVersion}`}
         onEditorOverlayOpenChange={setIsBodyOverlayOpen}
+        isBodyFullscreen={isBodyFullscreen}
+        onToggleBodyFullscreen={setIsBodyFullscreen}
+        isPipSupported={isPipSupported}
+        isActiveInPip={isActiveInPip}
+        onOpenBodyPip={handleOpenBodyPip}
+        onFocusBodyPip={() => onFocusWysiwygPip?.()}
+        onReturnFromBodyPip={() => {
+          void onReturnFromWysiwygPip?.();
+        }}
         isFormattingBody={isFormattingBody}
         isLoadingLocalBody={isLoadingLocalBody}
         localBodyError={localBodyError}

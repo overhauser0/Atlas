@@ -11,10 +11,12 @@ import ConfirmModal, {
   type ConfirmModalProps,
 } from '@/components/modals/ConfirmModal';
 import FocusModal from '@/components/modals/FocusModal';
+import WysiwygPipPortal from '@/components/modals/WysiwygPipPortal';
 import CommandPalette from '@/components/modals/CommandPalette';
 import ActionPanel from '@/components/panels/ActionPanel';
 import AiAgentPanel from '@/components/panels/AiAgentPanel';
 import type { useFocusSession } from '@/hooks/useFocusSession';
+import type { useWysiwygPipSession } from '@/hooks/useWysiwygPipSession';
 import type { AtlasDevice } from '@atlas/shared/hooks/useAtlasWebSocket';
 import type {
   AppNotification,
@@ -133,11 +135,21 @@ export interface GleisModalsProps {
     isOpen: boolean;
     mode: 'create' | 'edit';
     task: Partial<Task> | null;
+    initialDetailMode?: boolean;
   };
+  pipBodySync: {
+    pieceId: string;
+    body: string;
+    saved: boolean;
+    version: number;
+  } | null;
   onCloseTaskModal: () => void;
   subTaskMap: SubTaskProgressMap;
   allTasks: Task[];
-  onSaveTask: (taskId: string | null, payload: TaskSavePayload) => Promise<void>;
+  onSaveTask: (
+    taskId: string | null,
+    payload: TaskSavePayload,
+  ) => Promise<Partial<Task> | null | void>;
   onRefreshTasks: () => void;
   onSyncStart: () => void;
   onSyncEnd: () => void;
@@ -171,6 +183,7 @@ export interface GleisModalsProps {
   onClearActionLogs: () => void;
   confirmProps: ConfirmModalProps;
   focusSession: ReturnType<typeof useFocusSession>;
+  wysiwygPipSession: ReturnType<typeof useWysiwygPipSession>;
   addToast: (msg: string, type?: 'info' | 'alert') => void;
 }
 
@@ -187,6 +200,7 @@ export default function GleisModals({
   onCloseProjectModal,
   currentSubTasks,
   taskModalConfig,
+  pipBodySync,
   onCloseTaskModal,
   subTaskMap,
   allTasks,
@@ -219,6 +233,7 @@ export default function GleisModals({
   onClearActionLogs,
   confirmProps,
   focusSession,
+  wysiwygPipSession,
   addToast,
 }: GleisModalsProps) {
   return (
@@ -250,6 +265,8 @@ export default function GleisModals({
         isOpen={taskModalConfig.isOpen}
         mode={taskModalConfig.mode}
         task={taskModalConfig.task}
+        initialDetailMode={taskModalConfig.initialDetailMode}
+        pipBodySync={pipBodySync}
         subTaskMap={subTaskMap}
         onClose={onCloseTaskModal}
         onSave={onSaveTask}
@@ -266,6 +283,26 @@ export default function GleisModals({
         openTaskModal={(task) => openTaskModal(task)}
         handleGleisLink={handleGleisLink}
         allTasks={allTasks}
+        isPipSupported={wysiwygPipSession.isSupported}
+        activePipPieceId={wysiwygPipSession.pieceId}
+        onOpenWysiwygPip={wysiwygPipSession.openPip}
+        onFocusWysiwygPip={wysiwygPipSession.focusPip}
+        onReturnFromWysiwygPip={wysiwygPipSession.returnToDetail}
+        onSyncPipTitle={wysiwygPipSession.syncTitle}
+      />
+      <WysiwygPipPortal
+        pipWindow={wysiwygPipSession.pipWindow}
+        portalContainer={wysiwygPipSession.portalContainer}
+        pieceId={wysiwygPipSession.pieceId}
+        title={wysiwygPipSession.title}
+        body={wysiwygPipSession.body}
+        contentKey={wysiwygPipSession.contentKey}
+        saveStatus={wysiwygPipSession.saveStatus}
+        saveError={wysiwygPipSession.saveError}
+        onChangeBody={wysiwygPipSession.updateBody}
+        onSaveNow={wysiwygPipSession.saveNow}
+        onReturnToDetail={wysiwygPipSession.returnToDetail}
+        onNotifyParent={addToast}
       />
       <ActionPanel
         isOpen={isActionPanelOpen}

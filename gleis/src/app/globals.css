@@ -443,6 +443,12 @@ textarea,
   word-break: break-word;
 }
 
+[data-pip-window='true'] .atlas-wysiwyg-editor {
+  min-height: 180px;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
 .atlas-wysiwyg-editor > *:first-child {
   margin-top: 0;
 }

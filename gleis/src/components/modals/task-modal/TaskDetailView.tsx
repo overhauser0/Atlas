@@ -15,8 +15,10 @@ import {
   Leaf,
   ListTodo,
   Loader2,
+  Maximize2,
   Minimize2,
   PenLine,
+  PictureInPicture2,
   RefreshCw,
   Save,
   Sparkles,
@@ -78,11 +80,19 @@ interface TaskDetailViewProps {
   noteLength: number;
   isNoteTooLong: boolean;
   hasInvalidSchedule: boolean;
+  isSaving: boolean;
   isMovingNoteToBody: boolean;
   bodyViewMode: DetailBodyViewMode;
   onChangeBodyViewMode: (mode: DetailBodyViewMode) => void;
   bodySyncKey: string;
   onEditorOverlayOpenChange: (isOpen: boolean) => void;
+  isBodyFullscreen: boolean;
+  onToggleBodyFullscreen: (next: boolean) => void;
+  isPipSupported: boolean;
+  isActiveInPip: boolean;
+  onOpenBodyPip: () => void;
+  onFocusBodyPip: () => void;
+  onReturnFromBodyPip: () => void;
   isFormattingBody: boolean;
   isLoadingLocalBody: boolean;
   localBodyError: string;
@@ -135,11 +145,19 @@ export default function TaskDetailView({
   noteLength,
   isNoteTooLong,
   hasInvalidSchedule,
+  isSaving,
   isMovingNoteToBody,
   bodyViewMode,
   onChangeBodyViewMode,
   bodySyncKey,
   onEditorOverlayOpenChange,
+  isBodyFullscreen,
+  onToggleBodyFullscreen,
+  isPipSupported,
+  isActiveInPip,
+  onOpenBodyPip,
+  onFocusBodyPip,
+  onReturnFromBodyPip,
   isFormattingBody,
   isLoadingLocalBody,
   localBodyError,
@@ -196,6 +214,7 @@ export default function TaskDetailView({
     disabled:
       isLoadingLocalBody ||
       isFormattingBody ||
+      isActiveInPip ||
       bodyViewMode !== 'markdown' ||
       editForm.source !== 'LOCAL',
     onUploaded: () => addToast('画像をアップロードしました', 'info'),
@@ -210,6 +229,7 @@ export default function TaskDetailView({
     disabled:
       isLoadingLocalBody ||
       isFormattingBody ||
+      isActiveInPip ||
       bodyViewMode !== 'markdown' ||
       editForm.source !== 'LOCAL',
     onInsertImage: openBodyImagePicker,
@@ -219,6 +239,377 @@ export default function TaskDetailView({
     () => getChecklistStats(editForm.body),
     [editForm.body],
   );
+
+  const canPopOutPip =
+    isPipSupported && isExistingLocalPiece && !isActiveInPip;
+
+  const isSaveDisabled =
+    isSaving ||
+    isMovingNoteToBody ||
+    isFormattingBody ||
+    isLoadingLocalBody ||
+    hasInvalidSchedule ||
+    isNoteTooLong;
+
+  const renderLocalBodyToolbarControls = (mode: 'detail' | 'fullscreen') => (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="flex items-center bg-inset p-0.5 rounded-xl border border-line">
+        <button
+          type="button"
+          onClick={() => onChangeBodyViewMode('wysiwyg')}
+          disabled={isFormattingBody || isLoadingLocalBody || isActiveInPip}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+            bodyViewMode === 'wysiwyg'
+              ? 'bg-neon/20 text-neon'
+              : 'text-fg-muted hover:text-fg-secondary'
+          }`}
+          title="WYSIWYG 編集モード"
+        >
+          <PenLine className="w-3 h-3" />
+          <span className={mode === 'fullscreen' ? 'hidden min-[420px]:inline' : ''}>
+            WYSIWYG
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeBodyViewMode('markdown')}
+          disabled={isFormattingBody || isLoadingLocalBody || isActiveInPip}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+            bodyViewMode === 'markdown'
+              ? 'bg-surface-strong text-fg'
+              : 'text-fg-muted hover:text-fg-secondary'
+          }`}
+          title="Markdown ソース編集モード"
+        >
+          <Code2 className="w-3 h-3" />
+          <span className={mode === 'fullscreen' ? 'hidden min-[420px]:inline' : ''}>
+            Markdown
+          </span>
+        </button>
+      </div>
+
+      {bodyViewMode === 'markdown' && !isActiveInPip && (
+        <>
+          <input
+            ref={bodyImageFileInputRef}
+            type="file"
+            accept={ALLOWED_MEDIA_ACCEPT}
+            multiple
+            onChange={handleBodyImageFileChange}
+            className="hidden"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            onClick={openBodyImagePicker}
+            disabled={
+              isLoadingLocalBody || isFormattingBody || isUploadingBodyImage
+            }
+            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+            title="画像を挿入（貼り付け・D&D対応 / 最大10MB）"
+            aria-label="本文に画像を挿入"
+          >
+            {isUploadingBodyImage ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-neon" />
+            ) : (
+              <ImagePlus className="w-3.5 h-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleInsertDetailBodyChecklist}
+            disabled={isLoadingLocalBody}
+            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+            title="チェックリスト行を挿入 (- [ ])"
+            aria-label="本文にチェックリスト行を挿入"
+          >
+            <ListTodo className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleFormatDetailBody()}
+            disabled={
+              isFormattingBody ||
+              isMovingNoteToBody ||
+              isLoadingLocalBody ||
+              isUploadingBodyImage ||
+              !editForm.body.trim()
+            }
+            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
+            title="Markdown を整形 (Prettier)"
+            aria-label="本文の Markdown を整形"
+          >
+            <Sparkles
+              className={`w-3.5 h-3.5 ${
+                isFormattingBody ? 'animate-pulse text-neon' : ''
+              }`}
+            />
+          </button>
+        </>
+      )}
+
+      {isExistingLocalPiece && !isActiveInPip && (
+        <button
+          type="button"
+          onClick={onRefreshLocalBody}
+          disabled={isLoadingLocalBody}
+          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+          title="本文を再読み込み"
+          aria-label="本文を再読み込み"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${
+              isLoadingLocalBody ? 'animate-spin text-neon' : ''
+            }`}
+          />
+        </button>
+      )}
+
+      {canPopOutPip && (
+        <button
+          type="button"
+          onClick={onOpenBodyPip}
+          disabled={isLoadingLocalBody || isFormattingBody}
+          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+          title="最前面ミニウィンドウ (PiP) で開く"
+          aria-label="最前面ミニウィンドウで開く"
+        >
+          <PictureInPicture2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+
+      {mode === 'detail' && !isActiveInPip && (
+        <button
+          type="button"
+          onClick={() => onToggleBodyFullscreen(true)}
+          disabled={isLoadingLocalBody}
+          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+          title="Body をフルウィンドウ表示"
+          aria-label="Body をフルウィンドウ表示"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  );
+
+  const renderLocalBodyContent = (variant: 'card' | 'fullscreen') => {
+    const isFull = variant === 'fullscreen';
+
+    if (isActiveInPip) {
+      return (
+        <div className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-xl border border-neon/25 bg-inset px-6 py-10 text-center">
+          <div className="rounded-2xl border border-neon/30 bg-neon/10 p-3 text-neon">
+            <PictureInPicture2 className="h-6 w-6" />
+          </div>
+          <div className="space-y-1 max-w-sm">
+            <p className="text-sm font-bold text-fg">
+              最前面ミニウィンドウ (PiP) で編集中
+            </p>
+            <p className="text-xs leading-relaxed text-fg-muted">
+              二重編集による上書きを防ぐため、この欄はロックしています。変更は小窓側で自動保存されます。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={onReturnFromBodyPip}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-neon px-3.5 py-2 text-xs font-bold text-on-accent shadow-accent-sm hover:brightness-110 transition-all"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              <span>ここへ戻して編集する</span>
+            </button>
+            <button
+              type="button"
+              onClick={onFocusBodyPip}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-3.5 py-2 text-xs font-semibold text-fg-secondary hover:bg-surface-hover hover:text-fg transition-colors"
+            >
+              <PictureInPicture2 className="h-3.5 w-3.5" />
+              <span>小窓にフォーカス</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (isLoadingLocalBody) {
+      return (
+        <div
+          className={`flex flex-1 min-h-[280px] items-center gap-2 px-4 py-8 text-xs text-fg-muted justify-center ${
+            isFull ? 'bg-canvas' : 'rounded-xl border border-line bg-inset'
+          }`}
+        >
+          <Loader2 className="w-4 h-4 animate-spin text-neon" />
+          <span>本文を読み込み中...</span>
+        </div>
+      );
+    }
+
+    if (localBodyError) {
+      return (
+        <div
+          className={`flex items-center justify-between gap-2 border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-status-danger ${
+            isFull ? 'm-4 rounded-xl' : 'rounded-xl'
+          }`}
+        >
+          <span>{localBodyError}</span>
+          <button
+            type="button"
+            onClick={onRefreshLocalBody}
+            className="rounded-lg border border-red-400/40 px-2.5 py-1 text-xs font-semibold hover:bg-red-500/20"
+          >
+            再試行
+          </button>
+        </div>
+      );
+    }
+
+    if (bodyViewMode === 'wysiwyg') {
+      return (
+        <div
+          className={`flex flex-1 flex-col ${
+            isFull ? 'min-h-0' : 'min-h-[360px] md:min-h-0'
+          }`}
+        >
+          <WysiwygEditor
+            initialMarkdown={editForm.body}
+            contentKey={bodySyncKey}
+            onChangeMarkdown={(nextBody) =>
+              setEditForm((prev) => ({ ...prev, body: nextBody }))
+            }
+            pieceId={isExistingLocalPiece ? editForm.id : null}
+            disabled={isLoadingLocalBody || isFormattingBody}
+            variant={variant}
+            onToast={addToast}
+            onOverlayOpenChange={onEditorOverlayOpenChange}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className={`relative flex flex-1 flex-col ${
+          isFull ? 'min-h-0' : 'min-h-[360px] md:min-h-0'
+        }`}
+      >
+        <textarea
+          ref={detailBodyTextareaRef}
+          id="gleis-detail-body-textarea"
+          value={editForm.body}
+          onChange={bodyAssist.handleChange}
+          onKeyDown={bodyAssist.handleKeyDown}
+          onSelect={bodyAssist.handleSelect}
+          onBlur={bodyAssist.handleBlur}
+          onCompositionStart={bodyAssist.handleCompositionStart}
+          onCompositionEnd={bodyAssist.handleCompositionEnd}
+          onPaste={(e) => {
+            handleBodyPaste(e);
+            bodyAssist.handlePaste(e);
+          }}
+          onDragOver={handleBodyDragOver}
+          onDragLeave={handleBodyDragLeave}
+          onDrop={handleBodyDrop}
+          placeholder="Markdown で本文を記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
+          className={`w-full flex-1 resize-none p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar transition-colors ${
+            isFull
+              ? isBodyImageDragOver
+                ? 'bg-neon/5 ring-1 ring-inset ring-neon'
+                : 'bg-canvas'
+              : `rounded-xl border bg-inset focus:border-neon ${
+                  isBodyImageDragOver ? 'border-neon bg-neon/5' : 'border-line'
+                }`
+          }`}
+        />
+        <SlashCommandMenu
+          menu={bodyAssist.slashMenu}
+          onSelect={bodyAssist.selectSlashItem}
+          onHover={bodyAssist.setActiveSlashIndex}
+        />
+        {isUploadingBodyImage && (
+          <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg border border-neon/30 bg-canvas/90 px-2.5 py-1 text-[11px] font-medium text-neon backdrop-blur-sm">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            <span>画像をアップロード中...</span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // Full-Window Body Mode (Zen / Compact Window Friendly)
+  // ============================================================================
+  if (isBodyFullscreen && editForm.source === 'LOCAL' && !isActiveInPip) {
+    return (
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-body-fullscreen-title"
+        tabIndex={-1}
+        data-disable-view-shortcuts="true"
+        className="fixed inset-0 z-50 flex flex-col bg-canvas text-fg focus:outline-none"
+      >
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface-elevated px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <FileText className="h-4 w-4 shrink-0 text-neon" />
+            <h2
+              id="task-body-fullscreen-title"
+              className="truncate text-xs sm:text-sm font-bold text-fg"
+              title={editForm.title || '詳細編集'}
+            >
+              {editForm.title ||
+                (internalMode === 'edit' ? '詳細編集' : '新規作成')}
+            </h2>
+            <span className="hidden md:inline font-mono text-[11px] text-fg-subtle shrink-0">
+              {editForm.body.length.toLocaleString()} chars
+            </span>
+            {checklistStats && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[11px] text-fg-muted shrink-0">
+                <CheckSquare className="h-3 w-3 text-neon" />
+                {checklistStats.checked}/{checklistStats.total}
+              </span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {renderLocalBodyToolbarControls('fullscreen')}
+
+            <button
+              type="button"
+              onClick={() => void onSave()}
+              disabled={isSaveDisabled}
+              title="Save Task (Ctrl+Enter)"
+              className="bg-neon text-on-accent font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-xs shadow-accent-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
+            >
+              {isSaving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">Save</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onToggleBodyFullscreen(false)}
+              className="p-1.5 text-fg-muted hover:text-fg bg-surface-subtle hover:bg-surface-hover rounded-lg transition-colors shrink-0"
+              title="詳細画面へ戻る (Esc)"
+              aria-label="詳細画面へ戻る"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </header>
+
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {renderLocalBodyContent('fullscreen')}
+        </main>
+
+        {sharedSubModals}
+      </div>
+    );
+  }
 
   const detailIcon =
     editForm.type === 'Event' ? (
@@ -312,17 +703,15 @@ export default function TaskDetailView({
             <button
               type="button"
               onClick={() => void onSave()}
-              disabled={
-                isMovingNoteToBody ||
-                isFormattingBody ||
-                isLoadingLocalBody ||
-                hasInvalidSchedule ||
-                isNoteTooLong
-              }
+              disabled={isSaveDisabled}
               title="Save Task (Ctrl+Enter)"
               className="bg-neon text-on-accent font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-xs md:text-sm shadow-accent-md hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
-              <Save className="h-4 w-4" />
+              {isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
               <span className="hidden sm:inline">Save</span>
             </button>
 
@@ -505,13 +894,16 @@ export default function TaskDetailView({
                           disabled={
                             isMovingNoteToBody ||
                             isFormattingBody ||
-                            isLoadingLocalBody
+                            isLoadingLocalBody ||
+                            isActiveInPip
                           }
                           className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-status-info hover:bg-neon/20 disabled:opacity-50 transition-colors"
                           title={
-                            isExistingNotionPiece
-                              ? 'Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします'
-                              : 'Note を本文（Body）の末尾へ追記し、Note 欄を空にします'
+                            isActiveInPip
+                              ? '最前面ミニウィンドウで編集中は、詳細モーダルへ戻してから移動できます'
+                              : isExistingNotionPiece
+                                ? 'Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします'
+                                : 'Note を本文（Body）の末尾へ追記し、Note 欄を空にします'
                           }
                         >
                           {isMovingNoteToBody ? (
@@ -571,197 +963,17 @@ export default function TaskDetailView({
                       <span className="font-mono text-[11px] text-fg-subtle">
                         {editForm.body.length.toLocaleString()} chars
                       </span>
-                      {checklistStats && (
+                      {checklistStats && !isActiveInPip && (
                         <span className="inline-flex items-center gap-1 rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                           <CheckSquare className="h-3 w-3 text-neon" />
                           {checklistStats.checked}/{checklistStats.total}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <div className="flex items-center bg-inset p-0.5 rounded-xl border border-line">
-                        <button
-                          type="button"
-                          onClick={() => onChangeBodyViewMode('wysiwyg')}
-                          disabled={isFormattingBody || isLoadingLocalBody}
-                          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                            bodyViewMode === 'wysiwyg'
-                              ? 'bg-neon/20 text-neon'
-                              : 'text-fg-muted hover:text-fg-secondary'
-                          }`}
-                          title="WYSIWYG 編集モード"
-                        >
-                          <PenLine className="w-3 h-3" />
-                          <span>WYSIWYG</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onChangeBodyViewMode('markdown')}
-                          disabled={isFormattingBody || isLoadingLocalBody}
-                          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
-                            bodyViewMode === 'markdown'
-                              ? 'bg-surface-strong text-fg'
-                              : 'text-fg-muted hover:text-fg-secondary'
-                          }`}
-                          title="Markdown ソース編集モード"
-                        >
-                          <Code2 className="w-3 h-3" />
-                          <span>Markdown</span>
-                        </button>
-                      </div>
-
-                      {bodyViewMode === 'markdown' && (
-                        <>
-                          <input
-                            ref={bodyImageFileInputRef}
-                            type="file"
-                            accept={ALLOWED_MEDIA_ACCEPT}
-                            multiple
-                            onChange={handleBodyImageFileChange}
-                            className="hidden"
-                            aria-hidden="true"
-                          />
-                          <button
-                            type="button"
-                            onClick={openBodyImagePicker}
-                            disabled={
-                              isLoadingLocalBody ||
-                              isFormattingBody ||
-                              isUploadingBodyImage
-                            }
-                            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
-                            title="画像を挿入（貼り付け・D&D対応 / 最大10MB）"
-                            aria-label="本文に画像を挿入"
-                          >
-                            {isUploadingBodyImage ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-neon" />
-                            ) : (
-                              <ImagePlus className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleInsertDetailBodyChecklist}
-                            disabled={isLoadingLocalBody}
-                            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
-                            title="チェックリスト行を挿入 (- [ ])"
-                            aria-label="本文にチェックリスト行を挿入"
-                          >
-                            <ListTodo className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleFormatDetailBody()}
-                            disabled={
-                              isFormattingBody ||
-                              isMovingNoteToBody ||
-                              isLoadingLocalBody ||
-                              isUploadingBodyImage ||
-                              !editForm.body.trim()
-                            }
-                            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
-                            title="Markdown を整形 (Prettier)"
-                            aria-label="本文の Markdown を整形"
-                          >
-                            <Sparkles
-                              className={`w-3.5 h-3.5 ${
-                                isFormattingBody
-                                  ? 'animate-pulse text-neon'
-                                  : ''
-                              }`}
-                            />
-                          </button>
-                        </>
-                      )}
-
-                      {isExistingLocalPiece && (
-                        <button
-                          type="button"
-                          onClick={onRefreshLocalBody}
-                          disabled={isLoadingLocalBody}
-                          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
-                          title="本文を再読み込み"
-                          aria-label="本文を再読み込み"
-                        >
-                          <RefreshCw
-                            className={`w-3.5 h-3.5 ${
-                              isLoadingLocalBody ? 'animate-spin text-neon' : ''
-                            }`}
-                          />
-                        </button>
-                      )}
-                    </div>
+                    {renderLocalBodyToolbarControls('detail')}
                   </div>
 
-                  {isLoadingLocalBody ? (
-                    <div className="flex flex-1 min-h-[280px] items-center gap-2 rounded-xl border border-line bg-inset px-4 py-8 text-xs text-fg-muted justify-center">
-                      <Loader2 className="w-4 h-4 animate-spin text-neon" />
-                      <span>本文を読み込み中...</span>
-                    </div>
-                  ) : localBodyError ? (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-status-danger">
-                      <span>{localBodyError}</span>
-                      <button
-                        type="button"
-                        onClick={onRefreshLocalBody}
-                        className="rounded-lg border border-red-400/40 px-2.5 py-1 text-xs font-semibold hover:bg-red-500/20"
-                      >
-                        再試行
-                      </button>
-                    </div>
-                  ) : bodyViewMode === 'wysiwyg' ? (
-                    <div className="flex min-h-[360px] flex-1 flex-col md:min-h-0">
-                      <WysiwygEditor
-                        initialMarkdown={editForm.body}
-                        contentKey={bodySyncKey}
-                        onChangeMarkdown={(nextBody) =>
-                          setEditForm((prev) => ({ ...prev, body: nextBody }))
-                        }
-                        pieceId={isExistingLocalPiece ? editForm.id : null}
-                        disabled={isLoadingLocalBody || isFormattingBody}
-                        onToast={addToast}
-                        onOverlayOpenChange={onEditorOverlayOpenChange}
-                      />
-                    </div>
-                  ) : (
-                    <div className="relative flex min-h-[360px] flex-1 flex-col md:min-h-0">
-                      <textarea
-                        ref={detailBodyTextareaRef}
-                        id="gleis-detail-body-textarea"
-                        value={editForm.body}
-                        onChange={bodyAssist.handleChange}
-                        onKeyDown={bodyAssist.handleKeyDown}
-                        onSelect={bodyAssist.handleSelect}
-                        onBlur={bodyAssist.handleBlur}
-                        onCompositionStart={bodyAssist.handleCompositionStart}
-                        onCompositionEnd={bodyAssist.handleCompositionEnd}
-                        onPaste={(e) => {
-                          handleBodyPaste(e);
-                          bodyAssist.handlePaste(e);
-                        }}
-                        onDragOver={handleBodyDragOver}
-                        onDragLeave={handleBodyDragLeave}
-                        onDrop={handleBodyDrop}
-                        placeholder="Markdown で本文を記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
-                        className={`w-full flex-1 resize-none rounded-xl border bg-inset p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:border-neon focus:outline-none noir-scrollbar transition-colors ${
-                          isBodyImageDragOver
-                            ? 'border-neon bg-neon/5'
-                            : 'border-line'
-                        }`}
-                      />
-                      <SlashCommandMenu
-                        menu={bodyAssist.slashMenu}
-                        onSelect={bodyAssist.selectSlashItem}
-                        onHover={bodyAssist.setActiveSlashIndex}
-                      />
-                      {isUploadingBodyImage && (
-                        <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg border border-neon/30 bg-canvas/90 px-2.5 py-1 text-[11px] font-medium text-neon backdrop-blur-sm">
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                          <span>画像をアップロード中...</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {renderLocalBodyContent('card')}
                 </section>
               )}
 

@@ -58,6 +58,8 @@ export interface WysiwygEditorProps {
   pieceId?: string | null;
   placeholder?: string;
   disabled?: boolean;
+  /** 表示バリアント: 'card' (通常枠付き) / 'fullscreen' (余白・外枠なし全面表示) */
+  variant?: 'card' | 'fullscreen';
   onToast?: (message: string, type?: 'info' | 'alert') => void;
   onOverlayOpenChange?: (isOpen: boolean) => void;
 }
@@ -447,6 +449,7 @@ export default function WysiwygEditor({
   pieceId,
   placeholder = '本文を入力...（行頭 / でブロック挿入・Markdown記法・画像貼付対応）',
   disabled = false,
+  variant = 'card',
   onToast,
   onOverlayOpenChange,
 }: WysiwygEditorProps) {
@@ -837,10 +840,18 @@ export default function WysiwygEditor({
     [uploadAndInsertImages],
   );
 
+  const isFullscreen = variant === 'fullscreen';
+
   return (
     <div
-      className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-inset transition-colors ${
-        isDragOver ? 'border-neon bg-neon/5' : 'border-line'
+      className={`relative flex min-h-0 flex-1 flex-col overflow-hidden transition-colors ${
+        isFullscreen
+          ? isDragOver
+            ? 'bg-neon/5 ring-1 ring-inset ring-neon'
+            : 'bg-canvas'
+          : `rounded-2xl border bg-inset ${
+              isDragOver ? 'border-neon bg-neon/5' : 'border-line'
+            }`
       }`}
       onDragOver={(e) => {
         if (disabled) return;
@@ -939,7 +950,9 @@ export default function WysiwygEditor({
             editor.commands.focus('end');
           }
         }}
-        className="relative min-h-0 flex-1 cursor-text overflow-y-auto px-4 py-4 md:px-6 md:py-5 noir-scrollbar"
+        className={`relative min-h-0 flex-1 cursor-text overflow-y-auto noir-scrollbar ${
+          isFullscreen ? 'px-3.5 py-3 md:px-6 md:py-5' : 'px-4 py-4 md:px-6 md:py-5'
+        }`}
       >
         <div className="w-full">
           <EditorContent editor={editor} />
