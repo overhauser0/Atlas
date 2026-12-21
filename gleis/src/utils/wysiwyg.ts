@@ -3,11 +3,223 @@
 import type { AnyExtension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { normalizeLineEndings } from '@atlas/shared/markdown';
+
+const NESTED_LIST_NODE_TYPES = new Set([
+  'bulletList',
+  'orderedList',
+  'taskList',
+]);
+
+export interface InspectableListNode {
+  childCount: number;
+  child: (index: number) => {
+    type: { name: string };
+    childCount: number;
+  };
+}
+
+/**
+ * listItem ノード直下にネストされたリスト（bullet / ordered / task）の直接子項目数を数える。
+ */
+export const countNestedListItems = (node: InspectableListNode): number => {
+  let count = 0;
+  for (let i = 0; i < node.childCount; i += 1) {
+    const child = node.child(i);
+    if (NESTED_LIST_NODE_TYPES.has(child.type.name)) {
+      count += child.childCount;
+    }
+  }
+  return count;
+};
+
+/**
+ * 選択範囲が折りたたまれた listItem の子ブロック領域（先頭段落より後ろ）に入っているか判定する。
+ */
+export const isSelectionInsideCollapsedChildren = (
+  selectionFrom: number,
+  selectionTo: number,
+  nodePos: number,
+  firstChildSize: number,
+  nodeSize: number,
+): boolean => {
+  const hiddenStart = nodePos + 1 + firstChildSize;
+  const nodeEnd = nodePos + nodeSize;
+  if (hiddenStart >= nodeEnd) return false;
+  return (
+    (selectionFrom >= hiddenStart && selectionFrom < nodeEnd) ||
+    (selectionTo > hiddenStart && selectionTo <= nodeEnd)
+  );
+};
+
+const CHEVRON_SVG_NS = 'http://www.w3.org/2000/svg';
+
+const createChevronSvg = (ownerDoc: Document): SVGSVGElement => {
+  const svg = ownerDoc.createElementNS(CHEVRON_SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 12 12');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('atlas-list-toggle-icon');
+
+  const path = ownerDoc.createElementNS(CHEVRON_SVG_NS, 'path');
+  path.setAttribute('d', 'M4.25 2.5L7.75 6L4.25 9.5');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.7');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+
+  svg.appendChild(path);
+  return svg;
+};
+
+const isDomNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && 'nodeType' in value;
+
+/**
+ * 箇条書き（ul）・番号付きリスト（ol）の ListItem に、
+ * Markdown 本文を変更しないビューワー専用の折りたたみトグルを付与する拡張。
+ */
+export const CollapsibleListItem = ListItem.extend({
+  addNodeView() {
+    return ({ node, editor, getPos }) => {
+      const ownerDoc = editor.view?.dom?.ownerDocument ?? document;
+      let currentNode = node;
+      let isCollapsed = false;
+
+      const dom = ownerDoc.createElement('li');
+      dom.className = 'atlas-list-item';
+
+      const toggleButton = ownerDoc.createElement('button');
+      toggleButton.type = 'button';
+      toggleButton.className = 'atlas-list-toggle';
+      toggleButton.contentEditable = 'false';
+      toggleButton.tabIndex = -1;
+      toggleButton.appendChild(createChevronSvg(ownerDoc));
+
+      const contentDOM = ownerDoc.createElement('div');
+      contentDOM.className = 'atlas-list-item-content';
+
+      const collapsedBadge = ownerDoc.createElement('button');
+      collapsedBadge.type = 'button';
+      collapsedBadge.className = 'atlas-list-collapsed-badge';
+      collapsedBadge.contentEditable = 'false';
+      collapsedBadge.tabIndex = -1;
+
+      dom.appendChild(toggleButton);
+      dom.appendChild(contentDOM);
+      dom.appendChild(collapsedBadge);
+
+      const syncUI = () => {
+        const nestedCount = countNestedListItems(currentNode);
+        const hasChildren = nestedCount > 0;
+        if (!hasChildren && isCollapsed) {
+          isCollapsed = false;
+        }
+
+        dom.dataset.hasChildren = hasChildren ? 'true' : 'false';
+        dom.dataset.collapsed = hasChildren && isCollapsed ? 'true' : 'false';
+
+        toggleButton.setAttribute('aria-expanded', String(!isCollapsed));
+        toggleButton.setAttribute(
+          'aria-label',
+          isCollapsed ? '子リストを展開' : '子リストを折りたたむ',
+        );
+        toggleButton.title = isCollapsed ? '展開する' : '折りたたむ';
+
+        collapsedBadge.textContent = `${nestedCount}件を展開`;
+        collapsedBadge.setAttribute(
+          'aria-label',
+          `折りたたまれた${nestedCount}件を展開`,
+        );
+      };
+
+      const preventFocusSteal = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+
+      const handleToggleClick = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (countNestedListItems(currentNode) === 0) return;
+        isCollapsed = !isCollapsed;
+        syncUI();
+      };
+
+      const handleBadgeClick = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!isCollapsed) return;
+        isCollapsed = false;
+        syncUI();
+      };
+
+      const handleSelectionUpdate = () => {
+        if (!isCollapsed || !currentNode.firstChild) return;
+        const pos = typeof getPos === 'function' ? getPos() : undefined;
+        if (typeof pos !== 'number') return;
+
+        const { from, to } = editor.state.selection;
+        if (
+          isSelectionInsideCollapsedChildren(
+            from,
+            to,
+            pos,
+            currentNode.firstChild.nodeSize,
+            currentNode.nodeSize,
+          )
+        ) {
+          isCollapsed = false;
+          syncUI();
+        }
+      };
+
+      toggleButton.addEventListener('mousedown', preventFocusSteal);
+      toggleButton.addEventListener('click', handleToggleClick);
+      collapsedBadge.addEventListener('mousedown', preventFocusSteal);
+      collapsedBadge.addEventListener('click', handleBadgeClick);
+      editor.on('selectionUpdate', handleSelectionUpdate);
+
+      syncUI();
+
+      return {
+        dom,
+        contentDOM,
+        update(updatedNode) {
+          if (updatedNode.type !== currentNode.type) return false;
+          currentNode = updatedNode;
+          syncUI();
+          return true;
+        },
+        stopEvent(event) {
+          const target = event.target;
+          if (!isDomNode(target)) return false;
+          return (
+            toggleButton.contains(target) || collapsedBadge.contains(target)
+          );
+        },
+        ignoreMutation(mutation) {
+          if (mutation.type === 'selection') return false;
+          if (mutation.target === dom && mutation.type === 'attributes') {
+            return true;
+          }
+          return !contentDOM.contains(mutation.target);
+        },
+        destroy() {
+          toggleButton.removeEventListener('mousedown', preventFocusSteal);
+          toggleButton.removeEventListener('click', handleToggleClick);
+          collapsedBadge.removeEventListener('mousedown', preventFocusSteal);
+          collapsedBadge.removeEventListener('click', handleBadgeClick);
+          editor.off('selectionUpdate', handleSelectionUpdate);
+        },
+      };
+    };
+  },
+});
 
 export interface WysiwygSlashCommandItem {
   id:
@@ -122,6 +334,7 @@ export const createWysiwygExtensions = (
   const extensions: AnyExtension[] = [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
+      listItem: false,
       underline: false,
       link: {
         openOnClick: false,
@@ -134,6 +347,7 @@ export const createWysiwygExtensions = (
         },
       },
     }),
+    CollapsibleListItem,
     TaskList,
     TaskItem.configure({
       nested: true,
