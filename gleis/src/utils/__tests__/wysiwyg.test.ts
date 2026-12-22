@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MarkdownManager } from '@tiptap/markdown';
 import {
+  CollapsibleListItem,
   countNestedListItems,
   createWysiwygExtensions,
   filterWysiwygSlashCommands,
@@ -22,6 +23,91 @@ const createMockNode = (
 });
 
 describe('wysiwyg utilities', () => {
+  describe('CollapsibleListItem nodeView', () => {
+    it('creates DOM elements using view.dom.ownerDocument without accessing editor.view', () => {
+      const createElementStub = (tag: string) => {
+        const attrs = new Map<string, string>();
+        return {
+          tagName: tag.toUpperCase(),
+          className: '',
+          contentEditable: '',
+          tabIndex: 0,
+          title: '',
+          textContent: '',
+          dataset: {} as Record<string, string>,
+          classList: { add: vi.fn() },
+          children: [] as unknown[],
+          appendChild(child: unknown) {
+            this.children.push(child);
+            return child;
+          },
+          setAttribute(key: string, value: string) {
+            attrs.set(key, value);
+          },
+          getAttribute(key: string) {
+            return attrs.get(key) ?? null;
+          },
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          contains: vi.fn(() => false),
+        };
+      };
+
+      const ownerDocument = {
+        createElement: vi.fn((tag: string) => createElementStub(tag)),
+        createElementNS: vi.fn((_ns: string, tag: string) =>
+          createElementStub(tag),
+        ),
+      };
+
+      const throwingViewProxy = new Proxy(
+        {},
+        {
+          get(_target, prop) {
+            throw new Error(
+              `[tiptap error]: The editor view is not available. Cannot access view['${String(prop)}'].`,
+            );
+          },
+        },
+      );
+
+      const mockEditor = {
+        get view() {
+          return throwingViewProxy;
+        },
+        on: vi.fn(),
+        off: vi.fn(),
+      };
+
+      const addNodeView = CollapsibleListItem.config.addNodeView;
+      expect(addNodeView).toBeDefined();
+      const renderer = addNodeView!.call({} as never);
+      expect(renderer).not.toBeNull();
+      if (!renderer) return;
+      const nodeView = renderer({
+        node: createMockNode([
+          { name: 'paragraph', childCount: 1 },
+          { name: 'bulletList', childCount: 2 },
+        ]) as never,
+        view: { dom: { ownerDocument } } as never,
+        editor: mockEditor as never,
+        getPos: () => 0,
+        HTMLAttributes: {},
+        decorations: [],
+        innerDecorations: {} as never,
+        extension: CollapsibleListItem as never,
+      });
+
+      expect(ownerDocument.createElement).toHaveBeenCalledWith('li');
+      expect(ownerDocument.createElementNS).toHaveBeenCalledWith(
+        'http://www.w3.org/2000/svg',
+        'svg',
+      );
+      expect((nodeView.dom as unknown as { dataset: Record<string, string> }).dataset.hasChildren).toBe('true');
+      nodeView.destroy?.();
+    });
+  });
+
   describe('countNestedListItems', () => {
     it('returns 0 when listItem has no nested lists', () => {
       const leaf = createMockNode([{ name: 'paragraph', childCount: 1 }]);

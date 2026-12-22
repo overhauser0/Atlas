@@ -85,8 +85,8 @@ const isDomNode = (value: unknown): value is Node =>
  */
 export const CollapsibleListItem = ListItem.extend({
   addNodeView() {
-    return ({ node, editor, getPos }) => {
-      const ownerDoc = editor.view?.dom?.ownerDocument ?? document;
+    return ({ node, view, editor, getPos }) => {
+      const ownerDoc = view.dom.ownerDocument ?? document;
       let currentNode = node;
       let isCollapsed = false;
 
