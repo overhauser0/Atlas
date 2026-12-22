@@ -43,3 +43,32 @@ export const parseGleisLink = (url: string): GleisLinkAction | null => {
     return null;
   }
 };
+
+export type TaskLinkResolution =
+  | { kind: 'external-anchor'; url: string }
+  | { kind: 'gleis-action'; url: string; shouldCloseDetailModal: boolean };
+
+/**
+ * タスク URL をヘッダーのボタンリンク用に解決する。
+ * 空文字や危険なスキーム（javascript: 等）は null を返す。
+ */
+export const resolveTaskLink = (
+  rawUrl: string | null | undefined,
+): TaskLinkResolution | null => {
+  const url = (rawUrl ?? '').trim();
+  if (!url) return null;
+  if (/^(javascript|vbscript|data):/i.test(url)) return null;
+
+  if (/^https?:\/\//i.test(url)) {
+    return { kind: 'external-anchor', url };
+  }
+
+  const parsed = parseGleisLink(url);
+  return {
+    kind: 'gleis-action',
+    url,
+    shouldCloseDetailModal:
+      parsed?.type === 'view' || parsed?.type === 'action',
+  };
+};
+

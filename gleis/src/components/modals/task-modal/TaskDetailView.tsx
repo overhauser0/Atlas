@@ -9,6 +9,7 @@ import {
   CheckSquare,
   ChevronDown,
   Code2,
+  ExternalLink,
   FileText,
   FolderKanban,
   Hourglass,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Task } from '@/types';
+import { resolveTaskLink } from '@/utils/scheme';
 import { formatDurationMinutes } from '@/utils/task';
 import { getChecklistStats } from '@atlas/shared/markdown';
 import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
@@ -123,6 +125,7 @@ interface TaskDetailViewProps {
   moreMenuRef: React.RefObject<HTMLDivElement>;
   setIsStatusMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onExitDetailMode: () => void;
+  onOpenUrl: (url: string, closeAfter?: boolean) => void;
   onSave: () => Promise<void>;
   onClose: () => void;
   onSendToPC?: (url: string) => void;
@@ -191,6 +194,7 @@ export default function TaskDetailView({
   moreMenuRef,
   setIsStatusMenuOpen,
   onExitDetailMode,
+  onOpenUrl,
   onSave,
   onClose,
   onSendToPC,
@@ -641,6 +645,8 @@ export default function TaskDetailView({
     );
   }
 
+  const headerLink = resolveTaskLink(editForm.url);
+
   const detailIcon =
     editForm.type === 'Event' ? (
       <Calendar className="w-5 h-5" />
@@ -682,6 +688,34 @@ export default function TaskDetailView({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {headerLink &&
+              (headerLink.kind === 'external-anchor' ? (
+                <a
+                  href={headerLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="リンクを開く"
+                  title={`リンクを開く (${headerLink.url})`}
+                  className="noir-icon-btn inline-flex items-center justify-center"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpenUrl(headerLink.url, headerLink.shouldCloseDetailModal);
+                  }}
+                  aria-label="リンクを開く"
+                  title={`リンクを開く (${headerLink.url})`}
+                  className="noir-icon-btn"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </button>
+              ))}
+
             <button
               type="button"
               onClick={onExitDetailMode}

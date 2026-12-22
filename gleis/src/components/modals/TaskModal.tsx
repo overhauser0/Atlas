@@ -1132,6 +1132,9 @@ export default function TaskModal({
         moreMenuRef={moreMenuRef}
         setIsStatusMenuOpen={setIsStatusMenuOpen}
         onExitDetailMode={() => setDetailMode(false)}
+        onOpenUrl={(url, closeAfter) =>
+          handleGleisLink(url, closeAfter ? onClose : undefined)
+        }
         onSave={handleSave}
         onClose={onClose}
         onSendToPC={onSendToPC}
