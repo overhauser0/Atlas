@@ -658,12 +658,31 @@ textarea,
 .atlas-wysiwyg-editor
   li.atlas-list-item[data-collapsed='true']
   > .atlas-list-item-content
-  > ul,
-.atlas-wysiwyg-editor
-  li.atlas-list-item[data-collapsed='true']
-  > .atlas-list-item-content
-  > ol {
+  > :not(:first-child) {
   display: none;
+}
+
+.atlas-wysiwyg-editor
+  li.atlas-list-item
+  > .atlas-list-item-content
+  > h1,
+.atlas-wysiwyg-editor
+  li.atlas-list-item
+  > .atlas-list-item-content
+  > h2,
+.atlas-wysiwyg-editor
+  li.atlas-list-item
+  > .atlas-list-item-content
+  > h3 {
+  margin-top: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.atlas-wysiwyg-editor
+  li.atlas-list-item
+  > .atlas-list-item-content
+  > ul[data-type='taskList'] {
+  margin: 0.25rem 0;
 }
 
 .atlas-wysiwyg-editor .atlas-list-collapsed-badge {
@@ -714,12 +733,14 @@ textarea,
   display: flex;
   align-items: flex-start;
   gap: 0.625rem;
-  margin: 0.25rem 0;
+  margin: 0.3rem 0;
 }
 
 .atlas-wysiwyg-editor ul[data-type='taskList'] li > label {
   flex: 0 0 auto;
-  margin-top: 0.28rem;
+  height: 1.75em;
+  height: 1lh;
+  margin: 0;
   display: inline-flex;
   align-items: center;
   user-select: none;
@@ -729,6 +750,7 @@ textarea,
 .atlas-wysiwyg-editor ul[data-type='taskList'] li > label input[type='checkbox'] {
   appearance: none;
   -webkit-appearance: none;
+  margin: 0;
   width: 1.05rem;
   height: 1.05rem;
   border-radius: 0.35rem;
@@ -762,6 +784,14 @@ textarea,
 .atlas-wysiwyg-editor ul[data-type='taskList'] li > div {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > div > p {
+  margin: 0;
+}
+
+.atlas-wysiwyg-editor ul[data-type='taskList'] li > div > p + p {
+  margin-top: 0.35rem;
 }
 
 .atlas-wysiwyg-editor ul[data-type='taskList'] li[data-checked='true'] > div > p {

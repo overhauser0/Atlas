@@ -40,6 +40,8 @@ import {
   uploadPieceMedia,
 } from '@atlas/shared/media';
 import {
+  applyHeadingInWysiwyg,
+  convertNestedListItemToChildBlock,
   createWysiwygExtensions,
   filterWysiwygSlashCommands,
   normalizeSafeLinkUrl,
@@ -216,9 +218,7 @@ function WysiwygToolbar({
         <ToolbarDivider />
 
         <ToolbarButton
-          onClick={() =>
-            editor?.chain().focus().toggleHeading({ level: 1 }).run()
-          }
+          onClick={() => editor && applyHeadingInWysiwyg(editor, 1)}
           active={state?.isH1}
           disabled={isDisabled}
           title="見出し 1 (# )"
@@ -227,9 +227,7 @@ function WysiwygToolbar({
           <Heading1 className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() =>
-            editor?.chain().focus().toggleHeading({ level: 2 }).run()
-          }
+          onClick={() => editor && applyHeadingInWysiwyg(editor, 2)}
           active={state?.isH2}
           disabled={isDisabled}
           title="見出し 2 (## )"
@@ -238,9 +236,7 @@ function WysiwygToolbar({
           <Heading2 className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() =>
-            editor?.chain().focus().toggleHeading({ level: 3 }).run()
-          }
+          onClick={() => editor && applyHeadingInWysiwyg(editor, 3)}
           active={state?.isH3}
           disabled={isDisabled}
           title="見出し 3 (### )"
@@ -330,7 +326,16 @@ function WysiwygToolbar({
         <ToolbarDivider />
 
         <ToolbarButton
-          onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+          onClick={() => {
+            if (!editor) return;
+            const converted = convertNestedListItemToChildBlock(
+              editor.state,
+              (tr) => editor.view.dispatch(tr),
+              (schema, p) =>
+                schema.nodes.blockquote?.create(null, p) ?? null,
+            );
+            if (!converted) editor.chain().focus().toggleBlockquote().run();
+          }}
           active={state?.isBlockquote}
           disabled={isDisabled}
           title="引用 (> )"
@@ -339,7 +344,19 @@ function WysiwygToolbar({
           <Quote className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
+          onClick={() => {
+            if (!editor) return;
+            const converted = convertNestedListItemToChildBlock(
+              editor.state,
+              (tr) => editor.view.dispatch(tr),
+              (schema, p) =>
+                schema.nodes.codeBlock?.create(
+                  null,
+                  p.textContent ? schema.text(p.textContent) : undefined,
+                ) ?? null,
+            );
+            if (!converted) editor.chain().focus().toggleCodeBlock().run();
+          }}
           active={state?.isCodeBlock}
           disabled={isDisabled}
           title="コードブロック (```)"
@@ -363,7 +380,15 @@ function WysiwygToolbar({
           <TableIcon className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+          onClick={() => {
+            if (!editor) return;
+            const converted = convertNestedListItemToChildBlock(
+              editor.state,
+              (tr) => editor.view.dispatch(tr),
+              (schema) => schema.nodes.horizontalRule?.create() ?? null,
+            );
+            if (!converted) editor.chain().focus().setHorizontalRule().run();
+          }}
           disabled={isDisabled}
           title="区切り線 (---)"
           ariaLabel="区切り線"
@@ -532,40 +557,67 @@ export default function WysiwygEditor({
       closeSlashMenu();
       if (!ed || !range) return;
 
-      const chain = ed.chain().focus().deleteRange(range);
       switch (item.id) {
         case 'h1':
-          chain.setHeading({ level: 1 }).run();
-          break;
         case 'h2':
-          chain.setHeading({ level: 2 }).run();
+        case 'h3': {
+          ed.chain().focus().deleteRange(range).run();
+          const level = item.id === 'h1' ? 1 : item.id === 'h2' ? 2 : 3;
+          applyHeadingInWysiwyg(ed, level);
           break;
-        case 'h3':
-          chain.setHeading({ level: 3 }).run();
-          break;
+        }
         case 'todo':
-          chain.toggleTaskList().run();
+          ed.chain().focus().deleteRange(range).toggleTaskList().run();
           break;
         case 'bullet':
-          chain.toggleBulletList().run();
+          ed.chain().focus().deleteRange(range).toggleBulletList().run();
           break;
         case 'number':
-          chain.toggleOrderedList().run();
+          ed.chain().focus().deleteRange(range).toggleOrderedList().run();
           break;
-        case 'quote':
-          chain.toggleBlockquote().run();
+        case 'quote': {
+          ed.chain().focus().deleteRange(range).run();
+          const converted = convertNestedListItemToChildBlock(
+            ed.state,
+            (tr) => ed.view.dispatch(tr),
+            (schema, p) => schema.nodes.blockquote?.create(null, p) ?? null,
+          );
+          if (!converted) ed.chain().focus().toggleBlockquote().run();
           break;
-        case 'code':
-          chain.toggleCodeBlock().run();
+        }
+        case 'code': {
+          ed.chain().focus().deleteRange(range).run();
+          const converted = convertNestedListItemToChildBlock(
+            ed.state,
+            (tr) => ed.view.dispatch(tr),
+            (schema, p) =>
+              schema.nodes.codeBlock?.create(
+                null,
+                p.textContent ? schema.text(p.textContent) : undefined,
+              ) ?? null,
+          );
+          if (!converted) ed.chain().focus().toggleCodeBlock().run();
           break;
+        }
         case 'table':
-          chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+          ed.chain()
+            .focus()
+            .deleteRange(range)
+            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+            .run();
           break;
-        case 'divider':
-          chain.setHorizontalRule().run();
+        case 'divider': {
+          ed.chain().focus().deleteRange(range).run();
+          const converted = convertNestedListItemToChildBlock(
+            ed.state,
+            (tr) => ed.view.dispatch(tr),
+            (schema) => schema.nodes.horizontalRule?.create() ?? null,
+          );
+          if (!converted) ed.chain().focus().setHorizontalRule().run();
           break;
+        }
         case 'image':
-          chain.run();
+          ed.chain().focus().deleteRange(range).run();
           openImagePicker();
           break;
       }

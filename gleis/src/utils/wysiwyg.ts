@@ -8,6 +8,21 @@ import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { normalizeLineEndings } from '@atlas/shared/markdown';
+import {
+  applyHeadingInWysiwyg,
+  convertNestedListItemToChildBlock,
+  indentBlockIntoPrecedingListItem,
+  ListBlockNesting,
+  outdentBlockFromListItem,
+} from './wysiwygListNesting';
+
+export {
+  applyHeadingInWysiwyg,
+  convertNestedListItemToChildBlock,
+  indentBlockIntoPrecedingListItem,
+  ListBlockNesting,
+  outdentBlockFromListItem,
+};
 
 const NESTED_LIST_NODE_TYPES = new Set([
   'bulletList',
@@ -24,14 +39,18 @@ export interface InspectableListNode {
 }
 
 /**
- * listItem ノード直下にネストされたリスト（bullet / ordered / task）の直接子項目数を数える。
+ * listItem ノード直下（先頭段落より後ろ）に配置された折りたたみ対象の子要素数を数える。
+ * ネストされたリスト（bullet / ordered / task）は直下の項目数を加算し、
+ * 見出し・段落・引用・コードブロック・表・画像などのブロックは 1 件として数える。
  */
 export const countNestedListItems = (node: InspectableListNode): number => {
   let count = 0;
-  for (let i = 0; i < node.childCount; i += 1) {
+  for (let i = 1; i < node.childCount; i += 1) {
     const child = node.child(i);
     if (NESTED_LIST_NODE_TYPES.has(child.type.name)) {
       count += child.childCount;
+    } else {
+      count += 1;
     }
   }
   return count;
@@ -348,6 +367,7 @@ export const createWysiwygExtensions = (
       },
     }),
     CollapsibleListItem,
+    ListBlockNesting,
     TaskList,
     TaskItem.configure({
       nested: true,

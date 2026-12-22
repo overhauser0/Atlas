@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
+import { getSchema } from '@tiptap/core';
 import { MarkdownManager } from '@tiptap/markdown';
+import { EditorState, TextSelection } from '@tiptap/pm/state';
 import {
   CollapsibleListItem,
+  convertNestedListItemToChildBlock,
   countNestedListItems,
   createWysiwygExtensions,
   filterWysiwygSlashCommands,
+  indentBlockIntoPrecedingListItem,
   isSelectionInsideCollapsedChildren,
   normalizeSafeLinkUrl,
   normalizeWysiwygMarkdown,
+  outdentBlockFromListItem,
   WYSIWYG_SLASH_COMMANDS,
   type InspectableListNode,
 } from '../wysiwyg';
@@ -21,6 +26,22 @@ const createMockNode = (
     childCount: children[index].childCount,
   }),
 });
+
+const findTextPos = (
+  state: EditorState,
+  target: string,
+): number => {
+  let found = -1;
+  state.doc.descendants((node, pos) => {
+    if (found !== -1) return false;
+    if (node.isText && node.text?.includes(target)) {
+      found = pos + node.text.indexOf(target);
+      return false;
+    }
+    return true;
+  });
+  return found;
+};
 
 describe('wysiwyg utilities', () => {
   describe('CollapsibleListItem nodeView', () => {
@@ -103,29 +124,149 @@ describe('wysiwyg utilities', () => {
         'http://www.w3.org/2000/svg',
         'svg',
       );
-      expect((nodeView.dom as unknown as { dataset: Record<string, string> }).dataset.hasChildren).toBe('true');
+      expect(
+        (nodeView.dom as unknown as { dataset: Record<string, string> }).dataset
+          .hasChildren,
+      ).toBe('true');
       nodeView.destroy?.();
     });
   });
 
   describe('countNestedListItems', () => {
-    it('returns 0 when listItem has no nested lists', () => {
+    it('returns 0 when listItem only has its leading paragraph', () => {
       const leaf = createMockNode([{ name: 'paragraph', childCount: 1 }]);
-      const withCode = createMockNode([
-        { name: 'paragraph', childCount: 1 },
-        { name: 'codeBlock', childCount: 1 },
-      ]);
       expect(countNestedListItems(leaf)).toBe(0);
-      expect(countNestedListItems(withCode)).toBe(0);
     });
 
-    it('counts direct child items inside nested bullet, ordered, and task lists', () => {
-      const nested = createMockNode([
+    it('counts nested lists by child count and non-list child blocks (heading, codeBlock, etc.) as 1 each', () => {
+      const withHeadingAndCode = createMockNode([
         { name: 'paragraph', childCount: 1 },
-        { name: 'bulletList', childCount: 3 },
+        { name: 'heading', childCount: 1 },
+        { name: 'codeBlock', childCount: 1 },
+      ]);
+      const nestedMixed = createMockNode([
+        { name: 'paragraph', childCount: 1 },
+        { name: 'heading', childCount: 1 },
+        { name: 'taskList', childCount: 3 },
         { name: 'orderedList', childCount: 2 },
       ]);
-      expect(countNestedListItems(nested)).toBe(5);
+      expect(countNestedListItems(withHeadingAndCode)).toBe(2);
+      expect(countNestedListItems(nestedMixed)).toBe(6);
+    });
+  });
+
+  describe('ListBlockNesting transactions', () => {
+    const extensions = createWysiwygExtensions();
+    const schema = getSchema(extensions);
+    const manager = new MarkdownManager({
+      extensions,
+      markedOptions: { gfm: true, breaks: true },
+      indentation: { style: 'space', size: 2 },
+    });
+
+    const createStateFromMarkdown = (md: string, cursorText: string) => {
+      const doc = schema.nodeFromJSON(manager.parse(md));
+      let state = EditorState.create({ schema, doc });
+      const pos = findTextPos(state, cursorText);
+      expect(pos).toBeGreaterThan(0);
+      state = state.apply(
+        state.tr.setSelection(TextSelection.create(state.doc, pos)),
+      );
+      return state;
+    };
+
+    it('indents sibling task items into preceding bulletList item and outdents them back preserving checkboxes', () => {
+      let state = createStateFromMarkdown(
+        '- ネクストアクション\n\n- [ ] タスク1\n- [ ] タスク2',
+        'タスク1',
+      );
+
+      // Tab on タスク1 -> nests under ネクストアクション
+      const ok1 = indentBlockIntoPrecedingListItem(state, (tr) => {
+        state = state.apply(tr);
+      });
+      expect(ok1).toBe(true);
+      state.doc.check();
+
+      // Tab on タスク2 -> appends into the same nested taskList
+      const pos2 = findTextPos(state, 'タスク2');
+      state = state.apply(
+        state.tr.setSelection(TextSelection.create(state.doc, pos2)),
+      );
+      const ok2 = indentBlockIntoPrecedingListItem(state, (tr) => {
+        state = state.apply(tr);
+      });
+      expect(ok2).toBe(true);
+      state.doc.check();
+
+      const nestedMd = normalizeWysiwygMarkdown(
+        manager.serialize(state.doc.toJSON()),
+      );
+      expect(nestedMd).toBe('- ネクストアクション\n  - [ ] タスク1\n  - [ ] タスク2');
+
+      // Shift+Tab on タスク2 -> lifts back out as a taskList (checkbox preserved)
+      const okOut = outdentBlockFromListItem(state, (tr) => {
+        state = state.apply(tr);
+      });
+      expect(okOut).toBe(true);
+      state.doc.check();
+
+      const outdentedMd = normalizeWysiwygMarkdown(
+        manager.serialize(state.doc.toJSON()),
+      );
+      expect(outdentedMd).toContain('- ネクストアクション\n  - [ ] タスク1');
+      expect(outdentedMd).toContain('\n- [ ] タスク2');
+    });
+
+    it('indents a heading (H3) into preceding bullet item and outdents it cleanly splitting sibling bullets', () => {
+      let state = createStateFromMarkdown(
+        '- 親項目\n\n### 子見出し',
+        '子見出し',
+      );
+
+      const okIn = indentBlockIntoPrecedingListItem(state, (tr) => {
+        state = state.apply(tr);
+      });
+      expect(okIn).toBe(true);
+      state.doc.check();
+
+      const nestedMd = normalizeWysiwygMarkdown(
+        manager.serialize(state.doc.toJSON()),
+      );
+      expect(nestedMd).toBe('- 親項目\n  ### 子見出し');
+
+      const okOut = outdentBlockFromListItem(state, (tr) => {
+        state = state.apply(tr);
+      });
+      expect(okOut).toBe(true);
+      state.doc.check();
+
+      const outdentedMd = normalizeWysiwygMarkdown(
+        manager.serialize(state.doc.toJSON()),
+      );
+      expect(outdentedMd).toBe('- 親項目\n\n### 子見出し');
+    });
+
+    it('converts a nested bullet item into a direct child H3 block inside the parent bullet', () => {
+      let state = createStateFromMarkdown(
+        '- 親項目\n  - 子見出し\n  - 残る子項目',
+        '子見出し',
+      );
+
+      const ok = convertNestedListItemToChildBlock(
+        state,
+        (tr) => {
+          state = state.apply(tr);
+        },
+        (s, p) => s.nodes.heading.create({ level: 3 }, p.content),
+      );
+      expect(ok).toBe(true);
+      state.doc.check();
+
+      const md = normalizeWysiwygMarkdown(
+        manager.serialize(state.doc.toJSON()),
+      );
+      expect(md).toBe('- 親項目\n  ### 子見出し\n  - 残る子項目');
     });
   });
 
