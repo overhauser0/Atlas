@@ -8,12 +8,15 @@ import {
   countNestedListItems,
   createWysiwygExtensions,
   filterWysiwygSlashCommands,
+  hasCollapsibleListItems,
   indentBlockIntoPrecedingListItem,
   isSelectionInsideCollapsedChildren,
   normalizeSafeLinkUrl,
   normalizeWysiwygMarkdown,
   outdentBlockFromListItem,
+  setAllCollapsibleLists,
   WYSIWYG_SLASH_COMMANDS,
+  type CollapsibleListStorage,
   type InspectableListNode,
 } from '../wysiwyg';
 
@@ -45,7 +48,7 @@ const findTextPos = (
 
 describe('wysiwyg utilities', () => {
   describe('CollapsibleListItem nodeView', () => {
-    it('creates DOM elements using view.dom.ownerDocument without accessing editor.view', () => {
+    it('creates DOM elements using view.dom.ownerDocument without accessing editor.view and reacts to bulk expand/collapse', () => {
       const createElementStub = (tag: string) => {
         const attrs = new Map<string, string>();
         return {
@@ -100,9 +103,13 @@ describe('wysiwyg utilities', () => {
         off: vi.fn(),
       };
 
+      const addStorage = CollapsibleListItem.config.addStorage;
+      expect(addStorage).toBeDefined();
+      const storage = addStorage!.call({} as never) as CollapsibleListStorage;
+
       const addNodeView = CollapsibleListItem.config.addNodeView;
       expect(addNodeView).toBeDefined();
-      const renderer = addNodeView!.call({} as never);
+      const renderer = addNodeView!.call({ storage } as never);
       expect(renderer).not.toBeNull();
       if (!renderer) return;
       const nodeView = renderer({
@@ -119,16 +126,26 @@ describe('wysiwyg utilities', () => {
         extension: CollapsibleListItem as never,
       });
 
+      const domDataset = (
+        nodeView.dom as unknown as { dataset: Record<string, string> }
+      ).dataset;
+
       expect(ownerDocument.createElement).toHaveBeenCalledWith('li');
       expect(ownerDocument.createElementNS).toHaveBeenCalledWith(
         'http://www.w3.org/2000/svg',
         'svg',
       );
-      expect(
-        (nodeView.dom as unknown as { dataset: Record<string, string> }).dataset
-          .hasChildren,
-      ).toBe('true');
+      expect(domDataset.hasChildren).toBe('true');
+      expect(domDataset.collapsed).toBe('false');
+
+      storage.setAllCollapsed(true);
+      expect(domDataset.collapsed).toBe('true');
+
+      storage.setAllCollapsed(false);
+      expect(domDataset.collapsed).toBe('false');
+
       nodeView.destroy?.();
+      expect(storage.listeners.size).toBe(0);
     });
   });
 
@@ -174,6 +191,43 @@ describe('wysiwyg utilities', () => {
       );
       return state;
     };
+
+    it('detects collapsible list items accurately and relocates cursor out of hidden child on collapse all', () => {
+      const flatDoc = schema.nodeFromJSON(manager.parse('- A\n- B'));
+      expect(hasCollapsibleListItems(flatDoc)).toBe(false);
+
+      let state = createStateFromMarkdown(
+        '- 親項目\n  ### 子見出し\n  - [ ] 子タスク',
+        '子タスク',
+      );
+      expect(hasCollapsibleListItems(state.doc)).toBe(true);
+
+      const calls: boolean[] = [];
+      const mockEditor = {
+        get state() {
+          return state;
+        },
+        view: {
+          dispatch: (tr: Parameters<EditorState['apply']>[0]) => {
+            state = state.apply(tr);
+          },
+        },
+        storage: {
+          listItem: {
+            listeners: new Set(),
+            setAllCollapsed: (collapsed: boolean) => calls.push(collapsed),
+          },
+        },
+      };
+
+      setAllCollapsibleLists(mockEditor, true);
+      expect(calls).toEqual([true]);
+      // カーソルが子要素から親項目の先頭段落へ退避していること
+      expect(state.selection.$from.parent.textContent).toBe('親項目');
+
+      setAllCollapsibleLists(mockEditor, false);
+      expect(calls).toEqual([true, false]);
+    });
 
     it('indents sibling task items into preceding bulletList item and outdents them back preserving checkboxes', () => {
       let state = createStateFromMarkdown(

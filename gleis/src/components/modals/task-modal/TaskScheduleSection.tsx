@@ -75,31 +75,45 @@ export default function TaskScheduleSection({
 
   const Container = embedded ? 'div' : 'section';
   const containerClassName = embedded
-    ? 'border-t border-line pt-4 space-y-3'
+    ? 'space-y-3'
     : 'rounded-2xl border border-line bg-surface-faint p-5 space-y-3.5';
 
   return (
     <Container className={containerClassName}>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Calendar className="w-3.5 h-3.5 text-neon" />
-          <span className="noir-label">Schedule</span>
+      {!embedded && (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-3.5 h-3.5 text-neon" />
+            <span className="noir-label">Schedule</span>
+          </div>
+          {startDateValue && (
+            <button
+              type="button"
+              onClick={() => handleStartDateChange('')}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
+            >
+              <X className="w-3 h-3" />
+              クリア
+            </button>
+          )}
         </div>
-        {startDateValue && (
-          <button
-            type="button"
-            onClick={() => handleStartDateChange('')}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
-          >
-            <X className="w-3 h-3" />
-            クリア
-          </button>
-        )}
-      </div>
+      )}
 
       {/* Start Date & Time */}
       <div className="space-y-1.5">
-        <span className="text-[11px] font-semibold text-fg-muted">開始</span>
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold text-fg-muted">開始</span>
+          {embedded && startDateValue && (
+            <button
+              type="button"
+              onClick={() => handleStartDateChange('')}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
+            >
+              <X className="w-3 h-3" />
+              クリア
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="relative min-w-0">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />

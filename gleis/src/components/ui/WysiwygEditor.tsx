@@ -13,6 +13,7 @@ import {
   Code,
   Code2,
   Columns3,
+  FoldVertical,
   Heading1,
   Heading2,
   Heading3,
@@ -32,6 +33,7 @@ import {
   Table as TableIcon,
   Trash2,
   Undo2,
+  UnfoldVertical,
   X,
 } from 'lucide-react';
 import {
@@ -44,8 +46,10 @@ import {
   convertNestedListItemToChildBlock,
   createWysiwygExtensions,
   filterWysiwygSlashCommands,
+  hasCollapsibleListItems,
   normalizeSafeLinkUrl,
   normalizeWysiwygMarkdown,
+  setAllCollapsibleLists,
   type WysiwygSlashCommandItem,
 } from '@/utils/wysiwyg';
 
@@ -166,6 +170,7 @@ function WysiwygToolbar({
           isBlockquote: false,
           isCodeBlock: false,
           isInTable: false,
+          hasCollapsibleLists: false,
         };
       }
       return {
@@ -185,6 +190,7 @@ function WysiwygToolbar({
         isBlockquote: e.isActive('blockquote'),
         isCodeBlock: e.isActive('codeBlock'),
         isInTable: e.isActive('table'),
+        hasCollapsibleLists: hasCollapsibleListItems(e.state.doc),
       };
     },
   });
@@ -409,6 +415,37 @@ function WysiwygToolbar({
           ) : (
             <ImagePlus className="h-4 w-4" />
           )}
+        </ToolbarButton>
+
+        <ToolbarDivider />
+
+        <ToolbarButton
+          onClick={() =>
+            editor &&
+            setAllCollapsibleLists(
+              editor as unknown as Parameters<typeof setAllCollapsibleLists>[0],
+              false,
+            )
+          }
+          disabled={isDisabled || !state?.hasCollapsibleLists}
+          title="トグルをすべて展開"
+          ariaLabel="トグルをすべて展開"
+        >
+          <UnfoldVertical className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          onClick={() =>
+            editor &&
+            setAllCollapsibleLists(
+              editor as unknown as Parameters<typeof setAllCollapsibleLists>[0],
+              true,
+            )
+          }
+          disabled={isDisabled || !state?.hasCollapsibleLists}
+          title="トグルをすべて折りたたむ"
+          ariaLabel="トグルをすべて折りたたむ"
+        >
+          <FoldVertical className="h-4 w-4" />
         </ToolbarButton>
       </div>
 

@@ -19,6 +19,7 @@ import {
   getNotionLinkById,
   getPieceDateRangeUpdate,
   getStatusColor,
+  sortByStartDate,
 } from '@/utils/task';
 import { extractPaperlessDocumentId } from '@/utils/paperless';
 import {
@@ -1076,12 +1077,20 @@ export default function TaskModal({
   // Detail Edit Mode (Fullscreen)
   // ============================================================================
   if (isDetailMode) {
+    const childTasks =
+      internalMode === 'edit' && editForm.id
+        ? sortByStartDate(allTasks.filter((t) => t.parent_id === editForm.id))
+        : [];
+
     return (
       <TaskDetailView
         internalMode={internalMode}
         task={effectiveTask}
         editForm={editForm}
         setEditForm={setEditForm}
+        childTasks={childTasks}
+        onSelectChildTask={openTaskModal}
+        onOpenProjectModal={onOpenProjectModal}
         isExistingNotionPiece={isExistingNotionPiece}
         isExistingLocalPiece={isExistingLocalPiece}
         noteLength={noteLength}

@@ -1,6 +1,12 @@
 // gleis/src/utils/wysiwyg.ts
 
 import type { AnyExtension } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import {
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
@@ -56,6 +62,20 @@ export const countNestedListItems = (node: InspectableListNode): number => {
   return count;
 };
 
+/** ドキュメント内に折りたたみ可能な listItem が 1 つ以上存在するか判定する。 */
+export const hasCollapsibleListItems = (doc: ProseMirrorNode): boolean => {
+  let found = false;
+  doc.descendants((node) => {
+    if (found) return false;
+    if (node.type.name === 'listItem' && countNestedListItems(node) > 0) {
+      found = true;
+      return false;
+    }
+    return true;
+  });
+  return found;
+};
+
 /**
  * 選択範囲が折りたたまれた listItem の子ブロック領域（先頭段落より後ろ）に入っているか判定する。
  */
@@ -73,6 +93,58 @@ export const isSelectionInsideCollapsedChildren = (
     (selectionFrom >= hiddenStart && selectionFrom < nodeEnd) ||
     (selectionTo > hiddenStart && selectionTo <= nodeEnd)
   );
+};
+
+export interface CollapsibleListStorage {
+  listeners: Set<(collapsed: boolean) => void>;
+  setAllCollapsed: (collapsed: boolean) => void;
+}
+
+/**
+ * エディタ内のすべての折りたたみ可能 listItem を一括展開 / 一括折りたたみする。
+ * 全閉じ時にカーソルが子ブロック内にある場合は、最上位の親 listItem 先頭段落へ退避させる。
+ */
+export const setAllCollapsibleLists = (
+  editor: {
+    state: EditorState;
+    view: { dispatch: (tr: Transaction) => void };
+    storage: Record<string, unknown>;
+  },
+  collapsed: boolean,
+): void => {
+  const storage = editor.storage.listItem as CollapsibleListStorage | undefined;
+  if (!storage || typeof storage.setAllCollapsed !== 'function') return;
+
+  if (collapsed) {
+    const { $from } = editor.state.selection;
+    let outermostParentDepth = -1;
+    for (let d = 1; d <= $from.depth; d += 1) {
+      const node = $from.node(d);
+      if (
+        node.type.name === 'listItem' &&
+        countNestedListItems(node) > 0 &&
+        $from.depth > d &&
+        $from.index(d) >= 1
+      ) {
+        outermostParentDepth = d;
+        break;
+      }
+    }
+
+    if (outermostParentDepth !== -1) {
+      const parentNode = $from.node(outermostParentDepth);
+      if (parentNode.firstChild) {
+        const parentContentStart = $from.start(outermostParentDepth);
+        const targetPos = parentContentStart + parentNode.firstChild.nodeSize - 1;
+        const tr = editor.state.tr.setSelection(
+          TextSelection.near(editor.state.doc.resolve(targetPos)),
+        );
+        editor.view.dispatch(tr);
+      }
+    }
+  }
+
+  storage.setAllCollapsed(collapsed);
 };
 
 const CHEVRON_SVG_NS = 'http://www.w3.org/2000/svg';
@@ -102,8 +174,23 @@ const isDomNode = (value: unknown): value is Node =>
  * 箇条書き（ul）・番号付きリスト（ol）の ListItem に、
  * Markdown 本文を変更しないビューワー専用の折りたたみトグルを付与する拡張。
  */
-export const CollapsibleListItem = ListItem.extend({
+export const CollapsibleListItem = ListItem.extend<
+  Record<string, never>,
+  CollapsibleListStorage
+>({
+  addStorage() {
+    const listeners = new Set<(collapsed: boolean) => void>();
+    return {
+      listeners,
+      setAllCollapsed(collapsed: boolean) {
+        listeners.forEach((listener) => listener(collapsed));
+      },
+    };
+  },
+
   addNodeView() {
+    const storage = this.storage;
+
     return ({ node, view, editor, getPos }) => {
       const ownerDoc = view.dom.ownerDocument ?? document;
       let currentNode = node;
@@ -177,6 +264,13 @@ export const CollapsibleListItem = ListItem.extend({
         syncUI();
       };
 
+      const handleBulkCollapse = (collapsed: boolean) => {
+        if (collapsed && countNestedListItems(currentNode) === 0) return;
+        if (isCollapsed === collapsed) return;
+        isCollapsed = collapsed;
+        syncUI();
+      };
+
       const handleSelectionUpdate = () => {
         if (!isCollapsed || !currentNode.firstChild) return;
         const pos = typeof getPos === 'function' ? getPos() : undefined;
@@ -202,6 +296,7 @@ export const CollapsibleListItem = ListItem.extend({
       collapsedBadge.addEventListener('mousedown', preventFocusSteal);
       collapsedBadge.addEventListener('click', handleBadgeClick);
       editor.on('selectionUpdate', handleSelectionUpdate);
+      storage?.listeners?.add(handleBulkCollapse);
 
       syncUI();
 
@@ -234,6 +329,7 @@ export const CollapsibleListItem = ListItem.extend({
           collapsedBadge.removeEventListener('mousedown', preventFocusSteal);
           collapsedBadge.removeEventListener('click', handleBadgeClick);
           editor.off('selectionUpdate', handleSelectionUpdate);
+          storage?.listeners?.delete(handleBulkCollapse);
         },
       };
     };

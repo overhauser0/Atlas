@@ -10,11 +10,13 @@ const QUICK_ADD_MINUTES = [5, 15, 30] as const;
 
 interface TaskDurationSectionProps {
   durationMinutes: number | null;
+  embedded?: boolean;
   onChange: (durationMinutes: number | null) => void;
 }
 
 export default function TaskDurationSection({
   durationMinutes,
+  embedded = false,
   onChange,
 }: TaskDurationSectionProps) {
   const inputValue = durationMinutes === null ? '' : String(durationMinutes);
@@ -38,27 +40,34 @@ export default function TaskDurationSection({
     onChange((durationMinutes ?? 0) + delta);
   };
 
+  const Container = embedded ? 'div' : 'section';
+  const containerClassName = embedded
+    ? 'space-y-3'
+    : 'rounded-2xl border border-line bg-surface-faint p-5 space-y-3.5';
+
   return (
-    <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-3.5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Hourglass className="w-3.5 h-3.5 text-neon" />
-          <span className="noir-label">Duration</span>
+    <Container className={containerClassName}>
+      {!embedded && (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Hourglass className="w-3.5 h-3.5 text-neon" />
+            <span className="noir-label">Duration</span>
+          </div>
+          {durationMinutes !== null && (
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
+            >
+              <X className="w-3 h-3" />
+              クリア
+            </button>
+          )}
         </div>
-        {durationMinutes !== null && (
-          <button
-            type="button"
-            onClick={() => onChange(null)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
-          >
-            <X className="w-3 h-3" />
-            クリア
-          </button>
-        )}
-      </div>
+      )}
 
       <div className="space-y-2.5">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <input
               aria-label="Duration (minutes)"
@@ -81,6 +90,18 @@ export default function TaskDurationSection({
               {formattedHours}
             </span>
           )}
+
+          {embedded && durationMinutes !== null && (
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-line bg-surface-subtle px-2.5 py-2.5 text-xs font-medium text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
+              title="Duration をクリア"
+              aria-label="Duration をクリア"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -97,6 +118,6 @@ export default function TaskDurationSection({
           ))}
         </div>
       </div>
-    </section>
+    </Container>
   );
 }

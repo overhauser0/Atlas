@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlignLeft,
   ArrowDownToLine,
@@ -10,6 +10,8 @@ import {
   ChevronDown,
   Code2,
   FileText,
+  FolderKanban,
+  Hourglass,
   ImagePlus,
   Info,
   Leaf,
@@ -26,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Task } from '@/types';
+import { formatDurationMinutes } from '@/utils/task';
 import { getChecklistStats } from '@atlas/shared/markdown';
 import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
 import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
@@ -36,6 +39,7 @@ import {
   type NotionBlock,
 } from '@atlas/shared/notion';
 import type { PieceShareAction } from '@atlas/shared/share';
+import SimpleList from '@/components/ui/SimpleList';
 import SlashCommandMenu from '@/components/ui/SlashCommandMenu';
 import WysiwygEditor from '@/components/ui/WysiwygEditor';
 import { useToast } from '@/components/ui/Toast';
@@ -49,6 +53,8 @@ const PIECE_AREAS = ['Work', 'Life'] as const;
 const PIECE_TYPES = ['Task', 'Event', 'Note', 'Memo'] as const;
 
 export type DetailBodyViewMode = 'wysiwyg' | 'markdown';
+type DetailTimeTab = 'schedule' | 'duration';
+type DetailInfoTab = 'note' | 'child';
 
 export interface TaskEditFormState {
   id: string;
@@ -75,6 +81,9 @@ interface TaskDetailViewProps {
   task?: Partial<Task> | null;
   editForm: TaskEditFormState;
   setEditForm: React.Dispatch<React.SetStateAction<TaskEditFormState>>;
+  childTasks: Task[];
+  onSelectChildTask: (task: Task) => void;
+  onOpenProjectModal?: (task: Partial<Task>) => void;
   isExistingNotionPiece: boolean;
   isExistingLocalPiece: boolean;
   noteLength: number;
@@ -140,6 +149,9 @@ export default function TaskDetailView({
   task,
   editForm,
   setEditForm,
+  childTasks,
+  onSelectChildTask,
+  onOpenProjectModal,
   isExistingNotionPiece,
   isExistingLocalPiece,
   noteLength,
@@ -195,6 +207,24 @@ export default function TaskDetailView({
   dialogRef,
 }: TaskDetailViewProps) {
   const { addToast } = useToast();
+  const [timeTab, setTimeTab] = useState<DetailTimeTab>('schedule');
+  const [infoTab, setInfoTab] = useState<DetailInfoTab>('note');
+
+  useEffect(() => {
+    setTimeTab('schedule');
+    setInfoTab('note');
+  }, [editForm.id]);
+
+  const completedChildCount = useMemo(
+    () => childTasks.filter((t) => t.status === 'Done').length,
+    [childTasks],
+  );
+
+  const formattedDurationBadge =
+    editForm.duration_minutes !== null
+      ? formatDurationMinutes(editForm.duration_minutes)
+      : '';
+
   const {
     isUploading: isUploadingBodyImage,
     isDragOver: isBodyImageDragOver,
@@ -730,8 +760,9 @@ export default function TaskDetailView({
         {/* Body: Full-width 2-pane responsive grid */}
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto noir-scrollbar md:overflow-hidden">
           <div className="grid w-full flex-1 grid-cols-1 gap-4 pb-10 md:h-full md:grid-cols-[360px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)] md:gap-5 md:overflow-hidden md:pb-0">
-            {/* Left Pane: Basic Info (+ Schedule), Note, Duration */}
+            {/* Left Pane: Card 1 (Basic Info), Card 2 (Schedule / Duration), Card 3 (Note / Child) */}
             <div className="space-y-4 md:overflow-y-auto noir-scrollbar md:pr-1">
+              {/* Card 1: Basic Info */}
               <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-4">
                 <span className="noir-label block">Basic Info</span>
 
@@ -848,108 +879,250 @@ export default function TaskDetailView({
                     </div>
                   </div>
                 </div>
-
-                {/* Integrated Schedule */}
-                <TaskScheduleSection
-                  embedded
-                  startDate={editForm.start_date}
-                  startTime={editForm.start_time}
-                  endDate={editForm.end_date}
-                  endTime={editForm.end_time}
-                  onChange={(updates) =>
-                    setEditForm((prev) => ({ ...prev, ...updates }))
-                  }
-                />
               </section>
 
-              {/* Note */}
-              <section className="rounded-2xl border border-line bg-surface-faint p-5 flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <AlignLeft className="w-3.5 h-3.5 text-neon" />
-                    <label
-                      htmlFor="gleis-detail-note-textarea"
-                      className="noir-label"
-                    >
-                      Note
-                    </label>
-                    <span
-                      className={`font-mono text-[11px] ${
-                        isNoteTooLong
-                          ? 'text-status-danger font-bold'
-                          : noteLength >= 800
-                            ? 'text-status-warning'
-                            : 'text-fg-subtle'
+              {/* Card 2: Schedule / Duration Tabs */}
+              <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-4">
+                <div
+                  role="tablist"
+                  aria-label="Schedule and Duration"
+                  className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-inset p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={timeTab === 'schedule'}
+                    onClick={() => setTimeTab('schedule')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 text-xs font-bold transition-all ${
+                      timeTab === 'schedule'
+                        ? 'bg-surface-hover text-fg shadow-sm'
+                        : 'text-fg-subtle hover:text-fg-secondary'
+                    }`}
+                  >
+                    <Calendar
+                      className={`h-3.5 w-3.5 ${
+                        timeTab === 'schedule' ? 'text-neon' : ''
                       }`}
-                    >
-                      {noteLength} / {PIECE_NOTE_MAX_LENGTH}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {(isExistingNotionPiece || editForm.source === 'LOCAL') &&
-                      editForm.note.trim() && (
-                        <button
-                          type="button"
-                          onClick={() => void handleMoveNoteToBody()}
-                          disabled={
-                            isMovingNoteToBody ||
-                            isFormattingBody ||
-                            isLoadingLocalBody ||
-                            isActiveInPip
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-status-info hover:bg-neon/20 disabled:opacity-50 transition-colors"
-                          title={
-                            isActiveInPip
-                              ? '最前面ミニウィンドウで編集中は、詳細モーダルへ戻してから移動できます'
-                              : isExistingNotionPiece
-                                ? 'Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします'
-                                : 'Note を本文（Body）の末尾へ追記し、Note 欄を空にします'
-                          }
-                        >
-                          {isMovingNoteToBody ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <ArrowDownToLine className="w-3.5 h-3.5" />
-                          )}
-                          <span>Bodyへ移動</span>
-                        </button>
-                      )}
-                  </div>
+                    />
+                    <span>Schedule</span>
+                    {hasInvalidSchedule && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-status-danger"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={timeTab === 'duration'}
+                    onClick={() => setTimeTab('duration')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 text-xs font-bold transition-all ${
+                      timeTab === 'duration'
+                        ? 'bg-surface-hover text-fg shadow-sm'
+                        : 'text-fg-subtle hover:text-fg-secondary'
+                    }`}
+                  >
+                    <Hourglass
+                      className={`h-3.5 w-3.5 ${
+                        timeTab === 'duration' ? 'text-neon' : ''
+                      }`}
+                    />
+                    <span>Duration</span>
+                    {formattedDurationBadge && (
+                      <span className="rounded-md bg-neon/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neon">
+                        {formattedDurationBadge}
+                      </span>
+                    )}
+                  </button>
                 </div>
-                <textarea
-                  id="gleis-detail-note-textarea"
-                  rows={3}
-                  value={editForm.note}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, note: e.target.value })
-                  }
-                  placeholder="Add a note..."
-                  className={`w-full resize-y rounded-xl border bg-inset px-3.5 py-2.5 text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar ${
-                    isNoteTooLong
-                      ? 'border-red-500/60 focus:border-red-400'
-                      : 'border-line focus:border-neon'
-                  }`}
-                />
-                {isNoteTooLong && (
-                  <p role="alert" className="text-xs text-status-danger">
-                    メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
-                    {isExistingNotionPiece || editForm.source === 'LOCAL'
-                      ? '「Bodyへ移動」で本文へ退避できます。'
-                      : ''}
-                  </p>
-                )}
+
+                <div role="tabpanel">
+                  {timeTab === 'schedule' ? (
+                    <TaskScheduleSection
+                      embedded
+                      startDate={editForm.start_date}
+                      startTime={editForm.start_time}
+                      endDate={editForm.end_date}
+                      endTime={editForm.end_time}
+                      onChange={(updates) =>
+                        setEditForm((prev) => ({ ...prev, ...updates }))
+                      }
+                    />
+                  ) : (
+                    <TaskDurationSection
+                      embedded
+                      durationMinutes={editForm.duration_minutes}
+                      onChange={(durationMinutes) =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          duration_minutes: durationMinutes,
+                        }))
+                      }
+                    />
+                  )}
+                </div>
               </section>
 
-              {/* Duration */}
-              <TaskDurationSection
-                durationMinutes={editForm.duration_minutes}
-                onChange={(durationMinutes) =>
-                  setEditForm((prev) => ({
-                    ...prev,
-                    duration_minutes: durationMinutes,
-                  }))
-                }
-              />
+              {/* Card 3: Note / Child Tabs */}
+              <section className="rounded-2xl border border-line bg-surface-faint p-5 flex flex-col gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Note and Child Tasks"
+                  className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-inset p-1 shrink-0"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={infoTab === 'note'}
+                    onClick={() => setInfoTab('note')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 text-xs font-bold transition-all ${
+                      infoTab === 'note'
+                        ? 'bg-surface-hover text-fg shadow-sm'
+                        : 'text-fg-subtle hover:text-fg-secondary'
+                    }`}
+                  >
+                    <AlignLeft
+                      className={`h-3.5 w-3.5 ${
+                        infoTab === 'note' ? 'text-neon' : ''
+                      }`}
+                    />
+                    <span>Note</span>
+                    {isNoteTooLong && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-status-danger"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={infoTab === 'child'}
+                    onClick={() => setInfoTab('child')}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 text-xs font-bold transition-all ${
+                      infoTab === 'child'
+                        ? 'bg-surface-hover text-fg shadow-sm'
+                        : 'text-fg-subtle hover:text-fg-secondary'
+                    }`}
+                  >
+                    <FolderKanban
+                      className={`h-3.5 w-3.5 ${
+                        infoTab === 'child' ? 'text-neon' : ''
+                      }`}
+                    />
+                    <span>Child</span>
+                    {childTasks.length > 0 && (
+                      <span className="rounded-md bg-neon/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neon">
+                        {childTasks.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                <div role="tabpanel" className="flex flex-col gap-2.5">
+                  {infoTab === 'note' ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                        <span
+                          className={`font-mono text-[11px] ${
+                            isNoteTooLong
+                              ? 'text-status-danger font-bold'
+                              : noteLength >= 800
+                                ? 'text-status-warning'
+                                : 'text-fg-subtle'
+                          }`}
+                        >
+                          {noteLength} / {PIECE_NOTE_MAX_LENGTH}
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {(isExistingNotionPiece ||
+                            editForm.source === 'LOCAL') &&
+                            editForm.note.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => void handleMoveNoteToBody()}
+                                disabled={
+                                  isMovingNoteToBody ||
+                                  isFormattingBody ||
+                                  isLoadingLocalBody ||
+                                  isActiveInPip
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-status-info hover:bg-neon/20 disabled:opacity-50 transition-colors"
+                                title={
+                                  isActiveInPip
+                                    ? '最前面ミニウィンドウで編集中は、詳細モーダルへ戻してから移動できます'
+                                    : isExistingNotionPiece
+                                      ? 'Note を Markdown ブロックに変換して Notion 本文へ移動し、Note 欄を空にします'
+                                      : 'Note を本文（Body）の末尾へ追記し、Note 欄を空にします'
+                                }
+                              >
+                                {isMovingNoteToBody ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <ArrowDownToLine className="w-3.5 h-3.5" />
+                                )}
+                                <span>Bodyへ移動</span>
+                              </button>
+                            )}
+                        </div>
+                      </div>
+                      <textarea
+                        id="gleis-detail-note-textarea"
+                        aria-label="Note"
+                        rows={4}
+                        value={editForm.note}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, note: e.target.value })
+                        }
+                        placeholder="Add a note..."
+                        className={`w-full resize-y rounded-xl border bg-inset px-3.5 py-2.5 text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar ${
+                          isNoteTooLong
+                            ? 'border-red-500/60 focus:border-red-400'
+                            : 'border-line focus:border-neon'
+                        }`}
+                      />
+                      {isNoteTooLong && (
+                        <p role="alert" className="text-xs text-status-danger">
+                          メモは{PIECE_NOTE_MAX_LENGTH}文字以内で入力してください。
+                          {isExistingNotionPiece || editForm.source === 'LOCAL'
+                            ? '「Bodyへ移動」で本文へ退避できます。'
+                            : ''}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-fg-subtle">
+                        <span className="font-mono">
+                          {childTasks.length > 0
+                            ? `${completedChildCount} / ${childTasks.length} Done`
+                            : '0 tasks'}
+                        </span>
+                        {internalMode === 'edit' &&
+                          task?.id &&
+                          onOpenProjectModal && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenProjectModal(task)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2 py-1 text-[11px] font-semibold text-fg-muted hover:border-neon/40 hover:bg-surface-hover hover:text-fg transition-colors"
+                              title="Project Workspace を開く"
+                            >
+                              <FolderKanban className="h-3 w-3 text-status-info" />
+                              <span>Workspace</span>
+                            </button>
+                          )}
+                      </div>
+                      <div className="max-h-72 overflow-y-auto noir-scrollbar">
+                        <SimpleList
+                          tasks={childTasks}
+                          onTaskClick={onSelectChildTask}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
             </div>
 
             {/* Right Pane: Body (WYSIWYG / Markdown or Notion Blocks) */}
