@@ -764,8 +764,6 @@ export default function TaskDetailView({
             <div className="space-y-4 md:overflow-y-auto noir-scrollbar md:pr-1">
               {/* Card 1: Basic Info */}
               <section className="rounded-2xl border border-line bg-surface-faint p-5 space-y-4">
-                <span className="noir-label block">Basic Info</span>
-
                 <input
                   type="text"
                   value={editForm.title}

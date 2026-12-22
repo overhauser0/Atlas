@@ -46,7 +46,7 @@ import {
   convertNestedListItemToChildBlock,
   createWysiwygExtensions,
   filterWysiwygSlashCommands,
-  hasCollapsibleListItems,
+  hasCollapsibleToggles,
   normalizeSafeLinkUrl,
   normalizeWysiwygMarkdown,
   setAllCollapsibleLists,
@@ -190,7 +190,7 @@ function WysiwygToolbar({
         isBlockquote: e.isActive('blockquote'),
         isCodeBlock: e.isActive('codeBlock'),
         isInTable: e.isActive('table'),
-        hasCollapsibleLists: hasCollapsibleListItems(e.state.doc),
+        hasCollapsibleLists: hasCollapsibleToggles(e.state.doc),
       };
     },
   });
@@ -1040,7 +1040,9 @@ export default function WysiwygEditor({
           }
         }}
         className={`relative min-h-0 flex-1 cursor-text overflow-y-auto noir-scrollbar ${
-          isFullscreen ? 'px-3.5 py-3 md:px-6 md:py-5' : 'px-4 py-4 md:px-6 md:py-5'
+          isFullscreen
+            ? 'pl-7 pr-3.5 py-3 md:pl-8 md:pr-6 md:py-5'
+            : 'pl-7 pr-4 py-4 md:pl-8 md:pr-6 md:py-5'
         }`}
       >
         <div className="w-full">

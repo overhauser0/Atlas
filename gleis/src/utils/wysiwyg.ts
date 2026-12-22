@@ -21,13 +21,37 @@ import {
   ListBlockNesting,
   outdentBlockFromListItem,
 } from './wysiwygListNesting';
+import {
+  createHeadingFoldingPlugin,
+  findFoldableHeadingSections,
+  findOutermostHeadingSectionContainingSelection,
+  hasFoldableHeadings,
+  HEADING_FOLDING_PLUGIN_KEY,
+  HeadingFolding,
+  isSelectionInsideHeadingSection,
+  setAllHeadingsCollapsed,
+  type HeadingFoldingAction,
+  type HeadingFoldingState,
+  type HeadingSection,
+} from './wysiwygHeadingFolding';
 
 export {
   applyHeadingInWysiwyg,
   convertNestedListItemToChildBlock,
+  createHeadingFoldingPlugin,
+  findFoldableHeadingSections,
+  findOutermostHeadingSectionContainingSelection,
+  hasFoldableHeadings,
+  HEADING_FOLDING_PLUGIN_KEY,
+  HeadingFolding,
   indentBlockIntoPrecedingListItem,
+  isSelectionInsideHeadingSection,
   ListBlockNesting,
   outdentBlockFromListItem,
+  setAllHeadingsCollapsed,
+  type HeadingFoldingAction,
+  type HeadingFoldingState,
+  type HeadingSection,
 };
 
 const NESTED_LIST_NODE_TYPES = new Set([
@@ -77,6 +101,13 @@ export const hasCollapsibleListItems = (doc: ProseMirrorNode): boolean => {
 };
 
 /**
+ * ドキュメント内に折りたたみ可能なトグル（箇条書き・番号付きリストまたは H1〜H3 見出し）が
+ * 1 つ以上存在するか判定する。
+ */
+export const hasCollapsibleToggles = (doc: ProseMirrorNode): boolean =>
+  hasCollapsibleListItems(doc) || hasFoldableHeadings(doc);
+
+/**
  * 選択範囲が折りたたまれた listItem の子ブロック領域（先頭段落より後ろ）に入っているか判定する。
  */
 export const isSelectionInsideCollapsedChildren = (
@@ -101,8 +132,10 @@ export interface CollapsibleListStorage {
 }
 
 /**
- * エディタ内のすべての折りたたみ可能 listItem を一括展開 / 一括折りたたみする。
- * 全閉じ時にカーソルが子ブロック内にある場合は、最上位の親 listItem 先頭段落へ退避させる。
+ * エディタ内のすべての折りたたみ可能要素（listItem および H1〜H3 見出し）を
+ * 一括展開 / 一括折りたたみする。
+ * 全閉じ時にカーソルが折りたたみ対象内にある場合は、最上位の親見出しまたは
+ * 親 listItem の先頭段落へ退避させる。
  */
 export const setAllCollapsibleLists = (
   editor: {
@@ -113,38 +146,66 @@ export const setAllCollapsibleLists = (
   collapsed: boolean,
 ): void => {
   const storage = editor.storage.listItem as CollapsibleListStorage | undefined;
-  if (!storage || typeof storage.setAllCollapsed !== 'function') return;
+  const tr = editor.state.tr;
 
   if (collapsed) {
-    const { $from } = editor.state.selection;
-    let outermostParentDepth = -1;
+    const { $from, from, to } = editor.state.selection;
+    let listOwnerPos = Infinity;
+    let listTargetPos: number | null = null;
+
     for (let d = 1; d <= $from.depth; d += 1) {
       const node = $from.node(d);
       if (
         node.type.name === 'listItem' &&
         countNestedListItems(node) > 0 &&
-        $from.depth > d &&
+        $from.depth >= d &&
         $from.index(d) >= 1
       ) {
-        outermostParentDepth = d;
+        if (node.firstChild) {
+          listOwnerPos = $from.before(d);
+          listTargetPos = $from.start(d) + node.firstChild.nodeSize - 1;
+        }
         break;
       }
     }
 
-    if (outermostParentDepth !== -1) {
-      const parentNode = $from.node(outermostParentDepth);
-      if (parentNode.firstChild) {
-        const parentContentStart = $from.start(outermostParentDepth);
-        const targetPos = parentContentStart + parentNode.firstChild.nodeSize - 1;
-        const tr = editor.state.tr.setSelection(
-          TextSelection.near(editor.state.doc.resolve(targetPos)),
-        );
-        editor.view.dispatch(tr);
-      }
+    const headingSection = findOutermostHeadingSectionContainingSelection(
+      editor.state.doc,
+      from,
+      to,
+    );
+    const headingOwnerPos = headingSection
+      ? headingSection.headingPos
+      : Infinity;
+    const headingTargetPos = headingSection
+      ? headingSection.headingEnd - 1
+      : null;
+
+    let safeTargetPos: number | null = null;
+    if (headingTargetPos !== null && headingOwnerPos < listOwnerPos) {
+      safeTargetPos = headingTargetPos;
+    } else if (listTargetPos !== null) {
+      safeTargetPos = listTargetPos;
+    } else if (headingTargetPos !== null) {
+      safeTargetPos = headingTargetPos;
+    }
+
+    if (safeTargetPos !== null) {
+      tr.setSelection(
+        TextSelection.near(editor.state.doc.resolve(safeTargetPos)),
+      );
     }
   }
 
-  storage.setAllCollapsed(collapsed);
+  tr.setMeta(HEADING_FOLDING_PLUGIN_KEY, {
+    type: 'setAll',
+    collapsed,
+  } satisfies HeadingFoldingAction);
+  editor.view.dispatch(tr);
+
+  if (storage && typeof storage.setAllCollapsed === 'function') {
+    storage.setAllCollapsed(collapsed);
+  }
 };
 
 const CHEVRON_SVG_NS = 'http://www.w3.org/2000/svg';
@@ -463,6 +524,7 @@ export const createWysiwygExtensions = (
       },
     }),
     CollapsibleListItem,
+    HeadingFolding,
     ListBlockNesting,
     TaskList,
     TaskItem.configure({

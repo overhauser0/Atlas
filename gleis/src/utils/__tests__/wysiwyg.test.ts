@@ -6,9 +6,14 @@ import {
   CollapsibleListItem,
   convertNestedListItemToChildBlock,
   countNestedListItems,
+  createHeadingFoldingPlugin,
   createWysiwygExtensions,
   filterWysiwygSlashCommands,
+  findFoldableHeadingSections,
   hasCollapsibleListItems,
+  hasCollapsibleToggles,
+  hasFoldableHeadings,
+  HEADING_FOLDING_PLUGIN_KEY,
   indentBlockIntoPrecedingListItem,
   isSelectionInsideCollapsedChildren,
   normalizeSafeLinkUrl,
@@ -321,6 +326,239 @@ describe('wysiwyg utilities', () => {
         manager.serialize(state.doc.toJSON()),
       );
       expect(md).toBe('- 親項目\n  ### 子見出し\n  - 残る子項目');
+    });
+  });
+
+  describe('HeadingFolding', () => {
+    const extensions = createWysiwygExtensions();
+    const schema = getSchema(extensions);
+    const manager = new MarkdownManager({
+      extensions,
+      markedOptions: { gfm: true, breaks: true },
+      indentation: { style: 'space', size: 2 },
+    });
+
+    const createHeadingState = (md: string, cursorText?: string) => {
+      const doc = schema.nodeFromJSON(manager.parse(md));
+      let state = EditorState.create({
+        schema,
+        doc,
+        plugins: [createHeadingFoldingPlugin()],
+      });
+      if (cursorText) {
+        const pos = findTextPos(state, cursorText);
+        expect(pos).toBeGreaterThan(0);
+        state = state.apply(
+          state.tr.setSelection(TextSelection.create(state.doc, pos)),
+        );
+      }
+      return state;
+    };
+
+    it('detects H1-H3 section boundaries accurately and skips headings without meaningful content', () => {
+      const md = [
+        '# セクション1',
+        '',
+        '概要段落',
+        '',
+        '## サブ1-1',
+        '',
+        '- 項目A',
+        '- 項目B',
+        '',
+        '### 詳細1-1-1',
+        '',
+        '詳細本文',
+        '',
+        '## 空のサブ見出し',
+        '',
+        '# セクション2',
+      ].join('\n');
+
+      const doc = schema.nodeFromJSON(manager.parse(md));
+      const sections = findFoldableHeadingSections(doc);
+
+      // セクション1 (H1), サブ1-1 (H2), 詳細1-1-1 (H3) の3件が対象。
+      // 空のサブ見出しと末尾のセクション2は直後に下位要素が無いため対象外。
+      expect(sections.map((s) => doc.nodeAt(s.headingPos)?.textContent)).toEqual([
+        'セクション1',
+        'サブ1-1',
+        '詳細1-1-1',
+      ]);
+      expect(sections.map((s) => s.level)).toEqual([1, 2, 3]);
+      // H1 は 概要段落・サブ1-1・項目A/B・詳細1-1-1・詳細本文・空のサブ見出し の7件を包含し、セクション2の手前で止まる
+      expect(sections[0].summaryCount).toBe(7);
+      // H2 は 項目A/B + 詳細1-1-1 + 詳細本文 の4件を包含し、空のサブ見出しの手前で止まる
+      expect(sections[1].summaryCount).toBe(4);
+      // H3 は 詳細本文 の1件のみ
+      expect(sections[2].summaryCount).toBe(1);
+    });
+
+    it('ignores headings followed only by an empty paragraph and detects headings nested inside listItem', () => {
+      const emptyTrailingDoc = schema.nodes.doc.create(null, [
+        schema.nodes.heading.create({ level: 2 }, schema.text('作成中の見出し')),
+        schema.nodes.paragraph.create(),
+      ]);
+      expect(hasFoldableHeadings(emptyTrailingDoc)).toBe(false);
+      expect(hasCollapsibleToggles(emptyTrailingDoc)).toBe(false);
+
+      const nestedDoc = schema.nodeFromJSON(
+        manager.parse('- 親項目\n\n  ### 子見出し\n\n  子段落\n\n  - [ ] 子タスク'),
+      );
+      nestedDoc.check();
+      const sections = findFoldableHeadingSections(nestedDoc);
+      expect(sections).toHaveLength(1);
+      expect(nestedDoc.nodeAt(sections[0].headingPos)?.textContent).toBe('子見出し');
+      expect(sections[0].level).toBe(3);
+      expect(sections[0].summaryCount).toBe(2);
+    });
+
+    it('toggles headings, suppresses duplicate nested badges, auto-expands on selection entry, and drops deleted sections', () => {
+      let state = createHeadingState(
+        '# セクション1\n\n## サブ見出し\n\n本文テキスト\n\n# セクション2',
+        'セクション2',
+      );
+
+      const sections = findFoldableHeadingSections(state.doc);
+      expect(sections).toHaveLength(2);
+      const [h1Section, h2Section] = sections;
+
+      // 全折りたたみ実行
+      state = state.apply(
+        state.tr.setMeta(HEADING_FOLDING_PLUGIN_KEY, {
+          type: 'setAll',
+          collapsed: true,
+        }),
+      );
+      let pluginState = HEADING_FOLDING_PLUGIN_KEY.getState(state);
+      expect(pluginState?.collapsedPositions.has(h1Section.headingPos)).toBe(true);
+      expect(pluginState?.collapsedPositions.has(h2Section.headingPos)).toBe(true);
+
+      // 外側 H1 が閉じているため、内側 H2 のバッジは二重表示されないこと
+      const allDecos = pluginState?.decorations.find() ?? [];
+      const badgeKeys = allDecos
+        .map((d) => (d.spec as { key?: string }).key)
+        .filter((k): k is string => typeof k === 'string' && k.startsWith('heading-badge:'));
+      expect(badgeKeys).toEqual([`heading-badge:${h1Section.headingPos}:${h1Section.summaryCount}`]);
+
+      // H1 を展開すると、内側 H2 は折りたたみ状態を維持し H2 のバッジが現れること
+      state = state.apply(
+        state.tr.setMeta(HEADING_FOLDING_PLUGIN_KEY, {
+          type: 'toggle',
+          pos: h1Section.headingPos,
+        }),
+      );
+      pluginState = HEADING_FOLDING_PLUGIN_KEY.getState(state);
+      expect(pluginState?.collapsedPositions.has(h1Section.headingPos)).toBe(false);
+      expect(pluginState?.collapsedPositions.has(h2Section.headingPos)).toBe(true);
+
+      // 選択カーソルが折りたたまれた H2 の本文へ入ると自動で展開されること
+      const bodyPos = findTextPos(state, '本文テキスト');
+      state = state.apply(
+        state.tr.setSelection(TextSelection.create(state.doc, bodyPos)),
+      );
+      pluginState = HEADING_FOLDING_PLUGIN_KEY.getState(state);
+      expect(pluginState?.collapsedPositions.has(h2Section.headingPos)).toBe(false);
+
+      // H2 を再び折りたたみ、配下の段落を削除すると折りたたみ状態から自動で除外されること
+      const h2CursorPos = findTextPos(state, 'セクション2');
+      state = state.apply(
+        state.tr
+          .setSelection(TextSelection.create(state.doc, h2CursorPos))
+          .setMeta(HEADING_FOLDING_PLUGIN_KEY, {
+            type: 'toggle',
+            pos: h2Section.headingPos,
+          }),
+      );
+      expect(
+        HEADING_FOLDING_PLUGIN_KEY.getState(state)?.collapsedPositions.has(
+          h2Section.headingPos,
+        ),
+      ).toBe(true);
+
+      state = state.apply(
+        state.tr.delete(h2Section.hiddenStart, h2Section.sectionEnd),
+      );
+      expect(
+        HEADING_FOLDING_PLUGIN_KEY.getState(state)?.collapsedPositions.size,
+      ).toBe(0);
+    });
+
+    it('integrates heading folding with hasCollapsibleToggles and bulk collapse cursor relocation', () => {
+      const headingOnlyDoc = schema.nodeFromJSON(
+        manager.parse('# 見出しのみ\n\n本文'),
+      );
+      expect(hasCollapsibleListItems(headingOnlyDoc)).toBe(false);
+      expect(hasFoldableHeadings(headingOnlyDoc)).toBe(true);
+      expect(hasCollapsibleToggles(headingOnlyDoc)).toBe(true);
+
+      // ケース1: 外側が H1、内側がネストリスト → カーソルは最上位 H1 へ退避し両方閉じる
+      let state1 = createHeadingState(
+        '# 外側見出し\n\n- 親リスト\n  - 子リスト',
+        '子リスト',
+      );
+      const listCalls1: boolean[] = [];
+      const mockEditor1 = {
+        get state() {
+          return state1;
+        },
+        view: {
+          dispatch: (tr: Parameters<EditorState['apply']>[0]) => {
+            state1 = state1.apply(tr);
+          },
+        },
+        storage: {
+          listItem: {
+            listeners: new Set(),
+            setAllCollapsed: (collapsed: boolean) => listCalls1.push(collapsed),
+          },
+        },
+      };
+
+      setAllCollapsibleLists(mockEditor1, true);
+      expect(listCalls1).toEqual([true]);
+      expect(state1.selection.$from.parent.textContent).toBe('外側見出し');
+      expect(
+        HEADING_FOLDING_PLUGIN_KEY.getState(state1)?.collapsedPositions.size,
+      ).toBe(1);
+
+      // ケース2: 外側が listItem、内側が H3 見出し → カーソルは最上位 listItem 先頭段落へ退避
+      let state2 = createHeadingState(
+        '- 親項目\n\n  ### 子見出し\n\n  詳細テキスト',
+        '詳細テキスト',
+      );
+      state2.doc.check();
+      const listCalls2: boolean[] = [];
+      const mockEditor2 = {
+        get state() {
+          return state2;
+        },
+        view: {
+          dispatch: (tr: Parameters<EditorState['apply']>[0]) => {
+            state2 = state2.apply(tr);
+          },
+        },
+        storage: {
+          listItem: {
+            listeners: new Set(),
+            setAllCollapsed: (collapsed: boolean) => listCalls2.push(collapsed),
+          },
+        },
+      };
+
+      setAllCollapsibleLists(mockEditor2, true);
+      expect(listCalls2).toEqual([true]);
+      expect(state2.selection.$from.parent.textContent).toBe('親項目');
+      expect(
+        HEADING_FOLDING_PLUGIN_KEY.getState(state2)?.collapsedPositions.size,
+      ).toBe(1);
+
+      // 全展開
+      setAllCollapsibleLists(mockEditor2, false);
+      expect(listCalls2).toEqual([true, false]);
+      expect(
+        HEADING_FOLDING_PLUGIN_KEY.getState(state2)?.collapsedPositions.size,
+      ).toBe(0);
     });
   });
 
