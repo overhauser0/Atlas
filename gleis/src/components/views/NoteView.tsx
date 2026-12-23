@@ -784,9 +784,9 @@ function EditorView({
     }
   };
 
-  const renderEditorToolbarControls = (mode: 'normal' | 'fullscreen') => (
+  const renderModeAndWindowControls = (mode: 'normal' | 'fullscreen') => (
     <div className="flex items-center gap-1 shrink-0">
-      {/* WYSIWYG / Markdown 切替 */}
+      {/* WYSIWYG / Markdown 切替（専用アイコンをエディタ側ツールバーへ分離し位置を固定） */}
       <div className="flex items-center bg-surface-subtle p-0.5 rounded-xl border border-line">
         <button
           type="button"
@@ -800,7 +800,13 @@ function EditorView({
           title="WYSIWYG 編集モード (Ctrl+E)"
         >
           <PenLine className="w-3 h-3" />
-          <span className={mode === 'fullscreen' ? 'hidden min-[420px]:inline' : 'hidden sm:inline'}>
+          <span
+            className={
+              mode === 'fullscreen'
+                ? 'hidden min-[420px]:inline'
+                : 'hidden sm:inline'
+            }
+          >
             WYSIWYG
           </span>
         </button>
@@ -816,90 +822,17 @@ function EditorView({
           title="Markdown ソース編集モード (Ctrl+E)"
         >
           <Code2 className="w-3 h-3" />
-          <span className={mode === 'fullscreen' ? 'hidden min-[420px]:inline' : 'hidden sm:inline'}>
+          <span
+            className={
+              mode === 'fullscreen'
+                ? 'hidden min-[420px]:inline'
+                : 'hidden sm:inline'
+            }
+          >
             Markdown
           </span>
         </button>
       </div>
-
-      {!isActiveInPip && (
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={handleToggleVoice}
-          aria-pressed={isVoiceListening}
-          aria-label={isVoiceListening ? '音声入力を停止' : '音声入力を開始'}
-          title={
-            isVoiceListening
-              ? '音声入力を停止'
-              : isVoiceSupported
-                ? '音声入力を開始（Markdown モードで入力）'
-                : 'お使いのブラウザでは音声認識が利用できません'
-          }
-          className={`p-1.5 rounded-lg transition-colors flex items-center gap-1 ${
-            isVoiceListening
-              ? 'bg-red-500/20 text-status-danger border border-red-500/40 animate-pulse'
-              : isVoiceSupported
-                ? 'text-fg-muted hover:text-neon hover:bg-surface-subtle'
-                : 'text-fg-faint hover:text-fg-muted hover:bg-surface-subtle opacity-60'
-          }`}
-        >
-          {isVoiceListening ? (
-            <MicOff className="w-3.5 h-3.5" />
-          ) : (
-            <Mic className="w-3.5 h-3.5" />
-          )}
-        </button>
-      )}
-
-      {editorMode === 'markdown' && !isActiveInPip && (
-        <>
-          <input
-            ref={imageFileInputRef}
-            type="file"
-            accept={ALLOWED_MEDIA_ACCEPT}
-            multiple
-            onChange={handleImageFileChange}
-            className="hidden"
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            onClick={openImagePicker}
-            disabled={isFormatting || isUploadingImage}
-            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
-            title="画像を挿入（貼り付け・D&D対応 / 最大10MB）"
-            aria-label="ノートに画像を挿入"
-          >
-            {isUploadingImage ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-neon" />
-            ) : (
-              <ImagePlus className="w-3.5 h-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleInsertChecklist}
-            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors"
-            title="チェックリスト行を挿入 (- [ ])"
-            aria-label="チェックリスト行を挿入"
-          >
-            <ListTodo className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleFormatMarkdown()}
-            disabled={isFormatting || isUploadingImage || !content.trim()}
-            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
-            title="Markdown を整形 (Prettier)"
-            aria-label="Markdown を整形"
-          >
-            <Sparkles
-              className={`w-3.5 h-3.5 ${isFormatting ? 'animate-pulse text-neon' : ''}`}
-            />
-          </button>
-        </>
-      )}
 
       {canPopOutPip && (
         <button
@@ -928,35 +861,12 @@ function EditorView({
     </div>
   );
 
-  const renderVoiceBanner = () =>
-    isVoiceListening ? (
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs shrink-0 z-10">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="h-2 w-2 rounded-full bg-red-500 animate-ping shrink-0" />
-          <span className="font-bold text-status-danger shrink-0">
-            音声入力中
-          </span>
-          <span className="text-fg-muted truncate">
-            {interimTranscript || '話しかけてください...'}
-          </span>
-        </div>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={stopVoice}
-          className="shrink-0 px-2 py-0.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-status-danger font-bold transition-colors"
-        >
-          停止
-        </button>
-      </div>
-    ) : null;
-
   const renderEditorBody = (variant: 'card' | 'fullscreen') => {
     const isFull = variant === 'fullscreen';
 
     if (isActiveInPip) {
       return (
-        <div className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-xl border border-neon/25 bg-inset px-6 py-10 text-center">
+        <div className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-2xl border border-neon/25 bg-inset px-6 py-10 text-center">
           <div className="rounded-2xl border border-neon/30 bg-neon/10 p-3 text-neon">
             <PictureInPicture2 className="h-6 w-6" />
           </div>
@@ -1009,39 +919,157 @@ function EditorView({
     }
 
     return (
-      <div className="relative flex flex-1 flex-col min-h-0">
-        <textarea
-          ref={textareaRef}
-          value={content}
-          onChange={noteAssist.handleChange}
-          onKeyDown={noteAssist.handleKeyDown}
-          onSelect={noteAssist.handleSelect}
-          onBlur={noteAssist.handleBlur}
-          onCompositionStart={noteAssist.handleCompositionStart}
-          onCompositionEnd={noteAssist.handleCompositionEnd}
-          onPaste={(e) => {
-            handleImagePaste(e);
-            noteAssist.handlePaste(e);
-          }}
-          onDragOver={handleImageDragOver}
-          onDragLeave={handleImageDragLeave}
-          onDrop={handleImageDrop}
-          placeholder="Markdown でノートを記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
-          className={`w-full flex-1 resize-none p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar transition-colors ${
-            isFull
-              ? isImageDragOver
-                ? 'bg-neon/5 ring-1 ring-inset ring-neon'
-                : 'bg-canvas'
-              : `rounded-xl border bg-inset focus:border-neon ${
-                  isImageDragOver ? 'border-neon bg-neon/5' : 'border-line'
-                }`
-          }`}
-        />
-        <SlashCommandMenu
-          menu={noteAssist.slashMenu}
-          onSelect={noteAssist.selectSlashItem}
-          onHover={noteAssist.setActiveSlashIndex}
-        />
+      <div
+        className={`relative flex min-h-0 flex-1 flex-col overflow-hidden transition-colors ${
+          isFull
+            ? isImageDragOver
+              ? 'bg-neon/5 ring-1 ring-inset ring-neon'
+              : 'bg-canvas'
+            : `rounded-2xl border bg-inset ${
+                isImageDragOver ? 'border-neon bg-neon/5' : 'border-line'
+              }`
+        }`}
+      >
+        {/* Markdown 専用ツールバー（WysiwygEditor のツールバーと揃えた高さ・スタイル） */}
+        <div className="shrink-0 border-b border-line bg-surface-subtle/70">
+          <div
+            role="toolbar"
+            aria-label="Markdown ツールバー"
+            className="flex items-center gap-0.5 overflow-x-auto px-2.5 py-2 noir-scrollbar-hidden"
+          >
+            <input
+              ref={imageFileInputRef}
+              type="file"
+              accept={ALLOWED_MEDIA_ACCEPT}
+              multiple
+              onChange={handleImageFileChange}
+              className="hidden"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleInsertChecklist}
+              disabled={isFormatting}
+              title="チェックリスト行を挿入 (- [ ])"
+              aria-label="チェックリスト行を挿入"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors disabled:pointer-events-none disabled:opacity-35"
+            >
+              <ListTodo className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={openImagePicker}
+              disabled={isFormatting || isUploadingImage}
+              title="画像をアップロードして挿入（貼り付け・D&D対応 / 最大10MB）"
+              aria-label="ノートに画像を挿入"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors disabled:pointer-events-none disabled:opacity-35"
+            >
+              {isUploadingImage ? (
+                <Loader2 className="h-4 w-4 animate-spin text-neon" />
+              ) : (
+                <ImagePlus className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void handleFormatMarkdown()}
+              disabled={isFormatting || isUploadingImage || !content.trim()}
+              title="Markdown を整形 (Prettier)"
+              aria-label="Markdown を整形"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors disabled:pointer-events-none disabled:opacity-35"
+            >
+              <Sparkles
+                className={`h-4 w-4 ${isFormatting ? 'animate-pulse text-neon' : ''}`}
+              />
+            </button>
+
+            <span
+              aria-hidden="true"
+              className="mx-1 h-4 w-px shrink-0 bg-line"
+            />
+
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleToggleVoice}
+              aria-pressed={isVoiceListening}
+              aria-label={isVoiceListening ? '音声入力を停止' : '音声入力を開始'}
+              title={
+                isVoiceListening
+                  ? '音声入力を停止'
+                  : isVoiceSupported
+                    ? '音声入力を開始'
+                    : 'お使いのブラウザでは音声認識が利用できません'
+              }
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                isVoiceListening
+                  ? 'border-red-500/40 bg-red-500/20 text-status-danger animate-pulse'
+                  : isVoiceSupported
+                    ? 'border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg'
+                    : 'border-transparent text-fg-faint hover:bg-surface-hover hover:text-fg-muted opacity-60'
+              }`}
+            >
+              {isVoiceListening ? (
+                <MicOff className="h-4 w-4" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {isVoiceListening && (
+          <div className="flex items-center justify-between gap-2 border-b border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="h-2 w-2 rounded-full bg-red-500 animate-ping shrink-0" />
+              <span className="font-bold text-status-danger shrink-0">
+                音声入力中
+              </span>
+              <span className="text-fg-muted truncate">
+                {interimTranscript || '話しかけてください...'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={stopVoice}
+              className="shrink-0 px-2 py-0.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-status-danger font-bold transition-colors"
+            >
+              停止
+            </button>
+          </div>
+        )}
+
+        <div className="relative flex flex-1 flex-col min-h-0">
+          <textarea
+            ref={textareaRef}
+            value={content}
+            onChange={noteAssist.handleChange}
+            onKeyDown={noteAssist.handleKeyDown}
+            onSelect={noteAssist.handleSelect}
+            onBlur={noteAssist.handleBlur}
+            onCompositionStart={noteAssist.handleCompositionStart}
+            onCompositionEnd={noteAssist.handleCompositionEnd}
+            onPaste={(e) => {
+              handleImagePaste(e);
+              noteAssist.handlePaste(e);
+            }}
+            onDragOver={handleImageDragOver}
+            onDragLeave={handleImageDragLeave}
+            onDrop={handleImageDrop}
+            placeholder="Markdown でノートを記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
+            className="w-full flex-1 resize-none bg-transparent p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar"
+          />
+          <SlashCommandMenu
+            menu={noteAssist.slashMenu}
+            onSelect={noteAssist.selectSlashItem}
+            onHover={noteAssist.setActiveSlashIndex}
+          />
+        </div>
+
         {isUploadingImage && (
           <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg border border-neon/30 bg-canvas/90 px-2.5 py-1 text-[11px] font-medium text-neon backdrop-blur-sm">
             <Loader2 className="h-3 w-3 animate-spin" />
@@ -1061,7 +1089,7 @@ function EditorView({
         ref={fullscreenRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="note-fullscreen-title"
+        aria-label={title || 'Untitled Note'}
         tabIndex={-1}
         data-disable-view-shortcuts="true"
         className="fixed inset-0 z-50 flex flex-col bg-canvas text-fg focus:outline-none"
@@ -1069,13 +1097,14 @@ function EditorView({
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface-elevated px-3 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <FileText className="h-4 w-4 shrink-0 text-neon" />
-            <h2
-              id="note-fullscreen-title"
-              className="truncate text-xs sm:text-sm font-bold text-fg"
-              title={title || 'Untitled Note'}
-            >
-              {title || 'Untitled Note'}
-            </h2>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Note Title"
+              aria-label="ノートタイトル"
+              className="min-w-0 flex-1 bg-transparent border-none text-xs sm:text-sm font-bold text-fg focus:outline-none placeholder:text-fg-faint truncate"
+            />
             <span className="hidden md:inline font-mono text-[11px] text-fg-subtle shrink-0">
               {content.length.toLocaleString()} chars
             </span>
@@ -1088,7 +1117,7 @@ function EditorView({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {renderEditorToolbarControls('fullscreen')}
+            {renderModeAndWindowControls('fullscreen')}
 
             <button
               type="button"
@@ -1117,10 +1146,6 @@ function EditorView({
           </div>
         </header>
 
-        {isVoiceListening && (
-          <div className="px-3 pt-2 shrink-0">{renderVoiceBanner()}</div>
-        )}
-
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {renderEditorBody('fullscreen')}
         </main>
@@ -1130,24 +1155,53 @@ function EditorView({
 
   return (
     <div className="flex flex-col h-full bg-canvas animate-slide-in-right relative">
-      <div className="flex items-center justify-between p-3 border-b border-line-subtle bg-surface-faint shrink-0 gap-2">
-        <button
-          onClick={handleBack}
-          className="p-2 -ml-2 text-fg-muted hover:text-fg hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-2 shrink-0"
-        >
-          <ArrowLeft className="w-5 h-5" />
-          <span className="text-sm font-medium hidden sm:inline">Back</span>
-        </button>
+      <div className="flex items-center justify-between px-3 py-2.5 border-b border-line-subtle bg-surface-faint shrink-0 gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={handleBack}
+            title="ノート一覧へ戻る"
+            aria-label="ノート一覧へ戻る"
+            className="p-1.5 -ml-1 text-fg-muted hover:text-fg hover:bg-surface-subtle rounded-xl transition-colors shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
 
-        <div className="flex items-center gap-1">
-          {renderEditorToolbarControls('normal')}
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Note Title"
+            aria-label="ノートタイトル"
+            className="min-w-0 flex-1 bg-transparent border-none text-base sm:text-lg font-bold text-fg focus:outline-none placeholder:text-fg-faint truncate"
+          />
+
+          {checklistStats && (
+            <span
+              className={`hidden md:inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${
+                checklistStats.checked === checklistStats.total
+                  ? 'border-emerald-500/20 bg-emerald-500/10 text-status-success'
+                  : 'border-neon/30 bg-neon/10 text-neon'
+              }`}
+              title="チェックリスト進捗"
+            >
+              <CheckSquare className="h-3 w-3" />
+              {checklistStats.checked}/{checklistStats.total}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {renderModeAndWindowControls('normal')}
 
           <div className="w-px h-4 bg-surface-hover mx-1 shrink-0" />
 
           <button
+            type="button"
             onClick={() => setIsPinned(!isPinned)}
-            className={`p-2 rounded-xl transition-colors shrink-0 ${isPinned ? 'text-status-warning bg-amber-500/10' : 'text-fg-muted hover:text-fg hover:bg-surface-subtle'}`}
+            className={`p-1.5 rounded-lg transition-colors shrink-0 ${isPinned ? 'text-status-warning bg-amber-500/10' : 'text-fg-muted hover:text-fg hover:bg-surface-subtle'}`}
             title="ピン留め"
+            aria-label="ピン留め"
           >
             <Pin className="w-4 h-4" />
           </button>
@@ -1161,10 +1215,11 @@ function EditorView({
                   ? 'PiP 編集を終了してから昇格してください'
                   : 'Notion へ昇格'
               }
-              className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none"
+              aria-label="Notion へ昇格"
+              className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none"
             >
               <SquareArrowUp className="w-4 h-4" />
-              <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">
+              <span className="text-xs font-bold uppercase tracking-wider hidden lg:inline">
                 Promote
               </span>
             </button>
@@ -1187,46 +1242,24 @@ function EditorView({
           </div>
 
           <button
+            type="button"
             onClick={handleDelete}
-            className="p-2 text-fg-muted hover:text-status-danger hover:bg-surface-subtle rounded-xl transition-colors ml-0.5 shrink-0"
+            className="p-1.5 text-fg-muted hover:text-status-danger hover:bg-surface-subtle rounded-lg transition-colors shrink-0"
             title="削除"
+            aria-label="削除"
           >
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col gap-2.5 min-h-0 overflow-hidden px-4 sm:px-8 pb-3 relative">
-        <div className="flex items-center justify-between gap-3 mt-4 shrink-0 z-10">
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Note Title"
-            className="w-full bg-transparent border-none text-2xl font-bold text-fg focus:outline-none placeholder:text-fg-faint"
-          />
-          {checklistStats && (
-            <span
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-bold ${
-                checklistStats.checked === checklistStats.total
-                  ? 'border-emerald-500/20 bg-emerald-500/10 text-status-success'
-                  : 'border-neon/30 bg-neon/10 text-neon'
-              }`}
-            >
-              <CheckSquare className="h-3.5 w-3.5" />
-              {checklistStats.checked}/{checklistStats.total}
-            </span>
-          )}
-        </div>
-
-        {renderVoiceBanner()}
-
+      <div className="flex-1 flex flex-col gap-2.5 min-h-0 overflow-hidden px-3 sm:px-6 py-3 relative">
         <div className="flex flex-1 flex-col min-h-0 z-10">
           {renderEditorBody('card')}
         </div>
 
-        <div className="flex items-center gap-3 bg-surface-subtle border border-line-subtle rounded-xl p-2 focus-within:border-line-strong transition-colors shrink-0 z-10">
-          <LinkIcon className="w-4 h-4 text-fg-subtle shrink-0 ml-2" />
+        <div className="flex items-center gap-2.5 bg-surface-subtle border border-line-subtle rounded-xl px-2.5 py-1.5 focus-within:border-line-strong transition-colors shrink-0 z-10">
+          <LinkIcon className="w-4 h-4 text-fg-subtle shrink-0 ml-1" />
           <input
             type="url"
             value={url}
