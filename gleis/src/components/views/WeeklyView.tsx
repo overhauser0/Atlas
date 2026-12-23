@@ -32,7 +32,6 @@ interface Props {
   openTaskModal: (task?: Partial<Task>) => void;
   onNestTask: (childId: string, targetParentId: string) => Promise<void>;
   onMoveTaskDate: (taskId: string, targetDateKey: string) => Promise<void>;
-  onOpenStats: (date: Date) => void;
 }
 
 export default function WeeklyView({
@@ -43,7 +42,6 @@ export default function WeeklyView({
   openTaskModal,
   onNestTask,
   onMoveTaskDate,
-  onOpenStats,
 }: Props) {
   const {
     draggingTaskId,
@@ -87,7 +85,6 @@ export default function WeeklyView({
       if (colName === 'Overdue') {
         return {
           name: colName,
-          date: null,
           dateStr: null,
           isToday: false,
           isOverdue: true,
@@ -95,12 +92,9 @@ export default function WeeklyView({
       }
 
       const dateStr = addCalendarDays(startOfWeek, dayOffsets[colName]);
-      const [year, month, day] = dateStr.split('-').map(Number);
-      const colDate = new Date(year, month - 1, day);
 
       return {
         name: colName,
-        date: colDate,
         dateStr: dateStr,
         isToday: dateStr === todayStr,
         isOverdue: false,
@@ -109,10 +103,9 @@ export default function WeeklyView({
   }, []);
 
   const handleRightClick = (e: React.MouseEvent, dateStr: string | null) => {
+    if (!dateStr) return;
     e.preventDefault();
-    if (dateStr) {
-      openTaskModal && openTaskModal({ start_date: dateStr } as Task);
-    }
+    openTaskModal({ start_date: dateStr } as Task);
   };
 
   return (
@@ -150,24 +143,17 @@ export default function WeeklyView({
                 key={col.name}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => onDrop(e, col.dateStr)}
-                onContextMenu={(e) => handleRightClick(e, col.dateStr)}
                 className={`${shouldShrink ? 'w-28' : 'w-70'} ${col.isToday ? 'bg-neon/2 rounded-t-2xl' : ''} shrink-0 flex flex-col gap-4 h-full snap-start transition-[width] duration-300`}
               >
                 <div
-                  className={`text-sm font-medium pb-2 border-b flex justify-between items-center transition-all ${
+                  onContextMenu={(e) => handleRightClick(e, col.dateStr)}
+                  className={`text-sm font-medium pb-2 border-b flex justify-between items-center ${
                     col.isOverdue
-                      ? 'text-status-danger border-red-500/30 cursor-default'
-                      : `cursor-pointer hover:opacity-70 ${col.isToday ? 'text-neon border-neon/50 hover:brightness-110' : 'text-fg-muted border-glass-border hover:text-fg-secondary'}`
+                      ? 'text-status-danger border-red-500/30'
+                      : col.isToday
+                        ? 'text-neon border-neon/50'
+                        : 'text-fg-muted border-glass-border'
                   }`}
-                  title={
-                    col.isOverdue
-                      ? undefined
-                      : `${col.name}のパフォーマンスを見る`
-                  }
-                  onClick={() => {
-                    if (col.isOverdue || !col.date) return;
-                    onOpenStats(col.date);
-                  }}
                 >
                   <span>{col.name}</span>
                   <span className="text-xs bg-surface-hover px-2 py-0.5 rounded-full text-fg-secondary">

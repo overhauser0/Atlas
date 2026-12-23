@@ -1465,7 +1465,6 @@ function HomeContent() {
                 openTaskModal={(task) => openTaskModal(task)}
                 onNestTask={handleNestTask}
                 onMoveTaskDate={handleMoveTaskDate}
-                onOpenStats={handleOpenStats}
               />
             )}
             {currentView === 'kanban' && (
