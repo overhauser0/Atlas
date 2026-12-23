@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Pin,
   Trash2,
-  SquareArrowUp,
   Link as LinkIcon,
   ExternalLink,
   FileText,
@@ -30,7 +29,6 @@ import { getChecklistStats } from '@atlas/shared/markdown';
 import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
 import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
 import { useMarkdownAssist } from '@atlas/shared/hooks/useMarkdownAssist';
-import { appendPieceMarkdownBlocks } from '@atlas/shared/notion';
 import { formatMarkdown } from '@/utils/formatMarkdown';
 import { triggerHaptics } from '@/lib/haptics';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
@@ -717,73 +715,6 @@ function EditorView({
     }
   };
 
-  const handlePromote = async (promoteType: 'Task' | 'Note') => {
-    if (isActiveInPip) {
-      addToast('PiP 編集を終了してから昇格してください', 'alert');
-      return;
-    }
-    stopVoice();
-    const confirmed = await confirm(
-      'Notion へ昇格',
-      <>
-        Notion の [ {promoteType} ] として昇格させますか？
-        <br />
-        （本文は Notion ページ本文へ変換して保存され、昇格後にこのローカルノートは削除されます）
-      </>,
-      '昇格する',
-      'キャンセル',
-    );
-    if (!confirmed) return;
-
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-
-    onSyncStart?.();
-    try {
-      const payload = {
-        title: title || 'Untitled Note',
-        note: '',
-        url: url || null,
-        status: 'INBOX',
-        type: promoteType,
-        topics: ['Work'],
-        fkw: [],
-        source: 'NOTION',
-      };
-
-      const createRes = await atlasFetch('/pieces', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-
-      if (!createRes.ok) throw new Error('Promotion failed');
-
-      const createdData = (await createRes.json()) as {
-        piece?: { id?: string };
-      };
-      const createdPieceId = createdData.piece?.id;
-      if (!createdPieceId) {
-        throw new Error('Failed to retrieve promoted piece ID');
-      }
-
-      if (content.trim()) {
-        await appendPieceMarkdownBlocks(createdPieceId, content);
-      }
-
-      const deleteRes = await atlasFetch(`/notes/${note.id}`, {
-        method: 'DELETE',
-      });
-      if (!deleteRes.ok) throw new Error('Failed to delete original note');
-
-      addToast(`Notionへ昇格しました (${promoteType})`, 'info');
-      onClose();
-    } catch (e) {
-      console.error('Note promotion failed:', e);
-      addToast('昇格に失敗しました（ローカルノートは保持されています）', 'alert');
-    } finally {
-      onSyncEnd?.();
-    }
-  };
-
   const renderModeAndWindowControls = (mode: 'normal' | 'fullscreen') => (
     <div className="flex items-center gap-1 shrink-0">
       {/* WYSIWYG / Markdown 切替（専用アイコンをエディタ側ツールバーへ分離し位置を固定） */}
@@ -866,7 +797,10 @@ function EditorView({
 
     if (isActiveInPip) {
       return (
-        <div className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-2xl border border-neon/25 bg-inset px-6 py-10 text-center">
+        <div
+          key="note-pip-lock"
+          className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-2xl border border-neon/25 bg-inset px-6 py-10 text-center"
+        >
           <div className="rounded-2xl border border-neon/30 bg-neon/10 p-3 text-neon">
             <PictureInPicture2 className="h-6 w-6" />
           </div>
@@ -902,7 +836,7 @@ function EditorView({
 
     if (editorMode === 'wysiwyg') {
       return (
-        <div className="flex flex-1 flex-col min-h-0">
+        <div key="note-wysiwyg" className="flex flex-1 flex-col min-h-0">
           <WysiwygEditor
             initialMarkdown={content}
             contentKey={contentSyncKey}
@@ -920,6 +854,7 @@ function EditorView({
 
     return (
       <div
+        key="note-markdown"
         className={`relative flex min-h-0 flex-1 flex-col overflow-hidden transition-colors ${
           isFull
             ? isImageDragOver
@@ -1205,41 +1140,6 @@ function EditorView({
           >
             <Pin className="w-4 h-4" />
           </button>
-
-          <div className="group relative shrink-0">
-            <button
-              type="button"
-              disabled={isActiveInPip}
-              title={
-                isActiveInPip
-                  ? 'PiP 編集を終了してから昇格してください'
-                  : 'Notion へ昇格'
-              }
-              aria-label="Notion へ昇格"
-              className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none"
-            >
-              <SquareArrowUp className="w-4 h-4" />
-              <span className="text-xs font-bold uppercase tracking-wider hidden lg:inline">
-                Promote
-              </span>
-            </button>
-            {!isActiveInPip && (
-              <div className="absolute right-0 top-full mt-1 w-48 noir-subglass rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 py-1.5 border border-line">
-                <button
-                  onClick={() => handlePromote('Task')}
-                  className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
-                >
-                  Task に昇格
-                </button>
-                <button
-                  onClick={() => handlePromote('Note')}
-                  className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
-                >
-                  Note に昇格
-                </button>
-              </div>
-            )}
-          </div>
 
           <button
             type="button"
