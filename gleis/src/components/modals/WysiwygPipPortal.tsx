@@ -11,7 +11,10 @@ import {
   Save,
 } from 'lucide-react';
 import WysiwygEditor from '@/components/ui/WysiwygEditor';
-import type { PipSaveStatus } from '@/hooks/useWysiwygPipSession';
+import type {
+  PipSaveStatus,
+  PipTargetType,
+} from '@/hooks/useWysiwygPipSession';
 
 interface PipInlineNotice {
   message: string;
@@ -22,6 +25,7 @@ interface WysiwygPipPortalProps {
   pipWindow: Window | null;
   portalContainer: HTMLElement | null;
   pieceId: string | null;
+  targetType?: PipTargetType;
   title: string;
   body: string;
   contentKey: string;
@@ -37,6 +41,7 @@ export default function WysiwygPipPortal({
   pipWindow,
   portalContainer,
   pieceId,
+  targetType = 'piece',
   title,
   body,
   contentKey,
@@ -86,6 +91,8 @@ export default function WysiwygPipPortal({
   if (!pipWindow || !portalContainer || !pieceId) return null;
 
   const isDirtyOrError = saveStatus === 'dirty' || saveStatus === 'error';
+  const returnLabel =
+    targetType === 'note' ? 'ノート画面へ戻す' : '詳細モーダルへ戻す';
 
   return createPortal(
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-canvas text-fg">
@@ -161,12 +168,12 @@ export default function WysiwygPipPortal({
             <Save className="h-3.5 w-3.5" />
           </button>
 
-          {/* Return to Detail Modal button */}
+          {/* Return to Detail/Note button */}
           <button
             type="button"
             onClick={() => void onReturnToDetail()}
-            title="詳細モーダルへ戻す"
-            aria-label="詳細モーダルへ戻す"
+            title={returnLabel}
+            aria-label={returnLabel}
             className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors"
           >
             <Maximize2 className="h-3.5 w-3.5" />
@@ -180,7 +187,7 @@ export default function WysiwygPipPortal({
           initialMarkdown={body}
           contentKey={contentKey}
           onChangeMarkdown={onChangeBody}
-          pieceId={pieceId}
+          pieceId={targetType === 'piece' ? pieceId : null}
           variant="fullscreen"
           onToast={handleToast}
         />

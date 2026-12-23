@@ -12,25 +12,37 @@ import {
 } from '@/utils/documentPip';
 
 export type PipSaveStatus = 'saved' | 'dirty' | 'saving' | 'error';
+export type PipTargetType = 'piece' | 'note';
 
 export interface OpenWysiwygPipParams {
   pieceId: string;
+  targetType?: PipTargetType;
   title: string;
   initialBody: string;
-  /** 詳細モーダル上で未保存の本文変更がある場合 true */
+  /** 元画面上で未保存の本文変更がある場合 true */
   isDirty?: boolean;
 }
 
 export interface PipReturnPayload {
   pieceId: string;
+  targetType: PipTargetType;
   body: string;
   saved: boolean;
 }
 
 interface UseWysiwygPipSessionOptions {
   addToast: ToastAddFn;
-  onBodySaved?: (pieceId: string, savedBody: string) => void;
+  onBodySaved?: (
+    pieceId: string,
+    savedBody: string,
+    targetType: PipTargetType,
+  ) => void;
   onReturnToDetail?: (payload: PipReturnPayload) => void;
+  onPipClosed?: (payload: {
+    pieceId: string;
+    targetType: PipTargetType;
+    body: string;
+  }) => void;
 }
 
 const AUTOSAVE_DELAY_MS = 1500;
@@ -40,6 +52,7 @@ export function useWysiwygPipSession({
   addToast,
   onBodySaved,
   onReturnToDetail,
+  onPipClosed,
 }: UseWysiwygPipSessionOptions) {
   const [isSupported, setIsSupported] = useState(false);
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
@@ -47,6 +60,7 @@ export function useWysiwygPipSession({
     null,
   );
   const [pieceId, setPieceId] = useState<string | null>(null);
+  const [targetType, setTargetType] = useState<PipTargetType>('piece');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [contentVersion, setContentVersion] = useState(0);
@@ -55,6 +69,7 @@ export function useWysiwygPipSession({
 
   const pipWindowRef = useRef<Window | null>(null);
   const pieceIdRef = useRef<string | null>(null);
+  const targetTypeRef = useRef<PipTargetType>('piece');
   const bodyRef = useRef('');
   const savedBodyRef = useRef('');
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,10 +82,12 @@ export function useWysiwygPipSession({
   const addToastRef = useRef(addToast);
   const onBodySavedRef = useRef(onBodySaved);
   const onReturnToDetailRef = useRef(onReturnToDetail);
+  const onPipClosedRef = useRef(onPipClosed);
 
   addToastRef.current = addToast;
   onBodySavedRef.current = onBodySaved;
   onReturnToDetailRef.current = onReturnToDetail;
+  onPipClosedRef.current = onPipClosed;
 
   useEffect(() => {
     setIsSupported(isDocumentPipSupported());
@@ -90,28 +107,32 @@ export function useWysiwygPipSession({
     }
   }, []);
 
-  const patchPieceBody = useCallback(
+  const patchTargetBody = useCallback(
     async (
-      targetPieceId: string,
+      targetId: string,
+      targetKind: PipTargetType,
       nextBody: string,
       options?: { keepalive?: boolean },
     ): Promise<boolean> => {
       try {
-        const res = await atlasFetch(
-          `/pieces/${encodeURIComponent(targetPieceId)}`,
-          {
-            method: 'PATCH',
-            body: JSON.stringify({
-              body: nextBody,
-              source: 'LOCAL',
-            }),
-            ...(options?.keepalive ? { keepalive: true } : {}),
-          },
-        );
+        const endpoint =
+          targetKind === 'note'
+            ? `/notes/${encodeURIComponent(targetId)}`
+            : `/pieces/${encodeURIComponent(targetId)}`;
+        const payload =
+          targetKind === 'note'
+            ? { content: nextBody }
+            : { body: nextBody, source: 'LOCAL' };
+
+        const res = await atlasFetch(endpoint, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+          ...(options?.keepalive ? { keepalive: true } : {}),
+        });
         if (!res.ok) {
           throw new Error(`保存に失敗しました (${res.status})`);
         }
-        onBodySavedRef.current?.(targetPieceId, nextBody);
+        onBodySavedRef.current?.(targetId, nextBody, targetKind);
         return true;
       } catch (err) {
         console.error('Failed to save PiP body:', err);
@@ -125,8 +146,9 @@ export function useWysiwygPipSession({
     async (options?: { silentToast?: boolean; keepalive?: boolean }): Promise<boolean> => {
       clearAutosaveTimer();
 
-      const currentPieceId = pieceIdRef.current;
-      if (!currentPieceId) return true;
+      const currentId = pieceIdRef.current;
+      const currentTargetType = targetTypeRef.current;
+      if (!currentId) return true;
 
       const snapshotBody = bodyRef.current;
       if (snapshotBody === savedBodyRef.current) {
@@ -144,14 +166,22 @@ export function useWysiwygPipSession({
       setSaveStatus('saving');
       setSaveError('');
 
-      const ok = await patchPieceBody(currentPieceId, snapshotBody, {
-        keepalive: options?.keepalive,
-      });
+      const ok = await patchTargetBody(
+        currentId,
+        currentTargetType,
+        snapshotBody,
+        {
+          keepalive: options?.keepalive,
+        },
+      );
 
       isSavingRef.current = false;
 
-      // セッションが別タスクへ切り替わっていたら UI 状態は触らない
-      if (pieceIdRef.current !== currentPieceId) {
+      // セッションが別アイテムへ切り替わっていたら UI 状態は触らない
+      if (
+        pieceIdRef.current !== currentId ||
+        targetTypeRef.current !== currentTargetType
+      ) {
         return ok;
       }
 
@@ -174,24 +204,29 @@ export function useWysiwygPipSession({
       }
       return false;
     },
-    [clearAutosaveTimer, patchPieceBody],
+    [clearAutosaveTimer, patchTargetBody],
   );
 
   const flushDetachedSnapshot = useCallback(
-    (targetPieceId: string | null, currentBody: string, syncedBody: string) => {
-      if (!targetPieceId || currentBody === syncedBody) return;
-      void patchPieceBody(targetPieceId, currentBody, { keepalive: true }).then(
-        (ok) => {
-          if (!ok) {
-            addToastRef.current(
-              '最前面ウィンドウの未保存内容を保存できませんでした',
-              'alert',
-            );
-          }
-        },
-      );
+    (
+      targetId: string | null,
+      targetKind: PipTargetType,
+      currentBody: string,
+      syncedBody: string,
+    ) => {
+      if (!targetId || currentBody === syncedBody) return;
+      void patchTargetBody(targetId, targetKind, currentBody, {
+        keepalive: true,
+      }).then((ok) => {
+        if (!ok) {
+          addToastRef.current(
+            '最前面ウィンドウの未保存内容を保存できませんでした',
+            'alert',
+          );
+        }
+      });
     },
-    [patchPieceBody],
+    [patchTargetBody],
   );
 
   const teardownSessionState = useCallback(() => {
@@ -202,6 +237,7 @@ export function useWysiwygPipSession({
 
     pipWindowRef.current = null;
     pieceIdRef.current = null;
+    targetTypeRef.current = 'piece';
     bodyRef.current = '';
     savedBodyRef.current = '';
     isSavingRef.current = false;
@@ -210,6 +246,7 @@ export function useWysiwygPipSession({
     setPipWindow(null);
     setPortalContainer(null);
     setPieceId(null);
+    setTargetType('piece');
     setTitle('');
     setBody('');
     setSaveStatus('saved');
@@ -250,6 +287,7 @@ export function useWysiwygPipSession({
   const openPip = useCallback(
     async ({
       pieceId: nextPieceId,
+      targetType: nextTargetType = 'piece',
       title: nextTitle,
       initialBody,
       isDirty = false,
@@ -265,13 +303,19 @@ export function useWysiwygPipSession({
 
       const existingWin = pipWindowRef.current;
       const existingPieceId = pieceIdRef.current;
+      const existingTargetType = targetTypeRef.current;
 
       // すでに開いている PiP ウィンドウを再利用（User Activation 制約も回避）
       if (existingWin && !existingWin.closed) {
-        if (existingPieceId && existingPieceId !== nextPieceId) {
+        if (
+          existingPieceId &&
+          (existingPieceId !== nextPieceId ||
+            existingTargetType !== nextTargetType)
+        ) {
           clearAutosaveTimer();
           flushDetachedSnapshot(
             existingPieceId,
+            existingTargetType,
             bodyRef.current,
             savedBodyRef.current,
           );
@@ -281,12 +325,14 @@ export function useWysiwygPipSession({
         existingWin.document.title = `${resolvedTitle} — Gleis`;
 
         pieceIdRef.current = nextPieceId;
+        targetTypeRef.current = nextTargetType;
         bodyRef.current = initialBody;
         savedBodyRef.current = isDirty ? '__FORCE_DIRTY__' : initialBody;
         isSavingRef.current = false;
         pendingResaveRef.current = false;
 
         setPieceId(nextPieceId);
+        setTargetType(nextTargetType);
         setTitle(resolvedTitle);
         setBody(initialBody);
         setContentVersion((v) => v + 1);
@@ -341,11 +387,19 @@ export function useWysiwygPipSession({
 
       const handlePageHide = () => {
         if (isClosingInternallyRef.current) return;
-        const closingPieceId = pieceIdRef.current;
+        const closingId = pieceIdRef.current;
+        const closingType = targetTypeRef.current;
         const closingBody = bodyRef.current;
         const closingSaved = savedBodyRef.current;
         teardownSessionState();
-        flushDetachedSnapshot(closingPieceId, closingBody, closingSaved);
+        if (closingId) {
+          onPipClosedRef.current?.({
+            pieceId: closingId,
+            targetType: closingType,
+            body: closingBody,
+          });
+        }
+        flushDetachedSnapshot(closingId, closingType, closingBody, closingSaved);
       };
 
       win.addEventListener('resize', handleResize);
@@ -359,6 +413,7 @@ export function useWysiwygPipSession({
 
       pipWindowRef.current = win;
       pieceIdRef.current = nextPieceId;
+      targetTypeRef.current = nextTargetType;
       bodyRef.current = initialBody;
       savedBodyRef.current = isDirty ? '__FORCE_DIRTY__' : initialBody;
       isSavingRef.current = false;
@@ -367,6 +422,7 @@ export function useWysiwygPipSession({
       setPipWindow(win);
       setPortalContainer(container);
       setPieceId(nextPieceId);
+      setTargetType(nextTargetType);
       setTitle(resolvedTitle);
       setBody(initialBody);
       setContentVersion((v) => v + 1);
@@ -391,11 +447,12 @@ export function useWysiwygPipSession({
 
   const closePip = useCallback(async () => {
     const currentWin = pipWindowRef.current;
-    const currentPieceId = pieceIdRef.current;
+    const currentId = pieceIdRef.current;
+    const currentType = targetTypeRef.current;
     const currentBody = bodyRef.current;
     const syncedBody = savedBodyRef.current;
 
-    if (!currentWin && !currentPieceId) return;
+    if (!currentWin && !currentId) return;
 
     isClosingInternallyRef.current = true;
     try {
@@ -408,8 +465,8 @@ export function useWysiwygPipSession({
         currentWin.close();
       }
       teardownSessionState();
-      if (currentPieceId && currentBody !== syncedBody) {
-        const ok = await patchPieceBody(currentPieceId, currentBody, {
+      if (currentId && currentBody !== syncedBody) {
+        const ok = await patchTargetBody(currentId, currentType, currentBody, {
           keepalive: true,
         });
         if (!ok) {
@@ -422,15 +479,16 @@ export function useWysiwygPipSession({
     } finally {
       isClosingInternallyRef.current = false;
     }
-  }, [clearAutosaveTimer, patchPieceBody, teardownSessionState]);
+  }, [clearAutosaveTimer, patchTargetBody, teardownSessionState]);
 
   const returnToDetail = useCallback(async () => {
     const currentWin = pipWindowRef.current;
-    const currentPieceId = pieceIdRef.current;
+    const currentId = pieceIdRef.current;
+    const currentType = targetTypeRef.current;
     const currentBody = bodyRef.current;
     const syncedBody = savedBodyRef.current;
 
-    if (!currentPieceId) return;
+    if (!currentId) return;
 
     isClosingInternallyRef.current = true;
     let saved = true;
@@ -438,10 +496,12 @@ export function useWysiwygPipSession({
       clearAutosaveTimer();
       if (currentBody !== syncedBody) {
         setSaveStatus('saving');
-        saved = await patchPieceBody(currentPieceId, currentBody);
+        saved = await patchTargetBody(currentId, currentType, currentBody);
         if (!saved) {
           addToastRef.current(
-            '本文の保存に失敗しました（編集内容は詳細モーダルへ引き継ぎます）',
+            currentType === 'note'
+              ? '本文の保存に失敗しました（編集内容はノート画面へ引き継ぎます）'
+              : '本文の保存に失敗しました（編集内容は詳細モーダルへ引き継ぎます）',
             'alert',
           );
         }
@@ -462,11 +522,12 @@ export function useWysiwygPipSession({
       window.focus();
     }
     onReturnToDetailRef.current?.({
-      pieceId: currentPieceId,
+      pieceId: currentId,
+      targetType: currentType,
       body: currentBody,
       saved,
     });
-  }, [clearAutosaveTimer, patchPieceBody, teardownSessionState]);
+  }, [clearAutosaveTimer, patchTargetBody, teardownSessionState]);
 
   const focusPip = useCallback(() => {
     const win = pipWindowRef.current;
@@ -475,23 +536,32 @@ export function useWysiwygPipSession({
     }
   }, []);
 
-  const syncTitle = useCallback((targetPieceId: string, nextTitle: string) => {
-    if (pieceIdRef.current !== targetPieceId) return;
-    const resolvedTitle = nextTitle.trim() || 'Untitled';
-    setTitle(resolvedTitle);
-    const win = pipWindowRef.current;
-    if (win && !win.closed) {
-      win.document.title = `${resolvedTitle} — Gleis`;
-    }
-  }, []);
+  const syncTitle = useCallback(
+    (
+      targetId: string,
+      nextTitle: string,
+      expectedType?: PipTargetType,
+    ) => {
+      if (pieceIdRef.current !== targetId) return;
+      if (expectedType && targetTypeRef.current !== expectedType) return;
+      const resolvedTitle = nextTitle.trim() || 'Untitled';
+      setTitle(resolvedTitle);
+      const win = pipWindowRef.current;
+      if (win && !win.closed) {
+        win.document.title = `${resolvedTitle} — Gleis`;
+      }
+    },
+    [],
+  );
 
   // 親ウィンドウがアンマウント・リロードされた際に未保存分をフラッシュしてPiPを閉じる
   useEffect(() => {
     const handleBeforeUnload = () => {
-      const currentPieceId = pieceIdRef.current;
+      const currentId = pieceIdRef.current;
+      const currentType = targetTypeRef.current;
       const currentBody = bodyRef.current;
       const syncedBody = savedBodyRef.current;
-      flushDetachedSnapshot(currentPieceId, currentBody, syncedBody);
+      flushDetachedSnapshot(currentId, currentType, currentBody, syncedBody);
       if (pipWindowRef.current && !pipWindowRef.current.closed) {
         isClosingInternallyRef.current = true;
         pipWindowRef.current.close();
@@ -516,9 +586,10 @@ export function useWysiwygPipSession({
     pipWindow,
     portalContainer,
     pieceId,
+    targetType,
     title,
     body,
-    contentKey: `${pieceId ?? 'none'}:${contentVersion}`,
+    contentKey: `${targetType}:${pieceId ?? 'none'}:${contentVersion}`,
     saveStatus,
     saveError,
     openPip,

@@ -284,16 +284,23 @@ export default function GleisModals({
         handleGleisLink={handleGleisLink}
         allTasks={allTasks}
         isPipSupported={wysiwygPipSession.isSupported}
-        activePipPieceId={wysiwygPipSession.pieceId}
+        activePipPieceId={
+          wysiwygPipSession.targetType === 'piece'
+            ? wysiwygPipSession.pieceId
+            : null
+        }
         onOpenWysiwygPip={wysiwygPipSession.openPip}
         onFocusWysiwygPip={wysiwygPipSession.focusPip}
         onReturnFromWysiwygPip={wysiwygPipSession.returnToDetail}
-        onSyncPipTitle={wysiwygPipSession.syncTitle}
+        onSyncPipTitle={(targetPieceId, nextTitle) =>
+          wysiwygPipSession.syncTitle(targetPieceId, nextTitle, 'piece')
+        }
       />
       <WysiwygPipPortal
         pipWindow={wysiwygPipSession.pipWindow}
         portalContainer={wysiwygPipSession.portalContainer}
         pieceId={wysiwygPipSession.pieceId}
+        targetType={wysiwygPipSession.targetType}
         title={wysiwygPipSession.title}
         body={wysiwygPipSession.body}
         contentKey={wysiwygPipSession.contentKey}

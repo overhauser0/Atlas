@@ -11,30 +11,49 @@ import {
   FileText,
   ArrowRight,
   PenLine,
-  Eye,
+  Code2,
   ListTodo,
   CheckSquare,
   Sparkles,
   Mic,
   MicOff,
+  ImagePlus,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  PictureInPicture2,
+  Save,
 } from 'lucide-react';
 import type { LocalNote } from '@/types';
 import { atlasFetch } from '@atlas/shared/api';
 import { getChecklistStats } from '@atlas/shared/markdown';
+import { ALLOWED_MEDIA_ACCEPT } from '@atlas/shared/media';
+import { useLocalPieceImageUpload } from '@atlas/shared/hooks/useLocalPieceImageUpload';
 import { useMarkdownAssist } from '@atlas/shared/hooks/useMarkdownAssist';
 import { appendPieceMarkdownBlocks } from '@atlas/shared/notion';
-import { useMarkdownEditor } from '@/hooks/useMarkdownEditor';
+import { formatMarkdown } from '@/utils/formatMarkdown';
+import { triggerHaptics } from '@/lib/haptics';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
+import type { OpenWysiwygPipParams } from '@/hooks/useWysiwygPipSession';
 import { useToast } from '@/components/ui/Toast';
 import { IconButton } from '@/components/ui/IconButton';
 import FAB from '@/components/ui/FAB';
 import SearchBar from '@/components/ui/SearchBar';
-import MarkdownPreview from '@/components/ui/MarkdownPreview';
 import SlashCommandMenu from '@/components/ui/SlashCommandMenu';
+import WysiwygEditor from '@/components/ui/WysiwygEditor';
 
 // ==========================================
 // 1. Types
 // ==========================================
+
+export interface PipNoteSyncPayload {
+  noteId: string;
+  content: string;
+  saved: boolean;
+  version: number;
+}
+
+type NoteEditorMode = 'wysiwyg' | 'markdown';
 
 interface NoteViewProps {
   notes: LocalNote[];
@@ -50,6 +69,14 @@ interface NoteViewProps {
     confirmText?: string,
     cancelText?: string,
   ) => Promise<boolean>;
+  isPipSupported?: boolean;
+  activePipNoteId?: string | null;
+  pipNoteSync?: PipNoteSyncPayload | null;
+  onOpenNotePip?: (params: OpenWysiwygPipParams) => Promise<boolean>;
+  onFocusNotePip?: () => void;
+  onReturnFromNotePip?: () => Promise<void>;
+  onCloseNotePip?: () => Promise<void>;
+  onSyncNotePipTitle?: (noteId: string, nextTitle: string) => void;
 }
 
 // ==========================================
@@ -64,6 +91,14 @@ export default function NoteView({
   onSyncStart,
   onSyncEnd,
   confirm,
+  isPipSupported = false,
+  activePipNoteId = null,
+  pipNoteSync = null,
+  onOpenNotePip,
+  onFocusNotePip,
+  onReturnFromNotePip,
+  onCloseNotePip,
+  onSyncNotePipTitle,
 }: NoteViewProps) {
   const { addToast } = useToast();
 
@@ -82,7 +117,9 @@ export default function NoteView({
 
   useEffect(() => {
     if (selectedNote) {
-      setActiveNote(selectedNote);
+      setActiveNote((prev) =>
+        prev && prev.id === selectedNote.id ? prev : selectedNote,
+      );
       onNoteOpened();
     }
   }, [selectedNote, onNoteOpened]);
@@ -118,6 +155,14 @@ export default function NoteView({
         confirm={confirm}
         onSyncStart={onSyncStart}
         onSyncEnd={onSyncEnd}
+        isPipSupported={isPipSupported}
+        activePipNoteId={activePipNoteId}
+        pipNoteSync={pipNoteSync}
+        onOpenNotePip={onOpenNotePip}
+        onFocusNotePip={onFocusNotePip}
+        onReturnFromNotePip={onReturnFromNotePip}
+        onCloseNotePip={onCloseNotePip}
+        onSyncNotePipTitle={onSyncNotePipTitle}
       />
     );
   }
@@ -146,6 +191,7 @@ export default function NoteView({
           <div className="space-y-3 pb-24">
             {filteredNotes.map((note) => {
               const checklist = getChecklistStats(note.content);
+              const isInPip = activePipNoteId === note.id;
               return (
                 <div
                   key={note.id}
@@ -170,6 +216,15 @@ export default function NoteView({
                   </div>
 
                   <div className="shrink-0 flex items-center h-full gap-2 md:gap-4">
+                    {isInPip && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded border border-neon/35 bg-neon/10 px-1.5 py-0.5 text-[10px] font-bold text-neon"
+                        title="最前面ミニウィンドウ (PiP) で編集中"
+                      >
+                        <PictureInPicture2 className="h-3 w-3" />
+                        <span className="hidden sm:inline">PiP</span>
+                      </span>
+                    )}
                     {checklist && (
                       <span
                         className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] ${
@@ -222,7 +277,7 @@ export default function NoteView({
 }
 
 // ==========================================
-// 3. Editor Sub-Component (フルスクリーンエディタ)
+// 3. Editor Sub-Component (WYSIWYG / Markdown / フルスクリーン / PiP)
 // ==========================================
 function EditorView({
   note,
@@ -231,6 +286,14 @@ function EditorView({
   confirm,
   onSyncStart,
   onSyncEnd,
+  isPipSupported = false,
+  activePipNoteId = null,
+  pipNoteSync = null,
+  onOpenNotePip,
+  onFocusNotePip,
+  onReturnFromNotePip,
+  onCloseNotePip,
+  onSyncNotePipTitle,
 }: {
   note: LocalNote;
   onClose: () => void;
@@ -238,13 +301,42 @@ function EditorView({
   confirm: NoteViewProps['confirm'];
   onSyncStart?: () => void;
   onSyncEnd?: () => void;
+  isPipSupported?: boolean;
+  activePipNoteId?: string | null;
+  pipNoteSync?: PipNoteSyncPayload | null;
+  onOpenNotePip?: (params: OpenWysiwygPipParams) => Promise<boolean>;
+  onFocusNotePip?: () => void;
+  onReturnFromNotePip?: () => Promise<void>;
+  onCloseNotePip?: () => Promise<void>;
+  onSyncNotePipTitle?: (noteId: string, nextTitle: string) => void;
 }) {
   const [title, setTitle] = useState(note.title);
   const [content, setContent] = useState(note.content);
   const [url, setUrl] = useState(note.url);
   const [isPinned, setIsPinned] = useState(note.is_pinned);
+  const [editorMode, setEditorMode] = useState<NoteEditorMode>('wysiwyg');
+  const [contentSyncKey, setContentSyncKey] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isEditorOverlayOpen, setIsEditorOverlayOpen] = useState(false);
+  const [isFormatting, setIsFormatting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const isActiveInPip = activePipNoteId === note.id;
+  const canPopOutPip =
+    isPipSupported && Boolean(onOpenNotePip) && !isActiveInPip;
 
   const checklistStats = useMemo(() => getChecklistStats(content), [content]);
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fullscreenRef = useRef<HTMLDivElement>(null);
+  const isMountedRef = useRef(true);
+  const isFormattingRef = useRef(false);
+  const contentRef = useRef(content);
+  const editorModeRef = useRef(editorMode);
+  const lastPipSyncVersionRef = useRef<number | null>(null);
+
+  contentRef.current = content;
+  editorModeRef.current = editorMode;
 
   const originalRef = useRef({
     title: note.title,
@@ -254,67 +346,105 @@ function EditorView({
   });
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // PiP 復帰時に最新本文を同期する
+  useEffect(() => {
+    if (!pipNoteSync) return;
+    if (pipNoteSync.noteId !== note.id) return;
+    if (pipNoteSync.version === lastPipSyncVersionRef.current) return;
+
+    lastPipSyncVersionRef.current = pipNoteSync.version;
+    setContent(pipNoteSync.content);
+    setContentSyncKey((k) => k + 1);
+    originalRef.current = {
+      ...originalRef.current,
+      content: pipNoteSync.saved
+        ? pipNoteSync.content
+        : `${pipNoteSync.content}\0__unsaved_from_pip__`,
+    };
+  }, [note.id, pipNoteSync]);
+
+  // PiP で開いている間はタイトル変更を小窓へリアルタイム反映
+  useEffect(() => {
+    if (!isActiveInPip) return;
+    onSyncNotePipTitle?.(note.id, title);
+  }, [isActiveInPip, note.id, title, onSyncNotePipTitle]);
+
   const triggerSave = useCallback(
-    async (dataToSave: Partial<LocalNote>) => {
+    async (dataToSave: Partial<LocalNote>): Promise<boolean> => {
+      if (Object.keys(dataToSave).length === 0) return true;
+      setIsSaving(true);
       try {
-        await atlasFetch(`/notes/${note.id}`, {
+        const res = await atlasFetch(`/notes/${note.id}`, {
           method: 'PATCH',
           body: JSON.stringify(dataToSave),
         });
+        if (!res.ok) throw new Error(`Failed to save note (${res.status})`);
         originalRef.current = { ...originalRef.current, ...dataToSave };
+        return true;
       } catch (e) {
         console.error('Auto-save failed:', e);
+        return false;
+      } finally {
+        if (isMountedRef.current) {
+          setIsSaving(false);
+        }
       }
     },
     [note.id],
   );
 
   useEffect(() => {
-    const hasChanged =
+    const hasMetaChanged =
       title !== originalRef.current.title ||
-      content !== originalRef.current.content ||
       url !== originalRef.current.url ||
       isPinned !== originalRef.current.is_pinned;
+    const hasContentChanged =
+      !isActiveInPip && content !== originalRef.current.content;
 
-    if (!hasChanged) return;
+    if (!hasMetaChanged && !hasContentChanged) return;
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
-      triggerSave({ title, content, url, is_pinned: isPinned });
+      const payload: Partial<LocalNote> = {
+        title,
+        url,
+        is_pinned: isPinned,
+      };
+      if (!isActiveInPip) {
+        payload.content = content;
+      }
+      void triggerSave(payload);
     }, 1000);
 
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [title, content, url, isPinned, triggerSave]);
+  }, [title, content, url, isPinned, isActiveInPip, triggerSave]);
 
-  const {
-    editorMode,
-    setEditorMode,
-    isFormatting,
-    textareaRef,
-    handleFormatMarkdown,
-    handleSwitchToPreview,
-    handleToggleChecklist,
-    handleInsertChecklist,
-  } = useMarkdownEditor({
-    value: content,
-    onChange: setContent,
-    onChangeFromSnapshot: (snapshot, formatted) =>
-      setContent((prev) => (prev === snapshot ? formatted : prev)),
-    onToggleChecklistAfter: (nextContent) => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      void triggerSave({
-        title,
-        content: nextContent,
-        url,
-        is_pinned: isPinned,
-      });
-    },
-    initialMode: () => (getChecklistStats(note.content) ? 'preview' : 'edit'),
-    enableShortcut: true,
-    addToast,
-  });
+  const handleSaveNow = useCallback(async () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    const payload: Partial<LocalNote> = {
+      title,
+      url,
+      is_pinned: isPinned,
+    };
+    if (!isActiveInPip) {
+      payload.content = content;
+    }
+    const ok = await triggerSave(payload);
+    if (ok) {
+      addToast('ノートを保存しました', 'info');
+    } else {
+      addToast('ノートの保存に失敗しました', 'alert');
+    }
+  }, [title, content, url, isPinned, isActiveInPip, triggerSave, addToast]);
 
   const {
     isSupported: isVoiceSupported,
@@ -336,31 +466,226 @@ function EditorView({
       setContent(nextContent);
     },
     textareaRef,
-    disabled: isFormatting || editorMode !== 'edit',
+    disabled: isFormatting || editorMode !== 'markdown' || isActiveInPip,
   });
 
-  const handleToggleVoice = () => {
+  const {
+    isUploading: isUploadingImage,
+    isDragOver: isImageDragOver,
+    fileInputRef: imageFileInputRef,
+    openFilePicker: openImagePicker,
+    handleFileInputChange: handleImageFileChange,
+    handlePaste: handleImagePaste,
+    handleDragOver: handleImageDragOver,
+    handleDragLeave: handleImageDragLeave,
+    handleDrop: handleImageDrop,
+  } = useLocalPieceImageUpload({
+    pieceId: null,
+    value: content,
+    onChange: (nextContent) => {
+      if (isVoiceListening) stopVoice();
+      setContent(nextContent);
+    },
+    textareaRef,
+    disabled: isFormatting || editorMode !== 'markdown' || isActiveInPip,
+    onUploaded: () => addToast('画像を挿入しました', 'info'),
+    onError: (msg) => addToast(msg, 'alert'),
+  });
+
+  const handleChangeEditorMode = useCallback(
+    (nextMode: NoteEditorMode) => {
+      if (nextMode === editorModeRef.current || isFormattingRef.current) return;
+      if (nextMode === 'wysiwyg') {
+        stopVoice();
+        setContentSyncKey((k) => k + 1);
+      } else {
+        setIsEditorOverlayOpen(false);
+      }
+      setEditorMode(nextMode);
+    },
+    [stopVoice],
+  );
+
+  const handleFormatMarkdown = useCallback(async () => {
+    if (isFormattingRef.current || isActiveInPip) return;
+    const snapshot = contentRef.current;
+    if (!snapshot.trim()) return;
+
+    isFormattingRef.current = true;
+    setIsFormatting(true);
+    try {
+      const el = textareaRef.current;
+      const cursorOffset = el?.selectionStart ?? undefined;
+      const result = await formatMarkdown(snapshot, { cursorOffset });
+
+      if (!isMountedRef.current) return;
+
+      if (result.changed) {
+        if (contentRef.current !== snapshot) return;
+        setContent(result.formatted);
+        setContentSyncKey((k) => k + 1);
+        triggerHaptics(8);
+        addToast('Markdown を整形しました', 'info');
+
+        if (el && typeof result.cursorOffset === 'number') {
+          const nextCursor = result.cursorOffset;
+          requestAnimationFrame(() => {
+            if (isMountedRef.current && editorModeRef.current === 'markdown') {
+              el.focus();
+              el.setSelectionRange(nextCursor, nextCursor);
+            }
+          });
+        }
+      } else {
+        addToast('すでに整形済みです', 'info');
+      }
+    } catch (error) {
+      console.error('Markdown format failed:', error);
+      if (isMountedRef.current) {
+        addToast('Markdown の整形に失敗しました', 'alert');
+      }
+    } finally {
+      isFormattingRef.current = false;
+      if (isMountedRef.current) {
+        setIsFormatting(false);
+      }
+    }
+  }, [addToast, isActiveInPip]);
+
+  const handleInsertChecklist = useCallback(() => {
+    if (editorModeRef.current !== 'markdown' || isActiveInPip) return;
+    const el = textareaRef.current;
+    const current = contentRef.current;
+    if (!el) {
+      const prefix = current && !current.endsWith('\n') ? '\n' : '';
+      setContent(`${current}${prefix}- [ ] `);
+      return;
+    }
+
+    const start = el.selectionStart ?? current.length;
+    const end = el.selectionEnd ?? start;
+    const before = current.slice(0, start);
+    const after = current.slice(end);
+    const needsNewline = before.length > 0 && !before.endsWith('\n');
+    const insertion = `${needsNewline ? '\n' : ''}- [ ] `;
+    const nextValue = `${before}${insertion}${after}`;
+    const nextCursor = start + insertion.length;
+
+    setContent(nextValue);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(nextCursor, nextCursor);
+    });
+  }, [isActiveInPip]);
+
+  const handleToggleVoice = useCallback(() => {
+    if (isActiveInPip) return;
     if (isVoiceListening) {
       stopVoice();
       return;
     }
-    if (editorMode !== 'edit') {
-      setEditorMode('edit');
+    if (editorModeRef.current !== 'markdown') {
+      setIsEditorOverlayOpen(false);
+      setEditorMode('markdown');
     }
     startVoice();
-  };
+  }, [isActiveInPip, isVoiceListening, startVoice, stopVoice]);
+
+  const handleOpenPip = useCallback(() => {
+    if (!canPopOutPip || !onOpenNotePip) return;
+    stopVoice();
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+    const hasMetaChanged =
+      title !== originalRef.current.title ||
+      url !== originalRef.current.url ||
+      isPinned !== originalRef.current.is_pinned;
+    if (hasMetaChanged) {
+      void triggerSave({ title, url, is_pinned: isPinned });
+    }
+
+    const isBodyDirty = content !== originalRef.current.content;
+
+    void onOpenNotePip({
+      pieceId: note.id,
+      targetType: 'note',
+      title,
+      initialBody: content,
+      isDirty: isBodyDirty,
+    }).then((opened) => {
+      if (!opened) return;
+      setIsFullscreen(false);
+      setIsEditorOverlayOpen(false);
+    });
+  }, [
+    canPopOutPip,
+    onOpenNotePip,
+    stopVoice,
+    title,
+    url,
+    isPinned,
+    content,
+    note.id,
+    triggerSave,
+  ]);
+
+  // キーボードショートカット: Ctrl/Cmd+E (WYSIWYG⇔Markdown), Ctrl/Cmd+S (保存), Esc (フルスクリーン解除)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isActiveInPip) return;
+
+      if (e.key === 'Escape' && isFullscreen) {
+        if (isEditorOverlayOpen || noteAssist.slashMenu.isOpen) return;
+        e.preventDefault();
+        setIsFullscreen(false);
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        handleChangeEditorMode(
+          editorModeRef.current === 'wysiwyg' ? 'markdown' : 'wysiwyg',
+        );
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSaveNow();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isActiveInPip,
+    isFullscreen,
+    isEditorOverlayOpen,
+    noteAssist.slashMenu.isOpen,
+    handleChangeEditorMode,
+    handleSaveNow,
+  ]);
 
   const handleBack = () => {
     stopVoice();
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    const hasChanged =
+    const hasMetaChanged =
       title !== originalRef.current.title ||
-      content !== originalRef.current.content ||
       url !== originalRef.current.url ||
       isPinned !== originalRef.current.is_pinned;
+    const hasContentChanged =
+      !isActiveInPip && content !== originalRef.current.content;
 
-    if (hasChanged) {
-      triggerSave({ title, content, url, is_pinned: isPinned });
+    if (hasMetaChanged || hasContentChanged) {
+      const payload: Partial<LocalNote> = {
+        title,
+        url,
+        is_pinned: isPinned,
+      };
+      if (!isActiveInPip) {
+        payload.content = content;
+      }
+      void triggerSave(payload);
     }
     onClose();
   };
@@ -374,6 +699,10 @@ function EditorView({
       'キャンセル',
     );
     if (!confirmed) return;
+
+    if (isActiveInPip) {
+      await onCloseNotePip?.();
+    }
 
     onSyncStart?.();
     try {
@@ -389,6 +718,10 @@ function EditorView({
   };
 
   const handlePromote = async (promoteType: 'Task' | 'Note') => {
+    if (isActiveInPip) {
+      addToast('PiP 編集を終了してから昇格してください', 'alert');
+      return;
+    }
     stopVoice();
     const confirmed = await confirm(
       'Notion へ昇格',
@@ -451,141 +784,411 @@ function EditorView({
     }
   };
 
+  const renderEditorToolbarControls = (mode: 'normal' | 'fullscreen') => (
+    <div className="flex items-center gap-1 shrink-0">
+      {/* WYSIWYG / Markdown 切替 */}
+      <div className="flex items-center bg-surface-subtle p-0.5 rounded-xl border border-line">
+        <button
+          type="button"
+          onClick={() => handleChangeEditorMode('wysiwyg')}
+          disabled={isFormatting || isActiveInPip}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+            editorMode === 'wysiwyg'
+              ? 'bg-neon/20 text-neon'
+              : 'text-fg-muted hover:text-fg-secondary'
+          }`}
+          title="WYSIWYG 編集モード (Ctrl+E)"
+        >
+          <PenLine className="w-3 h-3" />
+          <span className={mode === 'fullscreen' ? 'hidden min-[420px]:inline' : 'hidden sm:inline'}>
+            WYSIWYG
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleChangeEditorMode('markdown')}
+          disabled={isFormatting || isActiveInPip}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+            editorMode === 'markdown'
+              ? 'bg-surface-strong text-fg'
+              : 'text-fg-muted hover:text-fg-secondary'
+          }`}
+          title="Markdown ソース編集モード (Ctrl+E)"
+        >
+          <Code2 className="w-3 h-3" />
+          <span className={mode === 'fullscreen' ? 'hidden min-[420px]:inline' : 'hidden sm:inline'}>
+            Markdown
+          </span>
+        </button>
+      </div>
+
+      {!isActiveInPip && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleToggleVoice}
+          aria-pressed={isVoiceListening}
+          aria-label={isVoiceListening ? '音声入力を停止' : '音声入力を開始'}
+          title={
+            isVoiceListening
+              ? '音声入力を停止'
+              : isVoiceSupported
+                ? '音声入力を開始（Markdown モードで入力）'
+                : 'お使いのブラウザでは音声認識が利用できません'
+          }
+          className={`p-1.5 rounded-lg transition-colors flex items-center gap-1 ${
+            isVoiceListening
+              ? 'bg-red-500/20 text-status-danger border border-red-500/40 animate-pulse'
+              : isVoiceSupported
+                ? 'text-fg-muted hover:text-neon hover:bg-surface-subtle'
+                : 'text-fg-faint hover:text-fg-muted hover:bg-surface-subtle opacity-60'
+          }`}
+        >
+          {isVoiceListening ? (
+            <MicOff className="w-3.5 h-3.5" />
+          ) : (
+            <Mic className="w-3.5 h-3.5" />
+          )}
+        </button>
+      )}
+
+      {editorMode === 'markdown' && !isActiveInPip && (
+        <>
+          <input
+            ref={imageFileInputRef}
+            type="file"
+            accept={ALLOWED_MEDIA_ACCEPT}
+            multiple
+            onChange={handleImageFileChange}
+            className="hidden"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            onClick={openImagePicker}
+            disabled={isFormatting || isUploadingImage}
+            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+            title="画像を挿入（貼り付け・D&D対応 / 最大10MB）"
+            aria-label="ノートに画像を挿入"
+          >
+            {isUploadingImage ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-neon" />
+            ) : (
+              <ImagePlus className="w-3.5 h-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleInsertChecklist}
+            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors"
+            title="チェックリスト行を挿入 (- [ ])"
+            aria-label="チェックリスト行を挿入"
+          >
+            <ListTodo className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleFormatMarkdown()}
+            disabled={isFormatting || isUploadingImage || !content.trim()}
+            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
+            title="Markdown を整形 (Prettier)"
+            aria-label="Markdown を整形"
+          >
+            <Sparkles
+              className={`w-3.5 h-3.5 ${isFormatting ? 'animate-pulse text-neon' : ''}`}
+            />
+          </button>
+        </>
+      )}
+
+      {canPopOutPip && (
+        <button
+          type="button"
+          onClick={handleOpenPip}
+          disabled={isFormatting}
+          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
+          title="最前面ミニウィンドウ (PiP) で開く"
+          aria-label="最前面ミニウィンドウで開く"
+        >
+          <PictureInPicture2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+
+      {mode === 'normal' && !isActiveInPip && (
+        <button
+          type="button"
+          onClick={() => setIsFullscreen(true)}
+          className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors"
+          title="ノートをフルウィンドウ表示"
+          aria-label="ノートをフルウィンドウ表示"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  );
+
+  const renderVoiceBanner = () =>
+    isVoiceListening ? (
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs shrink-0 z-10">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="h-2 w-2 rounded-full bg-red-500 animate-ping shrink-0" />
+          <span className="font-bold text-status-danger shrink-0">
+            音声入力中
+          </span>
+          <span className="text-fg-muted truncate">
+            {interimTranscript || '話しかけてください...'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={stopVoice}
+          className="shrink-0 px-2 py-0.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-status-danger font-bold transition-colors"
+        >
+          停止
+        </button>
+      </div>
+    ) : null;
+
+  const renderEditorBody = (variant: 'card' | 'fullscreen') => {
+    const isFull = variant === 'fullscreen';
+
+    if (isActiveInPip) {
+      return (
+        <div className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-xl border border-neon/25 bg-inset px-6 py-10 text-center">
+          <div className="rounded-2xl border border-neon/30 bg-neon/10 p-3 text-neon">
+            <PictureInPicture2 className="h-6 w-6" />
+          </div>
+          <div className="space-y-1 max-w-sm">
+            <p className="text-sm font-bold text-fg">
+              最前面ミニウィンドウ (PiP) で編集中
+            </p>
+            <p className="text-xs leading-relaxed text-fg-muted">
+              二重編集による上書きを防ぐため、この欄はロックしています。変更は小窓側で自動保存されます。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void onReturnFromNotePip?.()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-neon px-3.5 py-2 text-xs font-bold text-on-accent shadow-accent-sm hover:brightness-110 transition-all"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              <span>ここへ戻して編集する</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onFocusNotePip?.()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface-subtle px-3.5 py-2 text-xs font-semibold text-fg-secondary hover:bg-surface-hover hover:text-fg transition-colors"
+            >
+              <PictureInPicture2 className="h-3.5 w-3.5" />
+              <span>小窓にフォーカス</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (editorMode === 'wysiwyg') {
+      return (
+        <div className="flex flex-1 flex-col min-h-0">
+          <WysiwygEditor
+            initialMarkdown={content}
+            contentKey={contentSyncKey}
+            onChangeMarkdown={setContent}
+            pieceId={null}
+            placeholder="Start typing...（/ でコマンド・# 見出し・- [ ] チェックリスト・画像貼付対応）"
+            disabled={isFormatting}
+            variant={variant}
+            onToast={addToast}
+            onOverlayOpenChange={setIsEditorOverlayOpen}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="relative flex flex-1 flex-col min-h-0">
+        <textarea
+          ref={textareaRef}
+          value={content}
+          onChange={noteAssist.handleChange}
+          onKeyDown={noteAssist.handleKeyDown}
+          onSelect={noteAssist.handleSelect}
+          onBlur={noteAssist.handleBlur}
+          onCompositionStart={noteAssist.handleCompositionStart}
+          onCompositionEnd={noteAssist.handleCompositionEnd}
+          onPaste={(e) => {
+            handleImagePaste(e);
+            noteAssist.handlePaste(e);
+          }}
+          onDragOver={handleImageDragOver}
+          onDragLeave={handleImageDragLeave}
+          onDrop={handleImageDrop}
+          placeholder="Markdown でノートを記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
+          className={`w-full flex-1 resize-none p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar transition-colors ${
+            isFull
+              ? isImageDragOver
+                ? 'bg-neon/5 ring-1 ring-inset ring-neon'
+                : 'bg-canvas'
+              : `rounded-xl border bg-inset focus:border-neon ${
+                  isImageDragOver ? 'border-neon bg-neon/5' : 'border-line'
+                }`
+          }`}
+        />
+        <SlashCommandMenu
+          menu={noteAssist.slashMenu}
+          onSelect={noteAssist.selectSlashItem}
+          onHover={noteAssist.setActiveSlashIndex}
+        />
+        {isUploadingImage && (
+          <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg border border-neon/30 bg-canvas/90 px-2.5 py-1 text-[11px] font-medium text-neon backdrop-blur-sm">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            <span>画像をアップロード中...</span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // Full-Window Note Mode (Zen / Compact Window Friendly)
+  // ============================================================================
+  if (isFullscreen && !isActiveInPip) {
+    return (
+      <div
+        ref={fullscreenRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="note-fullscreen-title"
+        tabIndex={-1}
+        data-disable-view-shortcuts="true"
+        className="fixed inset-0 z-50 flex flex-col bg-canvas text-fg focus:outline-none"
+      >
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface-elevated px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <FileText className="h-4 w-4 shrink-0 text-neon" />
+            <h2
+              id="note-fullscreen-title"
+              className="truncate text-xs sm:text-sm font-bold text-fg"
+              title={title || 'Untitled Note'}
+            >
+              {title || 'Untitled Note'}
+            </h2>
+            <span className="hidden md:inline font-mono text-[11px] text-fg-subtle shrink-0">
+              {content.length.toLocaleString()} chars
+            </span>
+            {checklistStats && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-line bg-inset px-1.5 py-0.5 font-mono text-[11px] text-fg-muted shrink-0">
+                <CheckSquare className="h-3 w-3 text-neon" />
+                {checklistStats.checked}/{checklistStats.total}
+              </span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {renderEditorToolbarControls('fullscreen')}
+
+            <button
+              type="button"
+              onClick={() => void handleSaveNow()}
+              disabled={isSaving}
+              title="今すぐ保存 (Ctrl+S)"
+              className="bg-neon text-on-accent font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-xs shadow-accent-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
+            >
+              {isSaving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">Save</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(false)}
+              className="p-1.5 text-fg-muted hover:text-fg bg-surface-subtle hover:bg-surface-hover rounded-lg transition-colors shrink-0"
+              title="ノート画面へ戻る (Esc)"
+              aria-label="ノート画面へ戻る"
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </header>
+
+        {isVoiceListening && (
+          <div className="px-3 pt-2 shrink-0">{renderVoiceBanner()}</div>
+        )}
+
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {renderEditorBody('fullscreen')}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full bg-canvas animate-slide-in-right relative">
       <div className="flex items-center justify-between p-3 border-b border-line-subtle bg-surface-faint shrink-0 gap-2">
         <button
           onClick={handleBack}
-          className="p-2 -ml-2 text-fg-muted hover:text-fg hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-2"
+          className="p-2 -ml-2 text-fg-muted hover:text-fg hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-2 shrink-0"
         >
           <ArrowLeft className="w-5 h-5" />
           <span className="text-sm font-medium hidden sm:inline">Back</span>
         </button>
 
         <div className="flex items-center gap-1">
-          {/* Edit / Preview 切替 */}
-          <div className="flex items-center bg-surface-subtle p-0.5 rounded-xl border border-line mr-1">
-            <button
-              type="button"
-              onClick={() => setEditorMode('edit')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                editorMode === 'edit'
-                  ? 'bg-surface-strong text-fg'
-                  : 'text-fg-muted hover:text-fg-secondary'
-              }`}
-              title="編集モード"
-            >
-              <PenLine className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Edit</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopVoice();
-                void handleSwitchToPreview();
-              }}
-              disabled={isFormatting}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-60 ${
-                editorMode === 'preview'
-                  ? 'bg-neon/20 text-neon'
-                  : 'text-fg-muted hover:text-fg-secondary'
-              }`}
-              title="Markdown プレビュー（切替時に整形・チェックリスト操作可）"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Preview</span>
-            </button>
-          </div>
+          {renderEditorToolbarControls('normal')}
 
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={handleToggleVoice}
-            aria-pressed={isVoiceListening}
-            aria-label={isVoiceListening ? '音声入力を停止' : '音声入力を開始'}
-            title={
-              isVoiceListening
-                ? '音声入力を停止'
-                : isVoiceSupported
-                  ? '音声入力を開始'
-                  : 'お使いのブラウザでは音声認識が利用できません'
-            }
-            className={`p-2 rounded-xl transition-colors flex items-center gap-1.5 ${
-              isVoiceListening
-                ? 'bg-red-500/20 text-status-danger border border-red-500/40 animate-pulse'
-                : isVoiceSupported
-                  ? 'text-fg-muted hover:text-neon hover:bg-surface-subtle'
-                  : 'text-fg-faint hover:text-fg-muted hover:bg-surface-subtle opacity-60'
-            }`}
-          >
-            {isVoiceListening ? (
-              <MicOff className="w-4 h-4" />
-            ) : (
-              <Mic className="w-4 h-4" />
-            )}
-          </button>
-
-          {editorMode === 'edit' && (
-            <>
-              <button
-                type="button"
-                onClick={handleInsertChecklist}
-                className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors"
-                title="チェックリスト行を挿入 (- [ ])"
-              >
-                <ListTodo className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleFormatMarkdown()}
-                disabled={isFormatting || !content.trim()}
-                className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors disabled:opacity-40 disabled:pointer-events-none"
-                title="Markdown を整形 (Prettier)"
-                aria-label="Markdown を整形"
-              >
-                <Sparkles
-                  className={`w-4 h-4 ${isFormatting ? 'animate-pulse text-neon' : ''}`}
-                />
-              </button>
-            </>
-          )}
+          <div className="w-px h-4 bg-surface-hover mx-1 shrink-0" />
 
           <button
             onClick={() => setIsPinned(!isPinned)}
-            className={`p-2 rounded-xl transition-colors ${isPinned ? 'text-status-warning bg-amber-500/10' : 'text-fg-muted hover:text-fg hover:bg-surface-subtle'}`}
+            className={`p-2 rounded-xl transition-colors shrink-0 ${isPinned ? 'text-status-warning bg-amber-500/10' : 'text-fg-muted hover:text-fg hover:bg-surface-subtle'}`}
             title="ピン留め"
           >
             <Pin className="w-4 h-4" />
           </button>
 
-          <div className="w-px h-4 bg-surface-hover mx-1" />
-
-          <div className="group relative">
-            <button className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-1">
+          <div className="group relative shrink-0">
+            <button
+              type="button"
+              disabled={isActiveInPip}
+              title={
+                isActiveInPip
+                  ? 'PiP 編集を終了してから昇格してください'
+                  : 'Notion へ昇格'
+              }
+              className="p-2 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-xl transition-colors flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none"
+            >
               <SquareArrowUp className="w-4 h-4" />
               <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">
                 Promote
               </span>
             </button>
-            <div className="absolute right-0 top-full mt-1 w-48 noir-subglass rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 py-1.5 border border-line">
-              <button
-                onClick={() => handlePromote('Task')}
-                className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
-              >
-                Task に昇格
-              </button>
-              <button
-                onClick={() => handlePromote('Note')}
-                className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
-              >
-                Note に昇格
-              </button>
-            </div>
+            {!isActiveInPip && (
+              <div className="absolute right-0 top-full mt-1 w-48 noir-subglass rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 py-1.5 border border-line">
+                <button
+                  onClick={() => handlePromote('Task')}
+                  className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
+                >
+                  Task に昇格
+                </button>
+                <button
+                  onClick={() => handlePromote('Note')}
+                  className="w-full text-left px-4 py-2.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition-colors"
+                >
+                  Note に昇格
+                </button>
+              </div>
+            )}
           </div>
 
           <button
             onClick={handleDelete}
-            className="p-2 text-fg-muted hover:text-status-danger hover:bg-surface-subtle rounded-xl transition-colors ml-1"
+            className="p-2 text-fg-muted hover:text-status-danger hover:bg-surface-subtle rounded-xl transition-colors ml-0.5 shrink-0"
             title="削除"
           >
             <Trash2 className="w-4 h-4" />
@@ -593,8 +1196,8 @@ function EditorView({
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col gap-2 overflow-y-auto noir-scrollbar px-4 sm:px-8 relative">
-        <div className="flex items-center justify-between gap-3 mt-4 z-10">
+      <div className="flex-1 flex flex-col gap-2.5 min-h-0 overflow-hidden px-4 sm:px-8 pb-3 relative">
+        <div className="flex items-center justify-between gap-3 mt-4 shrink-0 z-10">
           <input
             type="text"
             value={title}
@@ -616,66 +1219,13 @@ function EditorView({
           )}
         </div>
 
-        {isVoiceListening && (
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs z-10">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="h-2 w-2 rounded-full bg-red-500 animate-ping shrink-0" />
-              <span className="font-bold text-status-danger shrink-0">
-                音声入力中
-              </span>
-              <span className="text-fg-muted truncate">
-                {interimTranscript || '話しかけてください...'}
-              </span>
-            </div>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={stopVoice}
-              className="shrink-0 px-2 py-0.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-status-danger font-bold transition-colors"
-            >
-              停止
-            </button>
-          </div>
-        )}
+        {renderVoiceBanner()}
 
-        {editorMode === 'edit' ? (
-          <div className="relative flex flex-1 flex-col min-h-0">
-            {/* CSSグラデーションで「ノートの罫線」を描画する */}
-            <textarea
-              ref={textareaRef}
-              value={content}
-              onChange={noteAssist.handleChange}
-              onKeyDown={noteAssist.handleKeyDown}
-              onPaste={noteAssist.handlePaste}
-              onSelect={noteAssist.handleSelect}
-              onBlur={noteAssist.handleBlur}
-              onCompositionStart={noteAssist.handleCompositionStart}
-              onCompositionEnd={noteAssist.handleCompositionEnd}
-              placeholder="Start typing...（行頭 / コマンド・Tab インデント・Ctrl+B/K 対応）"
-              style={{
-                backgroundImage:
-                  'repeating-linear-gradient(transparent, transparent 25px, var(--theme-border-subtle) 25px, transparent 26px)',
-                lineHeight: '26px',
-                backgroundAttachment: 'local',
-              }}
-              className="noir-scrollbar w-full flex-1 bg-transparent border-t border-line text-fg-secondary text-base focus:outline-none placeholder:text-fg-faint resize-none z-10 pt-0.5"
-            />
-            <SlashCommandMenu
-              menu={noteAssist.slashMenu}
-              onSelect={noteAssist.selectSlashItem}
-              onHover={noteAssist.setActiveSlashIndex}
-            />
-          </div>
-        ) : (
-          <div className="noir-scrollbar w-full flex-1 overflow-y-auto border-t border-line pt-3 z-10">
-            <MarkdownPreview
-              content={content}
-              onToggleChecklist={handleToggleChecklist}
-            />
-          </div>
-        )}
+        <div className="flex flex-1 flex-col min-h-0 z-10">
+          {renderEditorBody('card')}
+        </div>
 
-        <div className="flex items-center gap-3 bg-surface-subtle border border-line-subtle rounded-xl p-2 focus-within:border-line-strong transition-colors z-10">
+        <div className="flex items-center gap-3 bg-surface-subtle border border-line-subtle rounded-xl p-2 focus-within:border-line-strong transition-colors shrink-0 z-10">
           <LinkIcon className="w-4 h-4 text-fg-subtle shrink-0 ml-2" />
           <input
             type="url"

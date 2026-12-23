@@ -47,6 +47,7 @@ import { useFocusSession, formatFocusTime } from '@/hooks/useFocusSession';
 import {
   useWysiwygPipSession,
   type PipReturnPayload,
+  type PipTargetType,
 } from '@/hooks/useWysiwygPipSession';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
@@ -120,6 +121,12 @@ function HomeContent() {
     saved: boolean;
     version: number;
   } | null>(null);
+  const [pipNoteSync, setPipNoteSync] = useState<{
+    noteId: string;
+    content: string;
+    saved: boolean;
+    version: number;
+  } | null>(null);
 
   const [projectModalConfig, setProjectModalConfig] = useState<{
     isOpen: boolean;
@@ -140,7 +147,8 @@ function HomeContent() {
     (msg: string) => addToast(msg, 'alert'),
     [addToast],
   );
-  const { notes, areNotesLoading, fetchNotes } = useNoteSync(handleNoteError);
+  const { notes, setNotes, areNotesLoading, fetchNotes } =
+    useNoteSync(handleNoteError);
 
   const incrementRequest = useCallback(
     () => setActiveRequests((prev) => prev + 1),
@@ -191,24 +199,54 @@ function HomeContent() {
 
   const allTasksRef = useRef<Task[]>([]);
   allTasksRef.current = allTasks;
+  const notesRef = useRef<LocalNote[]>([]);
+  notesRef.current = notes;
   const taskModalConfigRef = useRef(taskModalConfig);
   taskModalConfigRef.current = taskModalConfig;
 
   const handlePipBodySaved = useCallback(
-    (savedPieceId: string, savedBody: string) => {
+    (savedId: string, savedBody: string, targetType: PipTargetType) => {
+      if (targetType === 'note') {
+        setNotes((prev) =>
+          prev.map((item) =>
+            item.id === savedId ? { ...item, content: savedBody } : item,
+          ),
+        );
+        return;
+      }
       const updateList = (prev: Task[]) =>
         prev.map((item) =>
-          item.id === savedPieceId ? { ...item, body: savedBody } : item,
+          item.id === savedId ? { ...item, body: savedBody } : item,
         );
       setTasks(updateList);
       setCompletedTasks(updateList);
     },
-    [setTasks, setCompletedTasks],
+    [setNotes, setTasks, setCompletedTasks],
   );
 
   const handleReturnFromPip = useCallback(
-    ({ pieceId, body, saved }: PipReturnPayload) => {
+    ({ pieceId, targetType, body, saved }: PipReturnPayload) => {
       const syncVersion = Date.now();
+      if (targetType === 'note') {
+        setPipNoteSync({
+          noteId: pieceId,
+          content: body,
+          saved,
+          version: syncVersion,
+        });
+        setNotes((prev) =>
+          prev.map((item) =>
+            item.id === pieceId ? { ...item, content: body } : item,
+          ),
+        );
+        const targetNote = notesRef.current.find((n) => n.id === pieceId);
+        setCurrentView('note');
+        if (targetNote) {
+          setSelectedNote({ ...targetNote, content: body });
+        }
+        return;
+      }
+
       setPipBodySync({ pieceId, body, saved, version: syncVersion });
 
       const currentModal = taskModalConfigRef.current;
@@ -227,22 +265,71 @@ function HomeContent() {
         initialDetailMode: true,
       });
     },
-    [],
+    [setNotes],
+  );
+
+  const handlePipClosed = useCallback(
+    ({
+      pieceId,
+      targetType,
+      body,
+    }: {
+      pieceId: string;
+      targetType: PipTargetType;
+      body: string;
+    }) => {
+      const syncVersion = Date.now();
+      if (targetType === 'note') {
+        setPipNoteSync({
+          noteId: pieceId,
+          content: body,
+          saved: true,
+          version: syncVersion,
+        });
+        setNotes((prev) =>
+          prev.map((item) =>
+            item.id === pieceId ? { ...item, content: body } : item,
+          ),
+        );
+        return;
+      }
+      setPipBodySync({ pieceId, body, saved: true, version: syncVersion });
+      const updateList = (prev: Task[]) =>
+        prev.map((item) =>
+          item.id === pieceId ? { ...item, body } : item,
+        );
+      setTasks(updateList);
+      setCompletedTasks(updateList);
+    },
+    [setNotes, setTasks, setCompletedTasks],
   );
 
   const wysiwygPipSession = useWysiwygPipSession({
     addToast,
     onBodySaved: handlePipBodySaved,
     onReturnToDetail: handleReturnFromPip,
+    onPipClosed: handlePipClosed,
   });
 
   useEffect(() => {
-    const pipPieceId = wysiwygPipSession.pieceId;
-    if (!pipPieceId) return;
-    const latest = allTasks.find((t) => t.id === pipPieceId);
+    const pipId = wysiwygPipSession.pieceId;
+    if (!pipId) return;
+    if (wysiwygPipSession.targetType === 'note') {
+      const latestNote = notes.find((n) => n.id === pipId);
+      if (!latestNote) return;
+      wysiwygPipSession.syncTitle(pipId, latestNote.title, 'note');
+      return;
+    }
+    const latest = allTasks.find((t) => t.id === pipId);
     if (!latest) return;
-    wysiwygPipSession.syncTitle(pipPieceId, latest.title);
-  }, [allTasks, wysiwygPipSession.pieceId, wysiwygPipSession.syncTitle]);
+    wysiwygPipSession.syncTitle(pipId, latest.title, 'piece');
+  }, [
+    allTasks,
+    notes,
+    wysiwygPipSession.pieceId,
+    wysiwygPipSession.targetType,
+    wysiwygPipSession.syncTitle,
+  ]);
 
   useEffect(() => {
     const focusTaskId = focusSession.task?.id;
@@ -1512,6 +1599,20 @@ function HomeContent() {
                 onSyncStart={incrementRequest}
                 onSyncEnd={decrementRequest}
                 confirm={confirm}
+                isPipSupported={wysiwygPipSession.isSupported}
+                activePipNoteId={
+                  wysiwygPipSession.targetType === 'note'
+                    ? wysiwygPipSession.pieceId
+                    : null
+                }
+                pipNoteSync={pipNoteSync}
+                onOpenNotePip={wysiwygPipSession.openPip}
+                onFocusNotePip={wysiwygPipSession.focusPip}
+                onReturnFromNotePip={wysiwygPipSession.returnToDetail}
+                onCloseNotePip={wysiwygPipSession.closePip}
+                onSyncNotePipTitle={(targetNoteId, nextTitle) =>
+                  wysiwygPipSession.syncTitle(targetNoteId, nextTitle, 'note')
+                }
               />
             )}
             {currentView === 'stats' && (

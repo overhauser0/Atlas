@@ -28,5 +28,5 @@ export function useNoteSync(
     return () => window.removeEventListener('refresh_notes', fetchNotes);
   }, [fetchNotes]);
 
-  return { notes, areNotesLoading, fetchNotes };
+  return { notes, setNotes, areNotesLoading, fetchNotes };
 }
