@@ -322,66 +322,6 @@ export default function TaskDetailView({
         </button>
       </div>
 
-      {bodyViewMode === 'markdown' && !isActiveInPip && (
-        <>
-          <input
-            ref={bodyImageFileInputRef}
-            type="file"
-            accept={ALLOWED_MEDIA_ACCEPT}
-            multiple
-            onChange={handleBodyImageFileChange}
-            className="hidden"
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            onClick={openBodyImagePicker}
-            disabled={
-              isLoadingLocalBody || isFormattingBody || isUploadingBodyImage
-            }
-            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
-            title="画像を挿入（貼り付け・D&D対応 / 最大10MB）"
-            aria-label="本文に画像を挿入"
-          >
-            {isUploadingBodyImage ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-neon" />
-            ) : (
-              <ImagePlus className="w-3.5 h-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleInsertDetailBodyChecklist}
-            disabled={isLoadingLocalBody}
-            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40"
-            title="チェックリスト行を挿入 (- [ ])"
-            aria-label="本文にチェックリスト行を挿入"
-          >
-            <ListTodo className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleFormatDetailBody()}
-            disabled={
-              isFormattingBody ||
-              isMovingNoteToBody ||
-              isLoadingLocalBody ||
-              isUploadingBodyImage ||
-              !editForm.body.trim()
-            }
-            className="p-1.5 text-fg-muted hover:text-neon hover:bg-surface-subtle rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
-            title="Markdown を整形 (Prettier)"
-            aria-label="本文の Markdown を整形"
-          >
-            <Sparkles
-              className={`w-3.5 h-3.5 ${
-                isFormattingBody ? 'animate-pulse text-neon' : ''
-              }`}
-            />
-          </button>
-        </>
-      )}
-
       {isExistingLocalPiece && !isActiveInPip && (
         <button
           type="button"
@@ -432,7 +372,10 @@ export default function TaskDetailView({
 
     if (isActiveInPip) {
       return (
-        <div className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-xl border border-neon/25 bg-inset px-6 py-10 text-center">
+        <div
+          key="detail-body-pip-lock"
+          className="flex flex-1 min-h-[280px] flex-col items-center justify-center gap-4 rounded-2xl border border-neon/25 bg-inset px-6 py-10 text-center"
+        >
           <div className="rounded-2xl border border-neon/30 bg-neon/10 p-3 text-neon">
             <PictureInPicture2 className="h-6 w-6" />
           </div>
@@ -469,8 +412,9 @@ export default function TaskDetailView({
     if (isLoadingLocalBody) {
       return (
         <div
+          key="detail-body-loading"
           className={`flex flex-1 min-h-[280px] items-center gap-2 px-4 py-8 text-xs text-fg-muted justify-center ${
-            isFull ? 'bg-canvas' : 'rounded-xl border border-line bg-inset'
+            isFull ? 'bg-canvas' : 'rounded-2xl border border-line bg-inset'
           }`}
         >
           <Loader2 className="w-4 h-4 animate-spin text-neon" />
@@ -482,6 +426,7 @@ export default function TaskDetailView({
     if (localBodyError) {
       return (
         <div
+          key="detail-body-error"
           className={`flex items-center justify-between gap-2 border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-status-danger ${
             isFull ? 'm-4 rounded-xl' : 'rounded-xl'
           }`}
@@ -501,6 +446,7 @@ export default function TaskDetailView({
     if (bodyViewMode === 'wysiwyg') {
       return (
         <div
+          key="detail-body-wysiwyg"
           className={`flex flex-1 flex-col ${
             isFull ? 'min-h-0' : 'min-h-[360px] md:min-h-0'
           }`}
@@ -523,43 +469,115 @@ export default function TaskDetailView({
 
     return (
       <div
-        className={`relative flex flex-1 flex-col ${
-          isFull ? 'min-h-0' : 'min-h-[360px] md:min-h-0'
+        key="detail-body-markdown"
+        className={`relative flex flex-1 flex-col overflow-hidden transition-colors ${
+          isFull
+            ? `min-h-0 ${
+                isBodyImageDragOver
+                  ? 'bg-neon/5 ring-1 ring-inset ring-neon'
+                  : 'bg-canvas'
+              }`
+            : `min-h-[360px] md:min-h-0 rounded-2xl border bg-inset ${
+                isBodyImageDragOver ? 'border-neon bg-neon/5' : 'border-line'
+              }`
         }`}
       >
-        <textarea
-          ref={detailBodyTextareaRef}
-          id="gleis-detail-body-textarea"
-          value={editForm.body}
-          onChange={bodyAssist.handleChange}
-          onKeyDown={bodyAssist.handleKeyDown}
-          onSelect={bodyAssist.handleSelect}
-          onBlur={bodyAssist.handleBlur}
-          onCompositionStart={bodyAssist.handleCompositionStart}
-          onCompositionEnd={bodyAssist.handleCompositionEnd}
-          onPaste={(e) => {
-            handleBodyPaste(e);
-            bodyAssist.handlePaste(e);
-          }}
-          onDragOver={handleBodyDragOver}
-          onDragLeave={handleBodyDragLeave}
-          onDrop={handleBodyDrop}
-          placeholder="Markdown で本文を記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
-          className={`w-full flex-1 resize-none p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar transition-colors ${
-            isFull
-              ? isBodyImageDragOver
-                ? 'bg-neon/5 ring-1 ring-inset ring-neon'
-                : 'bg-canvas'
-              : `rounded-xl border bg-inset focus:border-neon ${
-                  isBodyImageDragOver ? 'border-neon bg-neon/5' : 'border-line'
-                }`
-          }`}
-        />
-        <SlashCommandMenu
-          menu={bodyAssist.slashMenu}
-          onSelect={bodyAssist.selectSlashItem}
-          onHover={bodyAssist.setActiveSlashIndex}
-        />
+        {/* Markdown 専用ツールバー（WysiwygEditor のツールバーと揃えた高さ・スタイル） */}
+        <div className="shrink-0 border-b border-line bg-surface-subtle/70">
+          <div
+            role="toolbar"
+            aria-label="Markdown ツールバー"
+            className="flex items-center gap-0.5 overflow-x-auto px-2.5 py-2 noir-scrollbar-hidden"
+          >
+            <input
+              ref={bodyImageFileInputRef}
+              type="file"
+              accept={ALLOWED_MEDIA_ACCEPT}
+              multiple
+              onChange={handleBodyImageFileChange}
+              className="hidden"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleInsertDetailBodyChecklist}
+              disabled={isLoadingLocalBody || isFormattingBody}
+              title="チェックリスト行を挿入 (- [ ])"
+              aria-label="本文にチェックリスト行を挿入"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors disabled:pointer-events-none disabled:opacity-35"
+            >
+              <ListTodo className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={openBodyImagePicker}
+              disabled={
+                isLoadingLocalBody || isFormattingBody || isUploadingBodyImage
+              }
+              title="画像をアップロードして挿入（貼り付け・D&D対応 / 最大10MB）"
+              aria-label="本文に画像を挿入"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors disabled:pointer-events-none disabled:opacity-35"
+            >
+              {isUploadingBodyImage ? (
+                <Loader2 className="h-4 w-4 animate-spin text-neon" />
+              ) : (
+                <ImagePlus className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void handleFormatDetailBody()}
+              disabled={
+                isFormattingBody ||
+                isMovingNoteToBody ||
+                isLoadingLocalBody ||
+                isUploadingBodyImage ||
+                !editForm.body.trim()
+              }
+              title="Markdown を整形 (Prettier)"
+              aria-label="本文の Markdown を整形"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg transition-colors disabled:pointer-events-none disabled:opacity-35"
+            >
+              <Sparkles
+                className={`h-4 w-4 ${
+                  isFormattingBody ? 'animate-pulse text-neon' : ''
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative flex flex-1 flex-col min-h-0">
+          <textarea
+            ref={detailBodyTextareaRef}
+            id="gleis-detail-body-textarea"
+            value={editForm.body}
+            onChange={bodyAssist.handleChange}
+            onKeyDown={bodyAssist.handleKeyDown}
+            onSelect={bodyAssist.handleSelect}
+            onBlur={bodyAssist.handleBlur}
+            onCompositionStart={bodyAssist.handleCompositionStart}
+            onCompositionEnd={bodyAssist.handleCompositionEnd}
+            onPaste={(e) => {
+              handleBodyPaste(e);
+              bodyAssist.handlePaste(e);
+            }}
+            onDragOver={handleBodyDragOver}
+            onDragLeave={handleBodyDragLeave}
+            onDrop={handleBodyDrop}
+            placeholder="Markdown で本文を記入...（行頭 / コマンド・Tab インデント・Ctrl+B/K・画像貼付対応）"
+            className="w-full flex-1 resize-none bg-transparent p-4 font-mono text-sm leading-relaxed text-fg placeholder:text-fg-faint focus:outline-none noir-scrollbar"
+          />
+          <SlashCommandMenu
+            menu={bodyAssist.slashMenu}
+            onSelect={bodyAssist.selectSlashItem}
+            onHover={bodyAssist.setActiveSlashIndex}
+          />
+        </div>
+
         {isUploadingBodyImage && (
           <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg border border-neon/30 bg-canvas/90 px-2.5 py-1 text-[11px] font-medium text-neon backdrop-blur-sm">
             <Loader2 className="h-3 w-3 animate-spin" />
