@@ -777,7 +777,7 @@ export default function DashboardView({
 
           <div className="flex-1 overflow-y-auto noir-scrollbar pr-1">
             <DashboardProjectList
-              projects={wrapperTasks.slice(0, 6)}
+              projects={wrapperTasks}
               subTaskMap={subTaskMap}
               nestTargetTaskId={nestTargetTaskId}
               getDropProps={(project) => getDropTargetProps(project.id)}
