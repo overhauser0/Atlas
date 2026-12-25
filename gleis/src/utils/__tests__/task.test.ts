@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateElapsedMinutes,
   canAssignTaskParent,
+  extractTransferredPiece,
   formatDurationMinutes,
+  mergeTransferredPieceIntoForm,
   parseDurationMinutesInput,
+  type TransferrableTaskForm,
 } from '../task';
 
 describe('canAssignTaskParent', () => {
@@ -84,5 +87,94 @@ describe('duration helpers', () => {
     expect(parseDurationMinutesInput('-5')).toBeNull();
     expect(parseDurationMinutesInput('12.5')).toBeNull();
     expect(parseDurationMinutesInput('abc')).toBeNull();
+  });
+});
+
+describe('piece transfer helpers', () => {
+  const baseForm: TransferrableTaskForm = {
+    id: 'local-1',
+    title: 'Original Task',
+    area: 'Work',
+    status: 'Going',
+    start_date: '2026-05-01',
+    start_time: '09:00',
+    end_date: '2026-05-02',
+    end_time: '18:00',
+    type: 'Task',
+    topics: ['Meeting'],
+    fkw: ['ProjectA'],
+    note: 'Short note',
+    body: '## Local body',
+    url: 'https://example.com',
+    source: 'LOCAL',
+    parent_id: 'parent-1',
+    duration_minutes: 30,
+  };
+
+  it('extracts piece from unified { piece } response and legacy { pieces } object', () => {
+    expect(
+      extractTransferredPiece({
+        piece: { id: 'notion-1', source: 'NOTION', title: 'Promoted' },
+      }),
+    ).toEqual({ id: 'notion-1', source: 'NOTION', title: 'Promoted' });
+
+    expect(
+      extractTransferredPiece({
+        pieces: { id: 'notion-legacy', source: 'NOTION' },
+      }),
+    ).toEqual({ id: 'notion-legacy', source: 'NOTION' });
+
+    expect(extractTransferredPiece({ pieces: [] })).toBeNull();
+    expect(extractTransferredPiece({ piece: { id: '   ' } })).toBeNull();
+    expect(extractTransferredPiece(null)).toBeNull();
+  });
+
+  it('merges promoted NOTION piece and clears local markdown body', () => {
+    const next = mergeTransferredPieceIntoForm(
+      baseForm,
+      {
+        id: 'notion-99',
+        source: 'NOTION',
+        title: 'Original Task',
+        start_date: '2026-05-01T00:00:00.000Z',
+        end_date: null,
+        url: null as unknown as string,
+      },
+      'NOTION',
+    );
+
+    expect(next.id).toBe('notion-99');
+    expect(next.source).toBe('NOTION');
+    expect(next.body).toBe('');
+    expect(next.start_date).toBe('2026-05-01');
+    expect(next.end_date).toBeNull();
+    expect(next.url).toBe('');
+    expect(next.parent_id).toBe('parent-1');
+  });
+
+  it('merges demoted LOCAL piece including converted markdown body', () => {
+    const notionForm: TransferrableTaskForm = {
+      ...baseForm,
+      id: 'notion-99',
+      source: 'NOTION',
+      body: '',
+    };
+
+    const next = mergeTransferredPieceIntoForm(
+      notionForm,
+      {
+        id: 'local-42',
+        source: 'LOCAL',
+        body: '## Imported from Notion\n\n- [x] Done',
+        duration_minutes: 45,
+      },
+      'LOCAL',
+    );
+
+    expect(next.id).toBe('local-42');
+    expect(next.source).toBe('LOCAL');
+    expect(next.body).toBe('## Imported from Notion\n\n- [x] Done');
+    expect(next.duration_minutes).toBe(45);
+    expect(next.title).toBe('Original Task');
   });
 });

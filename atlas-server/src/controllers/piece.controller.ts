@@ -160,8 +160,8 @@ export const promotePiece = async (c: Context) => {
     );
   }
 
-  const notionData = await pieceService.promoteLocalPiece(id, validation.data);
-  return c.json({ pieces: notionData || [] }, 200);
+  const notionPiece = await pieceService.promoteLocalPiece(id, validation.data);
+  return c.json({ piece: notionPiece }, 200);
 };
 
 export const demotePiece = async (c: Context) => {

@@ -379,10 +379,14 @@ const NOTION_IMPORT_BLOCK_DEPTH = 5;
  * 本文・人物紐付け・Immich アルバム紐付け・子タスクの parent_id を移行する。
  */
 export async function promoteLocalPiece(localId: string, localPiece: Piece) {
-  const notionPiece = await createNewPiece({
-    ...localPiece,
-    source: 'NOTION',
-  });
+  const { source: _source, ...dbPiece } = localPiece;
+  const page = await notionRepository.insertPiecePage(dbPiece);
+  dbPiece.id = page.id;
+
+  const notionPiece = await pieceRepository.upsertNotionPieceCache(
+    dbPiece,
+    new Date(),
+  );
 
   if (!notionPiece?.id) {
     throw new Error('Failed to create Notion piece during promotion');

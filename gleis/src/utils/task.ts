@@ -193,3 +193,108 @@ export const parseDurationMinutesInput = (raw: string): number | null => {
 };
 
 export { getNotionLinkById } from '@atlas/shared/notion';
+
+/** promote / demote API レスポンスから移行後の Piece オブジェクトを安全に抽出する。 */
+export const extractTransferredPiece = (
+  payload: unknown,
+): Partial<Task> | null => {
+  if (!payload || typeof payload !== 'object') return null;
+  const record = payload as Record<string, unknown>;
+  const candidate =
+    record.piece && typeof record.piece === 'object' && !Array.isArray(record.piece)
+      ? record.piece
+      : record.pieces &&
+          typeof record.pieces === 'object' &&
+          !Array.isArray(record.pieces)
+        ? record.pieces
+        : null;
+  if (!candidate) return null;
+  const id = (candidate as { id?: unknown }).id;
+  if (typeof id !== 'string' || !id.trim()) return null;
+  return candidate as Partial<Task>;
+};
+
+export interface TransferrableTaskForm {
+  id: string;
+  title: string;
+  area: 'Work' | 'Life';
+  status: TaskStatus;
+  start_date: string | null;
+  start_time: string | null;
+  end_date: string | null;
+  end_time: string | null;
+  type: string;
+  topics: string[];
+  fkw: string[];
+  note: string;
+  body: string;
+  url: string;
+  source: string;
+  parent_id: string | null;
+  duration_minutes: number | null;
+}
+
+/** LOCAL ⇄ NOTION 移行後の Piece を開いたままの TaskModal フォーム状態へ反映する。 */
+export const mergeTransferredPieceIntoForm = <T extends TransferrableTaskForm>(
+  prev: T,
+  transferred: Partial<Task>,
+  targetSource: 'NOTION' | 'LOCAL',
+): T => {
+  const nextId = typeof transferred.id === 'string' && transferred.id ? transferred.id : prev.id;
+  return {
+    ...prev,
+    id: nextId,
+    source: targetSource,
+    title: typeof transferred.title === 'string' ? transferred.title : prev.title,
+    area:
+      transferred.area === 'Life'
+        ? 'Life'
+        : transferred.area === 'Work'
+          ? 'Work'
+          : prev.area,
+    status: transferred.status ?? prev.status,
+    start_date:
+      transferred.start_date !== undefined
+        ? transferred.start_date
+          ? transferred.start_date.slice(0, 10)
+          : null
+        : prev.start_date,
+    start_time:
+      transferred.start_time !== undefined
+        ? (transferred.start_time ?? null)
+        : prev.start_time,
+    end_date:
+      transferred.end_date !== undefined
+        ? transferred.end_date
+          ? transferred.end_date.slice(0, 10)
+          : null
+        : prev.end_date,
+    end_time:
+      transferred.end_time !== undefined
+        ? (transferred.end_time ?? null)
+        : prev.end_time,
+    type: typeof transferred.type === 'string' ? transferred.type : prev.type,
+    topics: Array.isArray(transferred.topics) ? transferred.topics : prev.topics,
+    fkw: Array.isArray(transferred.fkw) ? transferred.fkw : prev.fkw,
+    note: typeof transferred.note === 'string' ? transferred.note : prev.note,
+    body:
+      targetSource === 'LOCAL'
+        ? typeof transferred.body === 'string'
+          ? transferred.body
+          : ''
+        : '',
+    url:
+      transferred.url !== undefined ? (transferred.url ?? '') : prev.url,
+    parent_id:
+      transferred.parent_id !== undefined
+        ? (transferred.parent_id ?? null)
+        : prev.parent_id,
+    duration_minutes:
+      transferred.duration_minutes !== undefined
+        ? typeof transferred.duration_minutes === 'number'
+          ? transferred.duration_minutes
+          : null
+        : prev.duration_minutes,
+  };
+};
+

@@ -291,6 +291,7 @@ export default function GleisModals({
         }
         onOpenWysiwygPip={wysiwygPipSession.openPip}
         onFocusWysiwygPip={wysiwygPipSession.focusPip}
+        onCloseWysiwygPip={wysiwygPipSession.closePip}
         onReturnFromWysiwygPip={wysiwygPipSession.returnToDetail}
         onSyncPipTitle={(targetPieceId, nextTitle) =>
           wysiwygPipSession.syncTitle(targetPieceId, nextTitle, 'piece')

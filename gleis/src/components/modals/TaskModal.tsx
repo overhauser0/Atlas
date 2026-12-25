@@ -16,9 +16,11 @@ import type { Task, TaskStatus } from '@/types';
 import ConfirmModal from '@/components/modals/ConfirmModal';
 import { useToast } from '@/components/ui/Toast';
 import {
+  extractTransferredPiece,
   getNotionLinkById,
   getPieceDateRangeUpdate,
   getStatusColor,
+  mergeTransferredPieceIntoForm,
   sortByStartDate,
 } from '@/utils/task';
 import { extractPaperlessDocumentId } from '@/utils/paperless';
@@ -116,6 +118,7 @@ interface TaskModalProps {
   activePipPieceId?: string | null;
   onOpenWysiwygPip?: (params: OpenWysiwygPipParams) => Promise<boolean>;
   onFocusWysiwygPip?: () => void;
+  onCloseWysiwygPip?: () => Promise<void>;
   onReturnFromWysiwygPip?: () => Promise<void>;
   onSyncPipTitle?: (pieceId: string, nextTitle: string) => void;
 }
@@ -146,6 +149,7 @@ export default function TaskModal({
   activePipPieceId = null,
   onOpenWysiwygPip,
   onFocusWysiwygPip,
+  onCloseWysiwygPip,
   onReturnFromWysiwygPip,
   onSyncPipTitle,
 }: TaskModalProps) {
@@ -175,6 +179,7 @@ export default function TaskModal({
   const [savedTaskSnapshot, setSavedTaskSnapshot] =
     useState<Partial<Task> | null>(task);
   const [isSaving, setIsSaving] = useState(false);
+  const [isTransferring, setIsTransferring] = useState(false);
   const [isDetailMode, setIsDetailMode] = useState(false);
   const [isUrlInputOpen, setIsUrlInputOpen] = useState(false);
 
@@ -303,6 +308,7 @@ export default function TaskModal({
     }
     setIsDetailMode(Boolean(isOpen && initialDetailMode));
     setIsSaving(false);
+    setIsTransferring(false);
     setIsBodyFullscreen(false);
     setIsShareMenuOpen(false);
     setIsMoreMenuOpen(false);
@@ -385,6 +391,7 @@ export default function TaskModal({
   const handleSave = async () => {
     if (
       isSaving ||
+      isTransferring ||
       hasInvalidSchedule ||
       isMovingNoteToBody ||
       isFormattingBody ||
@@ -687,9 +694,56 @@ export default function TaskModal({
       });
   };
 
+  const applyTransferredPiece = (
+    transferred: Partial<Task> | null,
+    targetSource: 'NOTION' | 'LOCAL',
+  ) => {
+    setIsShareMenuOpen(false);
+    setIsMoreMenuOpen(false);
+    setIsStatusMenuOpen(false);
+    setIsBodyOverlayOpen(false);
+    setIsBodyFullscreen(false);
+
+    if (!transferred?.id) {
+      onClose();
+      return;
+    }
+
+    const nextId = transferred.id;
+    resetNotionBlocks();
+    resetBodyEditor('edit');
+
+    if (targetSource === 'LOCAL') {
+      if (typeof transferred.body === 'string') {
+        markLocalBodySynced(transferred.body);
+      } else {
+        resetLocalBody();
+      }
+    } else {
+      resetLocalBody();
+    }
+
+    setInternalMode('edit');
+    setSavedTaskSnapshot((prev) => ({
+      ...(prev ?? {}),
+      ...transferred,
+      id: nextId,
+      source: targetSource,
+      ...(targetSource === 'NOTION' ? { body: undefined } : {}),
+    }));
+    setEditForm((prev) =>
+      mergeTransferredPieceIntoForm(prev, transferred, targetSource),
+    );
+    if (transferred.url !== undefined) {
+      setIsUrlInputOpen(Boolean(transferred.url));
+    }
+    setBodySyncVersion((v) => v + 1);
+  };
+
   const handlePromote = async () => {
+    if (isTransferring || isSaving || isMovingNoteToBody) return;
     const targetId = editForm.id || effectiveTask?.id;
-    if (!targetId) return;
+    if (!targetId || editForm.source !== 'LOCAL') return;
     if (
       !(await confirm(
         'Notionへエクスポート',
@@ -706,9 +760,14 @@ export default function TaskModal({
     )
       return;
 
+    setIsTransferring(true);
     onSyncStart();
 
     try {
+      if (isActiveInPip) {
+        await onCloseWysiwygPip?.();
+      }
+
       const response = await atlasFetch(`/pieces/${targetId}/promote`, {
         method: 'POST',
       });
@@ -720,17 +779,22 @@ export default function TaskModal({
           errorData.message || `Server Error: ${response.status}`,
         );
       }
+      const responseData: unknown = await response.json().catch(() => null);
+      const promotedPiece = extractTransferredPiece(responseData);
+      applyTransferredPiece(promotedPiece, 'NOTION');
       addToast('Notionへエクスポートしました', 'info');
       onSuccess();
     } catch (e) {
       console.warn(e);
       addToast('Notionへのエクスポートに失敗しました', 'alert');
     } finally {
+      setIsTransferring(false);
       onSyncEnd();
     }
   };
 
   const handleDemote = async () => {
+    if (isTransferring || isSaving || isMovingNoteToBody) return;
     const targetId = editForm.id || effectiveTask?.id;
     if (!targetId || editForm.source !== 'NOTION') return;
     if (
@@ -749,6 +813,7 @@ export default function TaskModal({
     )
       return;
 
+    setIsTransferring(true);
     onSyncStart();
 
     try {
@@ -763,12 +828,16 @@ export default function TaskModal({
           errorData.message || `Server Error: ${response.status}`,
         );
       }
+      const responseData: unknown = await response.json().catch(() => null);
+      const demotedPiece = extractTransferredPiece(responseData);
+      applyTransferredPiece(demotedPiece, 'LOCAL');
       addToast('ローカルへインポートしました', 'info');
       onSuccess();
     } catch (e) {
       console.warn(e);
       addToast('ローカルへのインポートに失敗しました', 'alert');
     } finally {
+      setIsTransferring(false);
       onSyncEnd();
     }
   };
@@ -950,6 +1019,7 @@ export default function TaskModal({
     isBodyFullscreen,
     isBodyOverlayOpen,
     isSaving,
+    isTransferring,
     internalMode,
     task,
     savedTaskSnapshot,
@@ -969,12 +1039,13 @@ export default function TaskModal({
     ? allTasks.find((t) => t.id === editForm.parent_id)
     : null;
 
-  const countData = task?.id ? subTaskMap[task.id] : null;
+  const activeTaskId = editForm.id || effectiveTask?.id || null;
+  const countData = activeTaskId ? subTaskMap[activeTaskId] : null;
   const completedCount = countData?.done || 0;
   const totalCount = countData?.total || 0;
 
   const filteredPossibleParents = allTasks.filter((t) => {
-    if (t.id === task?.id) return false;
+    if (activeTaskId && t.id === activeTaskId) return false;
     if (!parentSearchQuery) return true;
     return t.title.toLowerCase().includes(parentSearchQuery.toLowerCase());
   });
@@ -1096,7 +1167,7 @@ export default function TaskModal({
         noteLength={noteLength}
         isNoteTooLong={isNoteTooLong}
         hasInvalidSchedule={hasInvalidSchedule}
-        isSaving={isSaving}
+        isSaving={isSaving || isTransferring}
         isMovingNoteToBody={isMovingNoteToBody}
         bodyViewMode={bodyViewMode}
         onChangeBodyViewMode={handleChangeBodyViewMode}
@@ -1176,7 +1247,7 @@ export default function TaskModal({
         <TaskModalHeader
           internalMode={internalMode}
           source={editForm.source}
-          task={task}
+          task={effectiveTask}
           shareActions={shareActions}
           isShareMenuOpen={isShareMenuOpen}
           shareMenuRef={shareMenuRef}
@@ -1410,7 +1481,9 @@ export default function TaskModal({
             >
               <button
                 type="button"
-                onClick={() => onOpenProjectModal(task as Task)}
+                onClick={() => {
+                  if (effectiveTask) onOpenProjectModal(effectiveTask);
+                }}
                 className={`flex items-center justify-between transition-colors group ${
                   totalCount > 0
                     ? 'w-full p-3 rounded-lg bg-surface-subtle hover:bg-surface-hover border border-line-subtle'
@@ -1453,7 +1526,11 @@ export default function TaskModal({
           type="button"
           onClick={() => void handleSave()}
           disabled={
-            isMovingNoteToBody || hasInvalidSchedule || isNoteTooLong
+            isSaving ||
+            isTransferring ||
+            isMovingNoteToBody ||
+            hasInvalidSchedule ||
+            isNoteTooLong
           }
           title="Save Task (Ctrl+Enter)"
           className="w-full bg-neon text-on-accent font-bold py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"

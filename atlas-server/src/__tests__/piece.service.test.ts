@@ -244,6 +244,10 @@ describe('piece.service', () => {
         'updateNotionChild',
         'deleteLocal',
       ]);
+      const refreshPiecesCalls = broadcastMock.mock.calls.filter(
+        ([msg]) => msg === JSON.stringify({ type: 'REFRESH_PIECES' }),
+      );
+      expect(refreshPiecesCalls).toHaveLength(1);
       expect(broadcastMock).toHaveBeenCalledWith(
         JSON.stringify({ type: 'REFRESH_PEOPLE' }),
       );
@@ -259,6 +263,7 @@ describe('piece.service', () => {
 
       expect(deleteLocalPieceMock).not.toHaveBeenCalled();
       expect(migrateLocalPieceLinksToNotionMock).not.toHaveBeenCalled();
+      expect(broadcastMock).not.toHaveBeenCalled();
     });
   });
 

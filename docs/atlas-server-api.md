@@ -54,7 +54,7 @@ Push の入力フィールド: `title`（必須）、`note`、`category`（`TASK
 | `GET` | `/api/v1/pieces/:id/immich-album` | Path: `id`; Query: `source`（`NOTION` または `LOCAL`、必須） | `{ "success": true, "data": PieceImmichAlbumLink \| null }` |
 | `PUT` | `/api/v1/pieces/:id/immich-album` | Path: `id`; JSON: `{ "source": "NOTION" \| "LOCAL", "immich_album_id": string, "album_name"?: string }` | `{ "success": true, "data": PieceImmichAlbumLink }` |
 | `DELETE` | `/api/v1/pieces/:id/immich-album` | Path: `id`; Query: `source`（`NOTION` または `LOCAL`、必須） | `{ "success": true, "deleted": boolean }` |
-| `POST` | `/api/v1/pieces/:id/promote` | Path: `id`（LOCAL Piece）; Body なし | `{ "pieces": Piece[] }`（Notion へエクスポート。`body`・人物・Immich アルバム・子タスクを移行し、元ローカル Piece を削除） |
+| `POST` | `/api/v1/pieces/:id/promote` | Path: `id`（LOCAL Piece）; Body なし | `{ "piece": Piece }`（Notion へエクスポート。`body`・人物・Immich アルバム・子タスクを移行し、元ローカル Piece を削除） |
 | `POST` | `/api/v1/pieces/:id/demote` | Path: `id`（Notion 由来 Piece）; Body なし | `{ "piece": Piece }`（ローカルへインポート。Notion ブロックを Markdown `body` へ変換し、人物・Immich アルバム・子タスクを移行後に元 Notion ページをアーカイブ＆キャッシュ削除） |
 | `PATCH` | `/api/v1/pieces/:id` | Path: `id`; JSON: `Piece` の任意フィールド（`id` を除く、`body` 未指定時は既存 `body` を維持）または加算用の `duration_minutes_delta`（1以上の整数、`duration_minutes` と排他） | `{ "piece": Piece }` |
 | `DELETE` | `/api/v1/pieces/:id` | Path: `id` | 削除結果オブジェクト |
